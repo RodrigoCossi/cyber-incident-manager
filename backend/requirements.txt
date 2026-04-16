@@ -1,0 +1,6 @@
+azure-functions
+azure-cosmos
+azure-search-documents
+azure-storage-blob
+openai
+jsonschema
