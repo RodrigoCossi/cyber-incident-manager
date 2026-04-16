@@ -1,0 +1,20 @@
+{
+  "name": "cyber-incident-manager",
+  "version": "0.1.0",
+  "description": "Agentic Cybersecurity Incident Management System — Team RMB, Microsoft Agentic Industry Hackathon 2026",
+  "private": true,
+  "scripts": {
+    "lint": "cd frontend && npm run lint",
+    "lint:fix": "cd frontend && npm run lint -- --fix",
+    "build:frontend": "cd frontend && npm run build",
+    "deploy:frontend": "az staticwebapp deploy --app-location frontend/dist",
+    "deploy:functions": "cd backend && func azure functionapp publish cyber-incident-functions",
+    "deploy:infra": "az deployment group create --resource-group rg-cyber-incident-mvp --template-file infra/main.bicep --parameters @infra/parameters.dev.json",
+    "test:unit": "cd backend && python -m pytest tests/unit -v",
+    "test:integration": "cd backend && python -m pytest tests/integration -v",
+    "test:eval": "cd backend && python tests/eval/mitre_accuracy.py"
+  },
+  "workspaces": [
+    "frontend"
+  ]
+}

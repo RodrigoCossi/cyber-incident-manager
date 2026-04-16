@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(touch infra/main.bicep infra/parameters.dev.json infra/parameters.prod.json infra/keyvault-seed.sh)",
+      "Bash(touch backend/host.json backend/local.settings.json backend/requirements.txt)",
+      "Bash(touch backend/shared/__init__.py backend/shared/uem.py backend/shared/graph_client.py backend/shared/search_client.py backend/shared/openai_client.py backend/shared/config.py)",
+      "Bash(touch backend/ingest/__init__.py backend/ingest/function.json backend/ingest/handler.py)",
+      "Bash(touch backend/ingest/parsers/__init__.py backend/ingest/parsers/windows_security.py backend/ingest/parsers/sysmon.py backend/ingest/parsers/defender.py backend/ingest/parsers/firewall.py)"
+    ]
+  }
+}
