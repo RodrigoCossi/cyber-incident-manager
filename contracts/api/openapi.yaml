@@ -1,0 +1,253 @@
+openapi: "3.0.3"
+info:
+  title: Cyber Incident Manager API
+  version: "0.1.0"
+  description: |
+    API contract for all agent endpoints. Defined in Sprint 1 task S1-C4.
+    All developers build to these signatures — do not change without team agreement.
+
+servers:
+  - url: https://{functionAppName}.azurewebsites.net/api
+    variables:
+      functionAppName:
+        default: cyber-incident-functions
+
+paths:
+  /ingest:
+    post:
+      operationId: ingestLogs
+      summary: Ingest raw log batch
+      description: Receives a JSON array of raw log events, normalizes to UEM, writes to ADX + Blob.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [source_system, events]
+              properties:
+                source_system:
+                  type: string
+                events:
+                  type: array
+                  items:
+                    type: object
+      responses:
+        "202":
+          description: Accepted — returns correlation_id for this batch
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  correlation_id:
+                    type: string
+                  events_received:
+                    type: integer
+                  events_normalized:
+                    type: integer
+
+  /incidents/{id}/timeline:
+    get:
+      operationId: getTimeline
+      summary: Get chronological event timeline for an incident
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Timeline events array
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  incident_id:
+                    type: string
+                  events:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/TimelineEvent"
+
+  /incidents/{id}/narrative:
+    get:
+      operationId: getNarrative
+      summary: Get Narrative Builder output for an incident
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Narrative output
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  incident_id:
+                    type: string
+                  executive_summary:
+                    type: string
+                  mitre_timeline:
+                    type: array
+                    items:
+                      type: object
+                  attacker_storyline:
+                    type: string
+                  recommendations:
+                    type: array
+                    items:
+                      type: string
+
+  /incidents/{id}/chat:
+    post:
+      operationId: chatWithIncident
+      summary: Send a message to the IR Assistant
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [message]
+              properties:
+                message:
+                  type: string
+                conversation_history:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      role:
+                        type: string
+                        enum: [user, assistant]
+                      content:
+                        type: string
+      responses:
+        "200":
+          description: Assistant response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  response:
+                    type: string
+                  citations:
+                    type: array
+                    items:
+                      type: string
+
+  /incidents/{id}/containment:
+    get:
+      operationId: getContainmentPlan
+      summary: Get the containment plan for an incident
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Containment plan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContainmentPlan"
+    patch:
+      operationId: updateContainmentAction
+      summary: Approve or reject a containment action
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action_id, status, approved_by]
+              properties:
+                action_id:
+                  type: string
+                status:
+                  type: string
+                  enum: [approved, rejected]
+                approved_by:
+                  type: string
+      responses:
+        "200":
+          description: Updated action status
+
+  /incidents/{id}/report:
+    get:
+      operationId: getReport
+      summary: Download the IR report PDF for an incident
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: PDF report
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+
+components:
+  schemas:
+    TimelineEvent:
+      type: object
+      properties:
+        event_id:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+        source_system:
+          type: string
+        event_type:
+          type: string
+        severity:
+          type: string
+        entities:
+          type: object
+        mitre_tactic:
+          type: string
+        mitre_technique_id:
+          type: string
+        confidence:
+          type: number
+
+    ContainmentPlan:
+      type: object
+      properties:
+        incident_id:
+          type: string
+        generated_at:
+          type: string
+          format: date-time
+        actions:
+          type: array
+          items:
+            type: object

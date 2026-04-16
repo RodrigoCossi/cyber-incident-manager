@@ -1,0 +1,61 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "graph-schema",
+  "title": "Unified Incident Graph Schema",
+  "description": "Vertex and edge label definitions for the Cosmos DB Gremlin graph. Built by the Correlation Agent (S2-A1).",
+  "vertex_labels": {
+    "User": {
+      "properties": ["username", "domain", "account_type"]
+    },
+    "Host": {
+      "properties": ["hostname", "ip_address", "os", "environment"]
+    },
+    "Process": {
+      "properties": ["name", "pid", "command_line", "parent_pid", "hash"]
+    },
+    "IP": {
+      "properties": ["address", "is_external", "geo_country", "reputation"]
+    },
+    "File": {
+      "properties": ["path", "name", "hash_sha256", "size"]
+    },
+    "Alert": {
+      "properties": ["alert_id", "title", "severity", "source_system"]
+    },
+    "Session": {
+      "properties": ["session_id", "logon_type", "start_time", "end_time"]
+    }
+  },
+  "edge_labels": {
+    "LOGGED_INTO": {
+      "from": "User",
+      "to": "Host",
+      "properties": ["timestamp", "event_id", "source_system", "logon_type"]
+    },
+    "SPAWNED": {
+      "from": "Process",
+      "to": "Process",
+      "properties": ["timestamp", "event_id"]
+    },
+    "CONNECTED_TO": {
+      "from": "Host",
+      "to": "IP",
+      "properties": ["timestamp", "event_id", "port", "protocol", "bytes_sent"]
+    },
+    "ACCESSED": {
+      "from": "Process",
+      "to": "File",
+      "properties": ["timestamp", "event_id", "access_type"]
+    },
+    "TRIGGERED": {
+      "from": "Alert",
+      "to": "Process",
+      "properties": ["timestamp", "event_id", "confidence"]
+    },
+    "PART_OF_CHAIN": {
+      "from": "Session",
+      "to": "Session",
+      "properties": ["chain_confidence", "rationale", "mitre_technique"]
+    }
+  }
+}

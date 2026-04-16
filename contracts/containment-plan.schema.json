@@ -1,0 +1,41 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "containment-plan",
+  "title": "Containment Plan",
+  "description": "Output schema for the Containment Planner Agent (S3-A3). Rendered in the ContainmentPanel UI.",
+  "type": "object",
+  "required": ["incident_id", "generated_at", "actions"],
+  "properties": {
+    "incident_id": { "type": "string" },
+    "generated_at": { "type": "string", "format": "date-time" },
+    "actions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["action_id", "type", "priority", "target", "rationale", "estimated_impact", "rollback"],
+        "properties": {
+          "action_id": { "type": "string" },
+          "type": {
+            "type": "string",
+            "enum": ["isolate_host", "block_ip", "reset_credentials", "revoke_sessions", "adjust_conditional_access"]
+          },
+          "priority": {
+            "type": "string",
+            "enum": ["critical", "high", "medium"]
+          },
+          "target": { "type": "string", "description": "Hostname, IP, username, or policy name" },
+          "rationale": { "type": "string", "description": "Links to specific attack step or event_id" },
+          "estimated_impact": { "type": "string" },
+          "rollback": { "type": "string" },
+          "approval_status": {
+            "type": "string",
+            "enum": ["pending", "approved", "rejected"],
+            "default": "pending"
+          },
+          "approved_by": { "type": "string" },
+          "approved_at": { "type": "string", "format": "date-time" }
+        }
+      }
+    }
+  }
+}
