@@ -1,0 +1,80 @@
+[
+  {
+    "event_id": "550e8400-e29b-41d4-a716-446655440001",
+    "timestamp": "2026-04-14T08:12:33Z",
+    "source_system": "EntraID",
+    "event_type": "authentication",
+    "severity": "high",
+    "description": "Successful RDP login from external IP 185.220.101.47 using service account svc-backup",
+    "mitre_tactic": "Initial Access",
+    "mitre_technique": "T1078.004",
+    "confidence": 0.91,
+    "entities": { "user": "svc-backup", "host": "WS-042", "ip_source": "185.220.101.47" },
+    "tags": ["T1078.004"]
+  },
+  {
+    "event_id": "550e8400-e29b-41d4-a716-446655440002",
+    "timestamp": "2026-04-14T08:14:10Z",
+    "source_system": "Sysmon",
+    "event_type": "process_creation",
+    "severity": "high",
+    "description": "PowerShell launched with Base64-encoded command from explorer.exe",
+    "mitre_tactic": "Execution",
+    "mitre_technique": "T1059.001",
+    "confidence": 0.95,
+    "entities": { "user": "svc-backup", "host": "WS-042", "process": "powershell.exe" },
+    "tags": ["T1059.001"]
+  },
+  {
+    "event_id": "550e8400-e29b-41d4-a716-446655440003",
+    "timestamp": "2026-04-14T08:17:45Z",
+    "source_system": "DefenderForEndpoint",
+    "event_type": "credential_access",
+    "severity": "critical",
+    "description": "procdump.exe accessed LSASS memory — potential credential dump",
+    "mitre_tactic": "Credential Access",
+    "mitre_technique": "T1003.001",
+    "confidence": 0.98,
+    "entities": { "user": "svc-backup", "host": "WS-042", "process": "procdump.exe", "file": "lsass.dmp" },
+    "tags": ["T1003.001"]
+  },
+  {
+    "event_id": "550e8400-e29b-41d4-a716-446655440004",
+    "timestamp": "2026-04-14T08:22:18Z",
+    "source_system": "WindowsSecurity",
+    "event_type": "lateral_movement",
+    "severity": "critical",
+    "description": "RDP session opened from WS-042 to SRV-DB-01 using domain admin credentials",
+    "mitre_tactic": "Lateral Movement",
+    "mitre_technique": "T1021.001",
+    "confidence": 0.87,
+    "entities": { "user": "DOMAIN\\Administrator", "host": "SRV-DB-01", "ip_source": "10.0.1.42" },
+    "tags": ["T1021.001"]
+  },
+  {
+    "event_id": "550e8400-e29b-41d4-a716-446655440005",
+    "timestamp": "2026-04-14T08:35:02Z",
+    "source_system": "Firewall",
+    "event_type": "network_connection",
+    "severity": "critical",
+    "description": "Large outbound HTTPS transfer (847 MB) to cdn-delivery-fast[.]net from SRV-DB-01",
+    "mitre_tactic": "Exfiltration",
+    "mitre_technique": "T1041",
+    "confidence": 0.82,
+    "entities": { "host": "SRV-DB-01", "ip_destination": "185.220.101.89", "domain": "cdn-delivery-fast.net" },
+    "tags": ["T1041"]
+  },
+  {
+    "event_id": "550e8400-e29b-41d4-a716-446655440010",
+    "timestamp": "2026-04-14T07:55:00Z",
+    "source_system": "WindowsSecurity",
+    "event_type": "authentication",
+    "severity": "low",
+    "description": "[NOISE] Normal scheduled task login for backup service",
+    "mitre_tactic": null,
+    "mitre_technique": null,
+    "confidence": 0.05,
+    "entities": { "user": "svc-backup", "host": "BACKUP-01" },
+    "tags": []
+  }
+]

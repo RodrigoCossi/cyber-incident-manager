@@ -1,0 +1,86 @@
+{
+  "incident_id": "INC-DEMO-001",
+  "generated_at": "2026-04-14T09:06:00Z",
+  "actions": [
+    {
+      "action_id": "action-001",
+      "action_type": "isolate_host",
+      "priority": "critical",
+      "target": "WS-042",
+      "rationale": "Initial access host where RDP compromise, PowerShell execution, and credential dump occurred.",
+      "estimated_impact": "Workstation taken offline; any legitimate users of WS-042 will lose access until investigation completes.",
+      "rollback_procedure": "Re-enable network adapter and restore from clean snapshot after forensic analysis.",
+      "status": "pending"
+    },
+    {
+      "action_id": "action-002",
+      "action_type": "isolate_host",
+      "priority": "critical",
+      "target": "SRV-DB-01",
+      "rationale": "Database server used as exfiltration source; may contain attacker tooling or persistent backdoor.",
+      "estimated_impact": "Database services offline; downstream applications will be unavailable.",
+      "rollback_procedure": "Re-enable network after confirming no persistent implant; restore DB from clean backup if compromised.",
+      "status": "pending"
+    },
+    {
+      "action_id": "action-003",
+      "action_type": "block_ip",
+      "priority": "critical",
+      "target": "185.220.101.47",
+      "rationale": "Source IP of initial RDP access; known Tor exit node.",
+      "estimated_impact": "Minimal — this IP has no legitimate business use.",
+      "rollback_procedure": "Remove firewall rule if IP is reassigned; monitor for re-attempts from adjacent Tor IPs.",
+      "status": "pending"
+    },
+    {
+      "action_id": "action-004",
+      "action_type": "block_ip",
+      "priority": "critical",
+      "target": "185.220.101.89",
+      "rationale": "Exfiltration destination IP for the 847 MB HTTPS transfer.",
+      "estimated_impact": "Minimal — this IP has no legitimate business use.",
+      "rollback_procedure": "Remove rule after threat intelligence re-evaluation.",
+      "status": "pending"
+    },
+    {
+      "action_id": "action-005",
+      "action_type": "reset_credentials",
+      "priority": "critical",
+      "target": "svc-backup",
+      "rationale": "Service account used for initial RDP access; credentials are confirmed compromised.",
+      "estimated_impact": "Backup jobs using this account will fail until credentials are updated in backup software.",
+      "rollback_procedure": "Update backup software configuration with new credential after reset.",
+      "status": "pending"
+    },
+    {
+      "action_id": "action-006",
+      "action_type": "reset_credentials",
+      "priority": "critical",
+      "target": "DOMAIN\\Administrator",
+      "rationale": "Domain admin account used for RDP pivot to SRV-DB-01; exposed via LSASS dump.",
+      "estimated_impact": "All administrative sessions using this account will be terminated.",
+      "rollback_procedure": "Re-distribute new credentials to authorized administrators via secure channel.",
+      "status": "pending"
+    },
+    {
+      "action_id": "action-007",
+      "action_type": "revoke_sessions",
+      "priority": "high",
+      "target": "svc-backup — all Entra ID sessions",
+      "rationale": "Revoke all active tokens to prevent token reuse even after password reset.",
+      "estimated_impact": "Any active sessions for svc-backup will require re-authentication.",
+      "rollback_procedure": "No rollback needed; sessions will be re-established on next login.",
+      "status": "pending"
+    },
+    {
+      "action_id": "action-008",
+      "action_type": "adjust_conditional_access",
+      "priority": "medium",
+      "target": "Service accounts — Entra ID Conditional Access policy",
+      "rationale": "Service accounts should not be able to authenticate interactively via RDP from external IPs.",
+      "estimated_impact": "Service accounts restricted to trusted networks only; legitimate automation may need IP allow-listing.",
+      "rollback_procedure": "Review and revert policy change if legitimate automation is blocked.",
+      "status": "pending"
+    }
+  ]
+}

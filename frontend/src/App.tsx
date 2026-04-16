@@ -1,0 +1,51 @@
+import { Routes, Route, NavLink } from "react-router-dom";
+import Dashboard from "./components/Dashboard/Dashboard";
+import Timeline from "./components/Timeline/Timeline";
+import MitreHeatmap from "./components/MitreHeatmap/MitreHeatmap";
+import IrChat from "./components/IrChat/IrChat";
+import ContainmentPanel from "./components/ContainmentPanel/ContainmentPanel";
+import ReportDownload from "./components/ReportDownload/ReportDownload";
+
+const DEMO_INCIDENT_ID = "INC-DEMO-001";
+
+const navItems = [
+  { path: "/", label: "Dashboard" },
+  { path: `/incidents/${DEMO_INCIDENT_ID}/timeline`, label: "Timeline" },
+  { path: `/incidents/${DEMO_INCIDENT_ID}/heatmap`, label: "MITRE Heatmap" },
+  { path: `/incidents/${DEMO_INCIDENT_ID}/chat`, label: "IR Assistant" },
+  { path: `/incidents/${DEMO_INCIDENT_ID}/containment`, label: "Containment" },
+  { path: `/incidents/${DEMO_INCIDENT_ID}/report`, label: "Report" },
+];
+
+export default function App() {
+  return (
+    <div className="min-h-screen bg-gray-950 text-gray-100 font-mono">
+      <nav className="bg-gray-900 border-b border-gray-700 px-6 py-3 flex gap-6 text-sm">
+        <span className="font-bold text-blue-400 mr-4">CyberIM</span>
+        {navItems.map(({ path, label }) => (
+          <NavLink
+            key={path}
+            to={path}
+            end={path === "/"}
+            className={({ isActive }) =>
+              isActive ? "text-blue-400 underline" : "text-gray-400 hover:text-gray-100"
+            }
+          >
+            {label}
+          </NavLink>
+        ))}
+      </nav>
+
+      <main className="p-6">
+        <Routes>
+          <Route path="/" element={<Dashboard />} />
+          <Route path="/incidents/:id/timeline" element={<Timeline incidentId={DEMO_INCIDENT_ID} />} />
+          <Route path="/incidents/:id/heatmap" element={<MitreHeatmap incidentId={DEMO_INCIDENT_ID} />} />
+          <Route path="/incidents/:id/chat" element={<IrChat incidentId={DEMO_INCIDENT_ID} />} />
+          <Route path="/incidents/:id/containment" element={<ContainmentPanel incidentId={DEMO_INCIDENT_ID} />} />
+          <Route path="/incidents/:id/report" element={<ReportDownload incidentId={DEMO_INCIDENT_ID} />} />
+        </Routes>
+      </main>
+    </div>
+  );
+}
