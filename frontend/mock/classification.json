@@ -1,0 +1,71 @@
+{
+  "incident_id": "INC-DEMO-001",
+  "classification_timestamp": "2026-04-14T09:00:00Z",
+  "overall_confidence": 0.91,
+  "steps": [
+    {
+      "step_number": 1,
+      "tactic": "Initial Access",
+      "technique_id": "T1078.004",
+      "technique_name": "Valid Accounts: Cloud Accounts",
+      "confidence": 0.91,
+      "evidence_event_ids": ["550e8400-e29b-41d4-a716-446655440001"],
+      "rationale": "Compromised service account svc-backup used for RDP login from known Tor exit node IP.",
+      "missing_evidence": []
+    },
+    {
+      "step_number": 2,
+      "tactic": "Execution",
+      "technique_id": "T1059.001",
+      "technique_name": "Command and Scripting Interpreter: PowerShell",
+      "confidence": 0.95,
+      "evidence_event_ids": ["550e8400-e29b-41d4-a716-446655440002"],
+      "rationale": "Base64-encoded PowerShell command launched from explorer.exe — consistent with encoded payload delivery.",
+      "missing_evidence": []
+    },
+    {
+      "step_number": 3,
+      "tactic": "Credential Access",
+      "technique_id": "T1003.001",
+      "technique_name": "OS Credential Dumping: LSASS Memory",
+      "confidence": 0.98,
+      "evidence_event_ids": ["550e8400-e29b-41d4-a716-446655440003"],
+      "rationale": "procdump.exe accessed LSASS process — Defender alert confirms credential dump attempt.",
+      "missing_evidence": []
+    },
+    {
+      "step_number": 4,
+      "tactic": "Lateral Movement",
+      "technique_id": "T1021.001",
+      "technique_name": "Remote Services: Remote Desktop Protocol",
+      "confidence": 0.87,
+      "evidence_event_ids": ["550e8400-e29b-41d4-a716-446655440004"],
+      "rationale": "RDP pivot from WS-042 to SRV-DB-01 using domain admin account obtained in step 3.",
+      "missing_evidence": ["Network capture confirming RDP session data transfer"]
+    },
+    {
+      "step_number": 5,
+      "tactic": "Exfiltration",
+      "technique_id": "T1041",
+      "technique_name": "Exfiltration Over C2 Channel",
+      "confidence": 0.82,
+      "evidence_event_ids": ["550e8400-e29b-41d4-a716-446655440005"],
+      "rationale": "847 MB HTTPS transfer to suspicious CDN-like domain from the compromised database server.",
+      "missing_evidence": ["DNS resolution logs for cdn-delivery-fast.net", "Content inspection of transferred data"]
+    }
+  ],
+  "sigma_matches": [
+    {
+      "rule_id": "sigma-lsass-procdump",
+      "title": "LSASS Dump via ProcDump",
+      "mitre_techniques": ["T1003.001"],
+      "confidence": 0.98
+    },
+    {
+      "rule_id": "sigma-powershell-encoded",
+      "title": "Suspicious PowerShell Encoded Command",
+      "mitre_techniques": ["T1059.001"],
+      "confidence": 0.92
+    }
+  ]
+}

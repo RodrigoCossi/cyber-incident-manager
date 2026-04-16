@@ -1,0 +1,58 @@
+{
+  "incident_id": "INC-DEMO-001",
+  "generated_at": "2026-04-14T09:05:00Z",
+  "executive_summary": "On April 14, 2026 between 08:12 and 08:35 UTC, an attacker gained initial access to workstation WS-042 using a compromised service account (svc-backup) via an RDP session originating from a known Tor exit node. The attacker executed encoded PowerShell commands, dumped LSASS credentials using procdump.exe, pivoted laterally to the database server SRV-DB-01, and exfiltrated approximately 847 MB of data over HTTPS to an external domain. The attack closely follows the MITRE ATT&CK kill chain: Initial Access → Execution → Credential Access → Lateral Movement → Exfiltration. Overall confidence: 91%.",
+  "mitre_timeline": [
+    {
+      "timestamp": "2026-04-14T08:12:33Z",
+      "description": "RDP login from external IP using compromised service account svc-backup",
+      "tactic": "Initial Access",
+      "technique_id": "T1078.004",
+      "technique_name": "Valid Accounts: Cloud Accounts",
+      "confidence": 0.91
+    },
+    {
+      "timestamp": "2026-04-14T08:14:10Z",
+      "description": "PowerShell with Base64-encoded payload launched from explorer.exe",
+      "tactic": "Execution",
+      "technique_id": "T1059.001",
+      "technique_name": "Command and Scripting Interpreter: PowerShell",
+      "confidence": 0.95
+    },
+    {
+      "timestamp": "2026-04-14T08:17:45Z",
+      "description": "procdump.exe accessed LSASS — credential dump confirmed by Defender alert",
+      "tactic": "Credential Access",
+      "technique_id": "T1003.001",
+      "technique_name": "OS Credential Dumping: LSASS Memory",
+      "confidence": 0.98
+    },
+    {
+      "timestamp": "2026-04-14T08:22:18Z",
+      "description": "RDP pivot from WS-042 to SRV-DB-01 using domain admin credentials",
+      "tactic": "Lateral Movement",
+      "technique_id": "T1021.001",
+      "technique_name": "Remote Services: Remote Desktop Protocol",
+      "confidence": 0.87
+    },
+    {
+      "timestamp": "2026-04-14T08:35:02Z",
+      "description": "847 MB outbound HTTPS exfiltration to cdn-delivery-fast.net from SRV-DB-01",
+      "tactic": "Exfiltration",
+      "technique_id": "T1041",
+      "technique_name": "Exfiltration Over C2 Channel",
+      "confidence": 0.82
+    }
+  ],
+  "storyline": "The attacker began at 08:12 UTC by authenticating to WS-042 via RDP using the svc-backup service account from IP 185.220.101.47 — a known Tor exit node listed in threat intelligence feeds (event 550e8400-…-0001). Two minutes later, a PowerShell process was spawned directly from explorer.exe with a Base64-encoded command argument, indicating a staged payload delivery mechanism (event …-0002).\n\nAt 08:17, procdump.exe accessed the LSASS process memory on WS-042. Microsoft Defender for Endpoint fired an alert with high confidence, and the output file lsass.dmp was observed on disk (event …-0003). This gave the attacker plaintext or NTLM credentials for domain accounts.\n\nUsing those credentials, the attacker opened an RDP session from WS-042 to SRV-DB-01 at 08:22, authenticating as DOMAIN\\Administrator (event …-0004). The lateral movement was detected via Windows Security Event ID 4624 with logon type 10 (RemoteInteractive).\n\nFinally, at 08:35, the firewall recorded a 847 MB HTTPS transfer from SRV-DB-01 to the external IP 185.220.101.89, resolving to the domain cdn-delivery-fast.net (event …-0005). The volume and destination are consistent with data exfiltration. DNS and content inspection logs are not available, leaving some uncertainty (confidence 0.82).",
+  "recommendations": [
+    "CRITICAL: Immediately isolate WS-042 and SRV-DB-01 from the network",
+    "CRITICAL: Reset svc-backup and DOMAIN\\Administrator credentials; revoke all active sessions",
+    "HIGH: Block outbound connections to 185.220.101.47 and 185.220.101.89 at the perimeter firewall",
+    "HIGH: Review all RDP access logs for additional lateral movement from WS-042 in the 48h prior to the incident",
+    "MEDIUM: Investigate the contents of lsass.dmp if still on disk; determine which credentials were exposed",
+    "MEDIUM: Implement Credential Guard on Windows endpoints to prevent future LSASS dumping",
+    "MEDIUM: Enforce MFA for all service accounts and privileged identities via Entra ID Conditional Access",
+    "LOW: Review Sigma rule coverage and tune detection thresholds for encoded PowerShell execution"
+  ]
+}
