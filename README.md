@@ -246,14 +246,93 @@ Any delay in this chain delays the whole project. Parallel work streams (knowled
 
 ## Getting Started
 
-> TODO: Fill in after Sprint 1 Day 1.
+### Prerequisites
 
-1. **Prerequisites:** Azure subscription, Python 3.11, Node.js 20+, Azure Functions Core Tools, Azure CLI, Bicep.
-2. **Clone the repo:** `git clone <repo-url> && cd cyber-incident-manager`
-3. **Provision infrastructure:** `cd infra && az deployment group create ...` (see `infra/README.md` once populated)
-4. **Configure secrets:** Copy `.env.example` to `.env.local` and populate from Azure Key Vault.
-5. **Run backend locally:** `cd backend && func start`
-6. **Run frontend locally:** `cd frontend && npm install && npm run dev`
+Install the following tools (Windows — adjust for macOS/Linux):
+
+```powershell
+winget install Python.Python.3.11
+winget install Microsoft.AzureCLI
+winget install Microsoft.AzureFunctionsCoreTool
+winget install OpenJS.NodeJS_20
+az bicep install  # (or see https://learn.microsoft.com/azure/azure-resource-manager/bicep/install)
+```
+
+- **Node.js 20+** is required for the frontend (React/Vite). If you already have Node.js, check with `node --version`.
+- **Bicep CLI** is only required if you want to modify or redeploy infrastructure (infra/). Not needed for app-only development.
+
+### 1. Azure login
+
+```powershell
+az login --tenant baf5b083-4c53-493a-8af7-a6ae9812014c
+az account set --subscription 7fd7ff58-e9f2-4046-bbde-1f079336a8a2
+```
+
+> **First time only (ask Rodrigo):** You need the **Key Vault Secrets User** role assigned to your Azure account before step 4 will work.
+
+### 2. Clone and install dependencies
+
+```powershell
+git clone <repo-url>
+cd cyber-incident-manager
+
+# Backend
+cd backend
+pip install -r requirements.txt
+cd ..
+
+# Frontend
+cd frontend
+npm install
+cd ..
+```
+
+### 3. Provision infrastructure (first-time only, already done for `dev`)
+
+```powershell
+az deployment group create `
+  --resource-group rg-cyber-incident-mvp `
+  --template-file infra/main.bicep `
+  --parameters infra/parameters.dev.json
+```
+
+### 4. Generate local settings
+
+Pulls all secrets and endpoints from Azure Key Vault automatically — **no manual secret sharing**.
+
+```powershell
+.\scripts\generate-local-settings.ps1
+```
+
+This creates `backend/local.settings.json` (gitignored). Re-run any time secrets are rotated.
+
+### 5. Run locally
+
+```powershell
+# Terminal 1 — Backend
+cd backend
+func start
+
+# Terminal 2 — Frontend
+cd frontend
+npm run dev
+```
+
+Frontend runs on `http://localhost:5173`, backend on `http://localhost:7071`.
+
+### Azure resources (dev)
+
+| Resource | Name |
+|----------|------|
+| Resource Group | `rg-cyber-incident-mvp` (East US 2) |
+| Azure OpenAI | `cyber-incident-openai-dev` |
+| Cosmos DB | `cyber-incident-cosmos-dev` |
+| ADX Cluster | `cyberincidentadxdev` |
+| AI Search | `cyber-incident-search-dev` (East US) |
+| Function App | `cyber-incident-func-dev` |
+| Static Web App | `cyber-incident-swa-dev` |
+| Key Vault | `cyber-incident-kv-dev` |
+| Storage | `cyberincidentsadev` |
 
 ---
 

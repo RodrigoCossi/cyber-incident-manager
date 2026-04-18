@@ -10,6 +10,15 @@
     },
     "openAiCapacity": {
       "value": 10
+    },
+    "gpt4oModelVersion": {
+      "value": "2024-11-20"
+    },
+    "embeddingCapacity": {
+      "value": 10
+    },
+    "logRetentionDays": {
+      "value": 90
     }
   }
 }

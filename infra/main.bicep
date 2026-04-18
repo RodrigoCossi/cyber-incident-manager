@@ -1,5 +1,5 @@
-// TODO: S1-A1 - Provision all Azure resources via Bicep
-
+@minLength(1)
+@maxLength(10)
 @description('Environment name used as a suffix for all resource names')
 param env string = 'dev'
 
@@ -8,6 +8,18 @@ param location string = resourceGroup().location
 
 @description('GPT-4o model deployment capacity (TPM thousands)')
 param openAiCapacity int = 30
+
+@description('GPT-4o model version')
+param gpt4oModelVersion string = '2024-11-20'
+
+@description('Embedding model deployment capacity (TPM thousands)')
+param embeddingCapacity int = 30
+
+@description('Log Analytics retention in days')
+param logRetentionDays int = 90
+
+@description('Azure region for AI Search (fallback if primary region is at capacity)')
+param searchLocation string = 'eastus'
 
 // ---------------------------------------------------------------------------
 // Variables
@@ -23,12 +35,13 @@ var cosmosName        = '${prefix}-cosmos${suffix}'
 var adxClusterName    = replace('${prefix}adx${suffix}', '-', '')
 var searchName        = '${prefix}-search${suffix}'
 var storagePrefix     = replace('${prefix}sa${suffix}', '-', '')
-var storageName       = take(storagePrefix, 24)
+var storageName       = toLower(take(storagePrefix, 24))
 var funcPlanName      = '${prefix}-funcplan${suffix}'
 var funcAppName       = '${prefix}-func${suffix}'
 var staticWebAppName  = '${prefix}-swa${suffix}'
 var keyVaultName      = take('${prefix}-kv${suffix}', 24)
 var logWorkspaceName  = '${prefix}-law${suffix}'
+var appInsightsName   = '${prefix}-ai${suffix}'
 
 // ---------------------------------------------------------------------------
 // Log Analytics Workspace (shared observability)
@@ -39,7 +52,22 @@ resource logWorkspace 'Microsoft.OperationalInsights/workspaces@2023-09-01' = {
   location: location
   properties: {
     sku: { name: 'PerGB2018' }
-    retentionInDays: 30
+    retentionInDays: logRetentionDays
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Application Insights
+// ---------------------------------------------------------------------------
+
+resource appInsights 'Microsoft.Insights/components@2020-02-02' = {
+  name: appInsightsName
+  location: location
+  kind: 'web'
+  properties: {
+    Application_Type: 'web'
+    WorkspaceResourceId: logWorkspace.id
+    RetentionInDays: logRetentionDays
   }
 }
 
@@ -54,7 +82,8 @@ resource keyVault 'Microsoft.KeyVault/vaults@2023-07-01' = {
     sku: { family: 'A', name: 'standard' }
     tenantId: subscription().tenantId
     enableRbacAuthorization: true
-    softDeleteRetentionInDays: 7
+    enablePurgeProtection: true
+    softDeleteRetentionInDays: 30
   }
 }
 
@@ -78,14 +107,14 @@ resource gpt4oDeployment 'Microsoft.CognitiveServices/accounts/deployments@2023-
   name: 'gpt-4o'
   sku: { name: 'Standard', capacity: openAiCapacity }
   properties: {
-    model: { format: 'OpenAI', name: 'gpt-4o', version: '2024-05-13' }
+    model: { format: 'OpenAI', name: 'gpt-4o', version: gpt4oModelVersion }
   }
 }
 
 resource embeddingDeployment 'Microsoft.CognitiveServices/accounts/deployments@2023-10-01-preview' = {
   parent: openAi
   name: 'text-embedding-ada-002'
-  sku: { name: 'Standard', capacity: 30 }
+  sku: { name: 'Standard', capacity: embeddingCapacity }
   properties: {
     model: { format: 'OpenAI', name: 'text-embedding-ada-002', version: '2' }
   }
@@ -105,6 +134,7 @@ resource aiHub 'Microsoft.MachineLearningServices/workspaces@2024-04-01' = {
     friendlyName: 'Cyber Incident AI Hub'
     keyVault: keyVault.id
     storageAccount: storageAccount.id
+    applicationInsights: appInsights.id
     publicNetworkAccess: 'Enabled'
   }
 }
@@ -117,6 +147,20 @@ resource aiProject 'Microsoft.MachineLearningServices/workspaces@2024-04-01' = {
   properties: {
     friendlyName: 'Cyber Incident MVP'
     hubResourceId: aiHub.id
+  }
+}
+
+resource aiHubOpenAiConnection 'Microsoft.MachineLearningServices/workspaces/connections@2024-04-01' = {
+  parent: aiHub
+  name: 'aoai-connection'
+  properties: {
+    category: 'AzureOpenAI'
+    target: openAi.properties.endpoint
+    authType: 'AAD'
+    metadata: {
+      ApiType: 'Azure'
+      ResourceId: openAi.id
+    }
   }
 }
 
@@ -183,13 +227,23 @@ resource adxDatabase 'Microsoft.Kusto/clusters/databases@2023-08-15' = {
   }
 }
 
+resource adxEventsTable 'Microsoft.Kusto/clusters/databases/scripts@2023-08-15' = {
+  parent: adxDatabase
+  name: 'create-normalized-events'
+  properties: {
+    #disable-next-line use-secure-value-for-secure-inputs
+    scriptContent: '.create-merge table NormalizedEvents (event_id:string, timestamp:datetime, source_system:string, event_type:string, severity:string, correlation_id:string, entities:dynamic, raw_data:dynamic, tags:dynamic, relationships:dynamic)'
+    continueOnErrors: false
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Azure AI Search
 // ---------------------------------------------------------------------------
 
 resource search 'Microsoft.Search/searchServices@2023-11-01' = {
   name: searchName
-  location: location
+  location: searchLocation
   sku: { name: 'basic' }
   properties: {
     replicaCount: 1
@@ -203,7 +257,9 @@ resource search 'Microsoft.Search/searchServices@2023-11-01' = {
 // Azure Blob Storage
 // ---------------------------------------------------------------------------
 
+#disable-next-line BCP334
 resource storageAccount 'Microsoft.Storage/storageAccounts@2023-04-01' = {
+  #disable-next-line BCP334
   name: storageName
   location: location
   sku: { name: 'Standard_LRS' }
@@ -229,35 +285,65 @@ resource reportsContainer 'Microsoft.Storage/storageAccounts/blobServices/contai
 // Azure Functions App (Python 3.11)
 // ---------------------------------------------------------------------------
 
-resource funcPlan 'Microsoft.Web/serverfarms@2023-12-01' = {
+resource funcPlan 'Microsoft.Web/serverfarms@2024-04-01' = {
   name: funcPlanName
   location: location
-  sku: { name: 'Y1', tier: 'Dynamic' }
+  sku: { name: 'FC1', tier: 'FlexConsumption' }
   kind: 'functionapp'
   properties: { reserved: true }
 }
 
-resource funcApp 'Microsoft.Web/sites@2023-12-01' = {
+resource deployContainer 'Microsoft.Storage/storageAccounts/blobServices/containers@2023-05-01' = {
+  name: '${storageAccount.name}/default/deploymentpackage'
+}
+
+resource funcApp 'Microsoft.Web/sites@2024-04-01' = {
   name: funcAppName
   location: location
   kind: 'functionapp,linux'
   identity: { type: 'SystemAssigned' }
   properties: {
     serverFarmId: funcPlan.id
+    functionAppConfig: {
+      deployment: {
+        storage: {
+          type: 'blobContainer'
+          value: '${storageAccount.properties.primaryEndpoints.blob}deploymentpackage'
+          authentication: {
+            type: 'SystemAssignedIdentity'
+          }
+        }
+      }
+      scaleAndConcurrency: {
+        maximumInstanceCount: 40
+        instanceMemoryMB: 2048
+      }
+      runtime: {
+        name: 'python'
+        version: '3.11'
+      }
+    }
     siteConfig: {
-      linuxFxVersion: 'Python|3.11'
       appSettings: [
-        { name: 'FUNCTIONS_EXTENSION_VERSION', value: '~4' }
-        { name: 'FUNCTIONS_WORKER_RUNTIME', value: 'python' }
-        { name: 'AzureWebJobsStorage', value: 'DefaultEndpointsProtocol=https;AccountName=${storageAccount.name};EndpointSuffix=core.windows.net;AccountKey=${storageAccount.listKeys().keys[0].value}' }
+        { name: 'AzureWebJobsStorage__accountName', value: storageAccount.name }
+        { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', value: appInsights.properties.ConnectionString }
         { name: 'AZURE_OPENAI_ENDPOINT', value: openAi.properties.endpoint }
         { name: 'COSMOS_ENDPOINT', value: cosmos.properties.documentEndpoint }
         { name: 'AZURE_SEARCH_ENDPOINT', value: 'https://${search.name}.search.windows.net' }
         { name: 'KEY_VAULT_URI', value: keyVault.properties.vaultUri }
+        { name: 'ADX_CLUSTER_URI', value: 'https://${adxCluster.name}.${location}.kusto.windows.net' }
+        { name: 'ADX_DATABASE', value: adxDatabase.name }
       ]
+      cors: {
+        allowedOrigins: [
+          'https://${staticWebApp.properties.defaultHostname}'
+          'http://localhost:5173'
+        ]
+      }
     }
     httpsOnly: true
   }
+  dependsOn: [deployContainer]
 }
 
 // ---------------------------------------------------------------------------
@@ -279,6 +365,88 @@ resource staticWebApp 'Microsoft.Web/staticSites@2023-12-01' = {
 }
 
 // ---------------------------------------------------------------------------
+// RBAC Role Assignments
+// ---------------------------------------------------------------------------
+
+// Function App → Storage Blob Data Owner
+resource funcStorageRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(storageAccount.id, funcApp.id, 'b7e6dc6d-f1e8-4753-8033-0f276bb0955b')
+  scope: storageAccount
+  properties: {
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', 'b7e6dc6d-f1e8-4753-8033-0f276bb0955b')
+    principalId: funcApp.identity.principalId
+    principalType: 'ServicePrincipal'
+  }
+}
+
+// Function App → Key Vault Secrets User
+resource funcKvRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(keyVault.id, funcApp.id, '4633458b-17de-408a-b874-0445c86b69e6')
+  scope: keyVault
+  properties: {
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '4633458b-17de-408a-b874-0445c86b69e6')
+    principalId: funcApp.identity.principalId
+    principalType: 'ServicePrincipal'
+  }
+}
+
+// Function App → Cognitive Services OpenAI User
+resource funcOpenAiRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(openAi.id, funcApp.id, '5e0bd9bd-7b93-4f28-af87-19fc36ad61bd')
+  scope: openAi
+  properties: {
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '5e0bd9bd-7b93-4f28-af87-19fc36ad61bd')
+    principalId: funcApp.identity.principalId
+    principalType: 'ServicePrincipal'
+  }
+}
+
+// Function App → Search Index Data Contributor
+resource funcSearchDataRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(search.id, funcApp.id, '8ebe5a00-799e-43f5-93ac-243d3dce84a7')
+  scope: search
+  properties: {
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '8ebe5a00-799e-43f5-93ac-243d3dce84a7')
+    principalId: funcApp.identity.principalId
+    principalType: 'ServicePrincipal'
+  }
+}
+
+// Function App → Search Service Contributor
+resource funcSearchSvcRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(search.id, funcApp.id, '7ca78c08-252a-4471-8644-bb5ff32d4ba0')
+  scope: search
+  properties: {
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '7ca78c08-252a-4471-8644-bb5ff32d4ba0')
+    principalId: funcApp.identity.principalId
+    principalType: 'ServicePrincipal'
+  }
+}
+
+// AI Hub → Cognitive Services OpenAI Contributor
+resource aiHubOpenAiRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(openAi.id, aiHub.id, 'a001fd3d-188f-4b5d-821b-7da978bf7442')
+  scope: openAi
+  properties: {
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', 'a001fd3d-188f-4b5d-821b-7da978bf7442')
+    principalId: aiHub.identity.principalId
+    principalType: 'ServicePrincipal'
+  }
+}
+
+// Function App → ADX Database Admin
+resource adxFuncPrincipal 'Microsoft.Kusto/clusters/databases/principalAssignments@2023-08-15' = {
+  parent: adxDatabase
+  name: 'funcapp-principal'
+  properties: {
+    principalId: funcApp.identity.principalId
+    role: 'Admin'
+    tenantId: subscription().tenantId
+    principalType: 'App'
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Outputs
 // ---------------------------------------------------------------------------
 
@@ -289,3 +457,4 @@ output funcAppUrl string = 'https://${funcApp.properties.defaultHostName}'
 output staticWebAppUrl string = 'https://${staticWebApp.properties.defaultHostname}'
 output keyVaultUri string = keyVault.properties.vaultUri
 output adxClusterUri string = 'https://${adxCluster.name}.${location}.kusto.windows.net'
+output appInsightsConnectionString string = appInsights.properties.ConnectionString
