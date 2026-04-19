@@ -5,7 +5,8 @@
 
 .DESCRIPTION
     Each developer runs this once after 'az login'. No secrets are shared manually.
-    Requires: az CLI logged in, Key Vault Secrets User role on cyber-incident-kv-dev.
+    Requires: az CLI logged in, Key Vault Secrets User role on the Key Vault for the selected
+    environment (cyber-incident-kv-<Env>, for example cyber-incident-kv-dev when -Env dev).
 
 .EXAMPLE
     .\scripts\generate-local-settings.ps1
