@@ -25,7 +25,7 @@ export async function ingestLogs(rawEvents: unknown[]): Promise<{ correlation_id
 export async function getTimeline(incidentId: string): Promise<TimelineEvent[]> {
   if (USE_MOCK) {
     const mod = await import("../../mock/timeline.json");
-    return mod.default as TimelineEvent[];
+    return mod.default as unknown as TimelineEvent[];
   }
   return apiFetch(`/incidents/${incidentId}/timeline`);
 }
