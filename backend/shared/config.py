@@ -15,7 +15,7 @@ class Settings:
     azure_openai_api_version: str = os.getenv("AZURE_OPENAI_API_VERSION", "2024-02-01")
 
     # Microsoft AI Foundry
-    ai_foundry_project_endpoint: str = os.getenv("AI_FOUNDRY_PROJECT_ENDPOINT", "")
+    ai_foundry_project_endpoint: str = os.getenv("AI_FOUNDRY_PROJECT_CONNECTION_STRING", "")
     ai_foundry_agent_threat_analysis: str = os.getenv("AI_FOUNDRY_AGENT_THREAT_ANALYSIS_ID", "")
     ai_foundry_agent_narrative: str = os.getenv("AI_FOUNDRY_AGENT_NARRATIVE_ID", "")
     ai_foundry_agent_ir_assistant: str = os.getenv("AI_FOUNDRY_AGENT_IR_ASSISTANT_ID", "")

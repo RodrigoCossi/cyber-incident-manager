@@ -2,5 +2,7 @@ azure-functions
 azure-cosmos
 azure-search-documents
 azure-storage-blob
-openai
+azure-ai-projects>=1.0.0b4
+azure-identity
+openai>=1.40.0
 jsonschema
