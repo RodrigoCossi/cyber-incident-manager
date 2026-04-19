@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# TODO: S1-A1 - Seed Azure Key Vault with secrets after Bicep provisioning.
+# Seed Azure Key Vault with secrets after Bicep provisioning.
 # Run this script once after 'az deployment group create' completes.
 # Prerequisites: az CLI logged in, KEYVAULT_NAME env var set.
 
