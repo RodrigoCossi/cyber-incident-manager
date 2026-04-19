@@ -434,13 +434,13 @@ resource aiHubOpenAiRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = 
   }
 }
 
-// Function App → ADX Database Admin
+// Function App → ADX Database User
 resource adxFuncPrincipal 'Microsoft.Kusto/clusters/databases/principalAssignments@2023-08-15' = {
   parent: adxDatabase
   name: 'funcapp-principal'
   properties: {
     principalId: funcApp.identity.principalId
-    role: 'Admin'
+    role: 'User'
     tenantId: subscription().tenantId
     principalType: 'App'
   }
