@@ -1,0 +1,31 @@
+title: Lateral Tool Transfer via SMB or Admin Shares
+id: a1b2c3d4-0097-4e5f-8a9b-000000000097
+status: stable
+description: Detects copying of executable files to remote admin shares (ADMIN$, C$), a common technique to transfer attack tools to compromised hosts during lateral movement.
+references:
+    - https://attack.mitre.org/techniques/T1570/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection:
+        Image|endswith:
+            - '\cmd.exe'
+            - '\powershell.exe'
+        CommandLine|contains:
+            - 'copy '
+            - 'xcopy '
+            - 'robocopy '
+        CommandLine|contains:
+            - '\\\\.*\\ADMIN$'
+            - '\\\\.*\\C$'
+            - '\\\\.*\\IPC$'
+    condition: selection
+falsepositives:
+    - Software deployment scripts
+level: medium
+tags:
+    - attack.lateral_movement
+    - attack.t1570

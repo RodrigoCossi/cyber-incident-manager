@@ -1,0 +1,26 @@
+title: Registry Query for System Information
+id: a1b2c3d4-0115-4e5f-8a9b-000000000115
+status: stable
+description: Detects reg.exe queries targeting system configuration keys to gather OS version, installed software, or security settings — a common discovery technique.
+references:
+    - https://attack.mitre.org/techniques/T1012/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection:
+        Image|endswith: '\reg.exe'
+        CommandLine|contains: 'query'
+        CommandLine|contains:
+            - 'CurrentVersion'
+            - 'Windows Defender'
+            - 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall'
+    condition: selection
+falsepositives:
+    - Inventory and software compliance tools
+level: low
+tags:
+    - attack.discovery
+    - attack.t1012

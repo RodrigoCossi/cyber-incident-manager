@@ -1,0 +1,31 @@
+title: Data Exfiltration via FTP
+id: a1b2c3d4-0118-4e5f-8a9b-000000000118
+status: stable
+description: Detects outbound FTP connections (TCP 21) from endpoints, which may indicate data exfiltration over unencrypted FTP to attacker-controlled servers.
+references:
+    - https://attack.mitre.org/techniques/T1048/003/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    category: network_connection
+    product: windows
+detection:
+    selection:
+        DestinationPort: 21
+        Initiated: 'true'
+    filter_admin:
+        Image|endswith:
+            - '\FileZilla.exe'
+            - '\WinSCP.exe'
+    filter_local:
+        DestinationIp|startswith:
+            - '10.'
+            - '172.16.'
+            - '192.168.'
+    condition: selection and not filter_admin and not filter_local
+falsepositives:
+    - Legitimate FTP to approved external servers
+level: medium
+tags:
+    - attack.exfiltration
+    - attack.t1048.003

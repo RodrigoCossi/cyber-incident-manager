@@ -1,0 +1,30 @@
+title: Data Copied to Removable Media
+id: a1b2c3d4-0119-4e5f-8a9b-000000000119
+status: stable
+description: "Detects file copy operations targeting removable drive letters (D:-Z: with removable media) for large volumes of files, indicative of data exfiltration via USB or portable drive."
+references:
+    - https://attack.mitre.org/techniques/T1052/001/
+    - https://attack.mitre.org/techniques/T1025/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    category: file_event
+    product: windows
+detection:
+    selection:
+        TargetFilename|re: '^[D-Z]:\\'
+        TargetFilename|endswith:
+            - '.docx'
+            - '.xlsx'
+            - '.pdf'
+            - '.zip'
+            - '.7z'
+    timeframe: 5m
+    condition: selection | count() > 50
+falsepositives:
+    - Approved bulk file transfers to removable media
+level: high
+tags:
+    - attack.exfiltration
+    - attack.t1052.001
+    - attack.t1025

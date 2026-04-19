@@ -1,0 +1,25 @@
+title: Attacker Tool or Payload Deleted After Execution
+id: a1b2c3d4-0111-4e5f-8a9b-000000000111
+status: stable
+description: Detects deletion of recently executed files from temp directories shortly after process creation, suggesting an attacker cleaning up evidence after running a payload.
+references:
+    - https://attack.mitre.org/techniques/T1070/004/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    category: file_delete
+    product: windows
+detection:
+    selection:
+        TargetFilename|endswith: '.exe'
+        TargetFilename|contains:
+            - '\Temp\'
+            - '\AppData\Local\Temp'
+    timeframe: 5m
+    condition: selection
+falsepositives:
+    - Self-deleting installer packages
+level: medium
+tags:
+    - attack.defense_evasion
+    - attack.t1070.004

@@ -1,0 +1,28 @@
+title: System Utility Renamed to Evade Detection
+id: a1b2c3d4-0076-4e5f-8a9b-000000000076
+status: stable
+description: Detects execution of binaries whose original filename does not match their process name, a technique used to masquerade malicious tools as legitimate system utilities.
+references:
+    - https://attack.mitre.org/techniques/T1036/003/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection_ps:
+        Image|endswith: '\powershell.exe'
+        OriginalFileName: 'PowerShell.EXE'
+    filter_ps:
+        Image|endswith: '\powershell.exe'
+    selection_cmd:
+        OriginalFileName: 'Cmd.Exe'
+    filter_cmd:
+        Image|endswith: '\cmd.exe'
+    condition: (selection_ps and not filter_ps) or (selection_cmd and not filter_cmd)
+falsepositives:
+    - Unlikely in well-managed environments
+level: high
+tags:
+    - attack.defense_evasion
+    - attack.t1036.003

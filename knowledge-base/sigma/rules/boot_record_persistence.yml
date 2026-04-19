@@ -1,0 +1,31 @@
+title: Boot or Logon Autostart — Bootkit Registry Keys
+id: a1b2c3d4-0114-4e5f-8a9b-000000000114
+status: stable
+description: Detects modification of registry keys that control boot-time driver loading, which could be used to install a bootkit or malicious driver for persistent pre-OS execution.
+references:
+    - https://attack.mitre.org/techniques/T1542/003/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    category: registry_set
+    product: windows
+detection:
+    selection:
+        TargetObject|contains:
+            - '\System\CurrentControlSet\Services\'
+        TargetObject|endswith:
+            - '\Start'
+        Details: '0'
+    filter_known_drivers:
+        TargetObject|contains:
+            - '\Tcpip\'
+            - '\Disk\'
+            - '\ACPI\'
+    condition: selection and not filter_known_drivers
+falsepositives:
+    - Driver installations
+level: high
+tags:
+    - attack.persistence
+    - attack.t1542.003
+    - attack.defense_evasion

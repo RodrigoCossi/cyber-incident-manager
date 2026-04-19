@@ -1,0 +1,32 @@
+title: Malicious File Placed on Network Share
+id: a1b2c3d4-0113-4e5f-8a9b-000000000113
+status: stable
+description: Detects creation of executable or script files on network shares, which may indicate an attacker planting malware for lateral spread via tainted shared content.
+references:
+    - https://attack.mitre.org/techniques/T1080/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    product: windows
+    service: security
+detection:
+    selection:
+        EventID: 5145
+        ShareName|endswith:
+            - '\share'
+            - '\public'
+            - '\common'
+        RelativeTargetName|endswith:
+            - '.exe'
+            - '.dll'
+            - '.ps1'
+            - '.bat'
+            - '.vbs'
+        AccessMask: '0x2'
+    condition: selection
+falsepositives:
+    - Deployment of legitimate applications to shared software repositories
+level: medium
+tags:
+    - attack.lateral_movement
+    - attack.t1080

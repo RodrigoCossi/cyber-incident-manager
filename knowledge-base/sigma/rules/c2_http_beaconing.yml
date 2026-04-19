@@ -1,0 +1,26 @@
+title: C2 HTTP Beaconing — User-Agent Anomaly
+id: a1b2c3d4-0101-4e5f-8a9b-000000000101
+status: stable
+description: Detects HTTP connections using unusual or hardcoded User-Agent strings associated with common C2 frameworks (Cobalt Strike, Metasploit, Empire).
+references:
+    - https://attack.mitre.org/techniques/T1071/001/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    category: proxy
+    product: windows
+detection:
+    selection:
+        cs-version|contains:
+            - 'Mozilla/4.0 (compatible; MSIE 7.0; Windows NT 5.1)'
+            - 'Mozilla/5.0 (compatible; MSIE 9.0; Windows NT 6.1; Trident/5.0; BOIE9'
+            - 'curl/7'
+            - 'python-requests'
+            - 'Wget/'
+    condition: selection
+falsepositives:
+    - Legitimate automated scripts using curl or wget
+level: medium
+tags:
+    - attack.command_and_control
+    - attack.t1071.001

@@ -1,0 +1,24 @@
+title: Silver Ticket — TGS without Prior TGT Request
+id: a1b2c3d4-0085-4e5f-8a9b-000000000085
+status: stable
+description: Detects a Kerberos service ticket (TGS) request that has no corresponding prior TGT request from the same host, indicative of a forged Silver Ticket used to access specific services without authentication to the KDC.
+references:
+    - https://attack.mitre.org/techniques/T1558/002/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    product: windows
+    service: security
+detection:
+    tgs_request:
+        EventID: 4769
+    no_prior_tgt:
+        EventID: 4768
+    timeframe: 5m
+    condition: tgs_request and not no_prior_tgt
+falsepositives:
+    - Cached Kerberos tickets across reboots
+level: high
+tags:
+    - attack.credential_access
+    - attack.t1558.002

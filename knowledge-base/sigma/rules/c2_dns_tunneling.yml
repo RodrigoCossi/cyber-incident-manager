@@ -1,0 +1,27 @@
+title: DNS Tunneling — High Volume TXT or NULL Record Queries
+id: a1b2c3d4-0102-4e5f-8a9b-000000000102
+status: stable
+description: Detects high volumes of DNS TXT or NULL record queries to the same domain, a strong indicator of DNS tunneling used for C2 communication or data exfiltration.
+references:
+    - https://attack.mitre.org/techniques/T1071/004/
+    - https://attack.mitre.org/techniques/T1048/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    category: dns
+    product: windows
+detection:
+    selection:
+        QueryType:
+            - 'TXT'
+            - 'NULL'
+    timeframe: 5m
+    condition: selection | count(QueryName) by QueryName > 50
+falsepositives:
+    - SPF/DKIM email authentication queries
+level: high
+tags:
+    - attack.command_and_control
+    - attack.t1071.004
+    - attack.exfiltration
+    - attack.t1048

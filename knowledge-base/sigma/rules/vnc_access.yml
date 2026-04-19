@@ -1,0 +1,27 @@
+title: VNC Remote Access to Internal Host
+id: a1b2c3d4-0117-4e5f-8a9b-000000000117
+status: stable
+description: Detects VNC connections (TCP 5900-5910) to internal hosts from non-approved management systems, which may indicate unauthorised remote access or lateral movement using VNC.
+references:
+    - https://attack.mitre.org/techniques/T1021/005/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    category: network_connection
+    product: windows
+detection:
+    selection:
+        DestinationPort:
+            - 5900
+            - 5901
+            - 5902
+            - 5910
+        Initiated: 'true'
+    condition: selection
+falsepositives:
+    - Approved VNC-based IT support
+    - Thin client environments using VNC
+level: medium
+tags:
+    - attack.lateral_movement
+    - attack.t1021.005

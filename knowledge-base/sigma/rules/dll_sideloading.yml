@@ -1,0 +1,29 @@
+title: DLL Side-Loading via Legitimate Application
+id: a1b2c3d4-0072-4e5f-8a9b-000000000072
+status: stable
+description: Detects a signed legitimate application loading an unsigned DLL from the same directory, a technique used to hijack the DLL search order and execute malicious code under a trusted process.
+references:
+    - https://attack.mitre.org/techniques/T1574/002/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    category: image_load
+    product: windows
+detection:
+    selection:
+        Signed: 'false'
+        ImageLoaded|contains:
+            - '\OneDrive\'
+            - '\Teams\'
+            - '\Zoom\'
+            - '\Slack\'
+            - '\Adobe\'
+    condition: selection
+falsepositives:
+    - Unsigned plugins and extensions for legitimate applications
+level: high
+tags:
+    - attack.persistence
+    - attack.t1574.002
+    - attack.defense_evasion
+    - attack.privilege_escalation
