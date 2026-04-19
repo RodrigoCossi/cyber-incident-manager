@@ -1,0 +1,25 @@
+title: WMI Remote Process Execution
+id: a1b2c3d4-0026-4e5f-8a9b-000000000026
+status: stable
+description: "Detects use of wmic.exe with /node: parameter to execute commands on remote systems, a common lateral movement technique."
+references:
+    - https://attack.mitre.org/techniques/T1047/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection:
+        Image|endswith: '\wmic.exe'
+        CommandLine|contains:
+            - '/node:'
+            - 'process call create'
+    condition: selection
+falsepositives:
+    - Legitimate remote administration via WMI
+level: high
+tags:
+    - attack.execution
+    - attack.t1047
+    - attack.lateral_movement

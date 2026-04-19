@@ -1,0 +1,25 @@
+title: LSASS Dump via ProcDump
+id: a1b2c3d4-0013-4e5f-8a9b-000000000013
+status: stable
+description: Detects use of Sysinternals ProcDump targeting the lsass.exe process to create a memory dump for offline credential extraction.
+references:
+    - https://attack.mitre.org/techniques/T1003/001/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection:
+        Image|endswith:
+            - '\procdump.exe'
+            - '\procdump64.exe'
+        CommandLine|contains:
+            - 'lsass'
+    condition: selection
+falsepositives:
+    - Legitimate debugging by incident responders
+level: critical
+tags:
+    - attack.credential_access
+    - attack.t1003.001

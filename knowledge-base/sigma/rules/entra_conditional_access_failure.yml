@@ -1,0 +1,23 @@
+title: Entra ID Conditional Access Policy Failure
+id: a1b2c3d4-0053-4e5f-8a9b-000000000053
+status: stable
+description: Detects repeated Conditional Access policy failures for the same user, which may indicate an attacker attempting to access resources from a non-compliant or unexpected device.
+references:
+    - https://attack.mitre.org/techniques/T1078/004/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    product: azure
+    service: signinlogs
+detection:
+    selection:
+        ConditionalAccessStatus: failure
+    timeframe: 30m
+    condition: selection | count() by UserPrincipalName > 5
+falsepositives:
+    - New device enrollment
+    - Policy misconfiguration
+level: medium
+tags:
+    - attack.initial_access
+    - attack.t1078.004

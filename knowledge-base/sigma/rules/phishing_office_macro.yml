@@ -1,0 +1,33 @@
+title: Office Application Spawning Suspicious Child Process
+id: a1b2c3d4-0025-4e5f-8a9b-000000000025
+status: stable
+description: Detects Microsoft Office applications spawning cmd.exe, PowerShell, or wscript — a strong indicator of macro-based phishing payload execution.
+references:
+    - https://attack.mitre.org/techniques/T1566/001/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection:
+        ParentImage|endswith:
+            - '\WINWORD.EXE'
+            - '\EXCEL.EXE'
+            - '\POWERPNT.EXE'
+            - '\OUTLOOK.EXE'
+        Image|endswith:
+            - '\cmd.exe'
+            - '\powershell.exe'
+            - '\wscript.exe'
+            - '\cscript.exe'
+            - '\mshta.exe'
+    condition: selection
+falsepositives:
+    - Legitimate Office macros in controlled environments
+level: high
+tags:
+    - attack.initial_access
+    - attack.t1566.001
+    - attack.execution
+    - attack.t1059.001

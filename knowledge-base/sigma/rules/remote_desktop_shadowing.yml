@@ -1,0 +1,24 @@
+title: Remote Desktop Session Shadowing
+id: a1b2c3d4-0058-4e5f-8a9b-000000000058
+status: stable
+description: Detects RDP session shadowing — connecting to and monitoring another user's active RDP session — which can be used for credential harvesting or covert surveillance.
+references:
+    - https://attack.mitre.org/techniques/T1021/001/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection:
+        Image|endswith: '\mstsc.exe'
+        CommandLine|contains: '/shadow:'
+    condition: selection
+falsepositives:
+    - Legitimate IT helpdesk shadowing with user consent
+level: high
+tags:
+    - attack.lateral_movement
+    - attack.t1021.001
+    - attack.collection
+    - attack.t1056

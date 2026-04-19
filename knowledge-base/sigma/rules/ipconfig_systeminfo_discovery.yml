@@ -1,0 +1,27 @@
+title: System Information Discovery via ipconfig or systeminfo
+id: a1b2c3d4-0044-4e5f-8a9b-000000000044
+status: stable
+description: Detects execution of ipconfig, systeminfo, or hostname commands in rapid succession, consistent with automated post-exploitation enumeration scripts.
+references:
+    - https://attack.mitre.org/techniques/T1082/
+    - https://attack.mitre.org/techniques/T1016/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection:
+        Image|endswith:
+            - '\ipconfig.exe'
+            - '\systeminfo.exe'
+            - '\hostname.exe'
+    timeframe: 1m
+    condition: selection | count() by ParentImage > 2
+falsepositives:
+    - IT asset inventory scripts
+level: low
+tags:
+    - attack.discovery
+    - attack.t1082
+    - attack.t1016

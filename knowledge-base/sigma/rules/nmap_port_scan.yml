@@ -1,0 +1,25 @@
+title: Network Scanning Activity — nmap or Port Scan
+id: a1b2c3d4-0033-4e5f-8a9b-000000000033
+status: stable
+description: Detects execution of nmap or other port scanning tools, commonly used during the reconnaissance and discovery phase of an attack.
+references:
+    - https://attack.mitre.org/techniques/T1046/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection:
+        Image|endswith:
+            - '\nmap.exe'
+            - '\masscan.exe'
+            - '\angry_ip_scanner.exe'
+    condition: selection
+falsepositives:
+    - Authorized vulnerability scanning
+    - Security assessments
+level: medium
+tags:
+    - attack.discovery
+    - attack.t1046

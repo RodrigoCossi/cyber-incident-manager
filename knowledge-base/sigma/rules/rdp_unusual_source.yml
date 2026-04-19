@@ -1,0 +1,30 @@
+title: RDP Login from Unusual Source IP
+id: a1b2c3d4-0003-4e5f-8a9b-000000000003
+status: stable
+description: Detects RDP logins originating from IP addresses outside of known corporate subnets, potentially indicating external access or a compromised pivot point.
+references:
+    - https://attack.mitre.org/techniques/T1021/001/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    product: windows
+    service: security
+detection:
+    selection:
+        EventID: 4624
+        LogonType: 10
+    filter_known:
+        IpAddress|cidr:
+            - '10.0.0.0/8'
+            - '172.16.0.0/12'
+            - '192.168.0.0/16'
+    condition: selection and not filter_known
+falsepositives:
+    - VPN exit nodes with public IPs
+    - Cloud-hosted jump boxes
+level: high
+tags:
+    - attack.lateral_movement
+    - attack.t1021.001
+    - attack.initial_access
+    - attack.t1078
