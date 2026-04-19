@@ -1,0 +1,23 @@
+title: Entra ID MFA Bypass or Fatigue Attack
+id: a1b2c3d4-0049-4e5f-8a9b-000000000049
+status: stable
+description: Detects multiple MFA push notifications denied by the same user in a short window, consistent with MFA fatigue attacks targeting Entra ID (Azure AD) accounts.
+references:
+    - https://attack.mitre.org/techniques/T1078/004/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    product: azure
+    service: signinlogs
+detection:
+    selection:
+        ResultType: 50074
+    timeframe: 10m
+    condition: selection | count() by UserPrincipalName > 3
+falsepositives:
+    - User repeatedly trying different MFA methods
+level: high
+tags:
+    - attack.initial_access
+    - attack.t1078.004
+    - attack.credential_access

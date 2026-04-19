@@ -1,0 +1,32 @@
+title: PowerShell Download Cradle
+id: a1b2c3d4-0007-4e5f-8a9b-000000000007
+status: stable
+description: Detects PowerShell commands used to download and execute remote content (download cradle), a common technique for payload delivery.
+references:
+    - https://attack.mitre.org/techniques/T1059/001/
+    - https://attack.mitre.org/techniques/T1105/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection:
+        Image|endswith: '\powershell.exe'
+        CommandLine|contains:
+            - 'Invoke-WebRequest'
+            - 'IWR '
+            - 'WebClient'
+            - 'DownloadString'
+            - 'DownloadFile'
+            - 'Net.WebClient'
+    condition: selection
+falsepositives:
+    - Software update scripts
+    - Package management (Chocolatey, Scoop)
+level: high
+tags:
+    - attack.execution
+    - attack.t1059.001
+    - attack.command_and_control
+    - attack.t1105

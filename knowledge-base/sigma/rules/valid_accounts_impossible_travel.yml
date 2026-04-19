@@ -1,0 +1,24 @@
+title: Impossible Travel — Same Account Multiple Locations
+id: a1b2c3d4-0022-4e5f-8a9b-000000000022
+status: stable
+description: Detects the same user account successfully authenticating from two geographically distant locations within a short time window, indicating credential compromise or account sharing.
+references:
+    - https://attack.mitre.org/techniques/T1078/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    product: azure
+    service: signinlogs
+detection:
+    selection:
+        ResultType: 0
+        conditionalAccessStatus: notApplied
+    timeframe: 1h
+    condition: selection | count(IPAddress) by UserPrincipalName > 1
+falsepositives:
+    - VPN usage
+    - Proxy or Tor exit nodes
+level: high
+tags:
+    - attack.initial_access
+    - attack.t1078

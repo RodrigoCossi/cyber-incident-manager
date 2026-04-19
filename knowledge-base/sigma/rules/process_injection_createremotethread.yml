@@ -1,0 +1,28 @@
+title: Process Injection via CreateRemoteThread
+id: a1b2c3d4-0056-4e5f-8a9b-000000000056
+status: stable
+description: Detects CreateRemoteThread calls targeting processes other than the calling process, a common process injection technique used for code execution and evasion.
+references:
+    - https://attack.mitre.org/techniques/T1055/001/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    category: create_remote_thread
+    product: windows
+detection:
+    selection:
+        TargetImage|endswith:
+            - '\svchost.exe'
+            - '\explorer.exe'
+            - '\lsass.exe'
+            - '\spoolsv.exe'
+    filter_system:
+        SourceImage|startswith: 'C:\Windows\System32\'
+    condition: selection and not filter_system
+falsepositives:
+    - Security software injecting monitoring hooks
+level: high
+tags:
+    - attack.defense_evasion
+    - attack.t1055.001
+    - attack.privilege_escalation

@@ -1,0 +1,24 @@
+title: Windows Firewall Rule Added to Allow Inbound Traffic
+id: a1b2c3d4-0046-4e5f-8a9b-000000000046
+status: stable
+description: Detects addition of Windows Firewall rules that allow inbound traffic, which may indicate an attacker opening a backdoor or enabling a remote access tool.
+references:
+    - https://attack.mitre.org/techniques/T1562/004/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    product: windows
+    service: security
+detection:
+    selection:
+        EventID: 4946
+        RuleAttr: 'Direction=In'
+    condition: selection
+falsepositives:
+    - Software installations requiring inbound access
+    - IT-approved remote management tools
+level: medium
+tags:
+    - attack.defense_evasion
+    - attack.t1562.004
+    - attack.persistence

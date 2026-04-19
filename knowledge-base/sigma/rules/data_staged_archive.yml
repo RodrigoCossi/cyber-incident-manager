@@ -1,0 +1,31 @@
+title: Data Staged in Archive Files
+id: a1b2c3d4-0051-4e5f-8a9b-000000000051
+status: stable
+description: Detects creation of archive files (zip, rar, 7z) in staging directories, which may indicate data collection prior to exfiltration.
+references:
+    - https://attack.mitre.org/techniques/T1560/001/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    category: file_event
+    product: windows
+detection:
+    selection:
+        TargetFilename|endswith:
+            - '.zip'
+            - '.rar'
+            - '.7z'
+            - '.tar.gz'
+        TargetFilename|contains:
+            - '\Temp\'
+            - '\AppData\Local\Temp'
+    condition: selection
+falsepositives:
+    - Software packaging processes
+    - User compression of files
+level: low
+tags:
+    - attack.collection
+    - attack.t1560.001
+    - attack.exfiltration
+    - attack.t1041

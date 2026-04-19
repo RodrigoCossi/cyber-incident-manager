@@ -67,3 +67,6 @@ htmlcov/
 
 # ── Azure / Bicep ─────────────────────────────────────────────────────────────
 .azure/
+
+# ── Knowledge Base — large regenerable downloads ──────────────────────────────
+knowledge-base/mitre/enterprise-attack.json

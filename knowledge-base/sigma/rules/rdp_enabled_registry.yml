@@ -1,0 +1,27 @@
+title: RDP Enabled via Registry Modification
+id: a1b2c3d4-0005-4e5f-8a9b-000000000005
+status: stable
+description: Detects modification of the fDenyTSConnections registry key to enable Remote Desktop connections, a common attacker technique to establish persistent remote access.
+references:
+    - https://attack.mitre.org/techniques/T1021/001/
+    - https://attack.mitre.org/techniques/T1112/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    product: windows
+    service: security
+detection:
+    selection:
+        EventID: 4657
+        ObjectName|contains: '\Control\Terminal Server'
+        ObjectValueName: fDenyTSConnections
+        NewValue: '0'
+    condition: selection
+falsepositives:
+    - Legitimate IT remote administration setup
+level: high
+tags:
+    - attack.lateral_movement
+    - attack.t1021.001
+    - attack.defense_evasion
+    - attack.t1112

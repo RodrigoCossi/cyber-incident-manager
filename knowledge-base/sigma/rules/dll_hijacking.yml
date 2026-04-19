@@ -1,0 +1,28 @@
+title: DLL Hijacking via Suspicious DLL Load Path
+id: a1b2c3d4-0055-4e5f-8a9b-000000000055
+status: stable
+description: Detects loading of DLLs from non-standard paths by system processes, indicative of DLL search order hijacking or side-loading for persistence or privilege escalation.
+references:
+    - https://attack.mitre.org/techniques/T1574/001/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    category: image_load
+    product: windows
+detection:
+    selection:
+        Image|endswith:
+            - '\svchost.exe'
+            - '\taskhost.exe'
+        ImageLoaded|startswith:
+            - 'C:\Users\'
+            - 'C:\Temp\'
+            - 'C:\Windows\Temp\'
+    condition: selection
+falsepositives:
+    - Development environments with local DLL overrides
+level: high
+tags:
+    - attack.persistence
+    - attack.t1574.001
+    - attack.privilege_escalation
