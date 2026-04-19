@@ -1,0 +1,24 @@
+title: Golden Ticket — Kerberos TGT with Unusual Lifetime
+id: a1b2c3d4-0084-4e5f-8a9b-000000000084
+status: stable
+description: Detects Kerberos authentication events where the TGT lifetime exceeds the domain policy maximum (typically 10 hours), indicative of a forged Golden Ticket created with Mimikatz or similar tools.
+references:
+    - https://attack.mitre.org/techniques/T1558/001/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    product: windows
+    service: security
+detection:
+    selection:
+        EventID: 4769
+        TicketOptions: '0x40800010'
+        TicketEncryptionType: '0x17'
+    condition: selection
+falsepositives:
+    - Misconfigured Kerberos policy
+level: critical
+tags:
+    - attack.credential_access
+    - attack.t1558.001
+    - attack.lateral_movement

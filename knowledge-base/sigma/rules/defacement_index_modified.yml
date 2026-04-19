@@ -1,0 +1,32 @@
+title: Web Server Index File Modified
+id: a1b2c3d4-0108-4e5f-8a9b-000000000108
+status: stable
+description: Detects modification of web server root index files (index.html, default.aspx) by a non-web-server process, which may indicate website defacement.
+references:
+    - https://attack.mitre.org/techniques/T1491/001/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    category: file_event
+    product: windows
+detection:
+    selection:
+        TargetFilename|contains:
+            - '\inetpub\wwwroot\index'
+            - '\htdocs\index'
+        TargetFilename|endswith:
+            - '.html'
+            - '.htm'
+            - '.aspx'
+            - '.php'
+    filter_legit:
+        Image|endswith:
+            - '\msdeploy.exe'
+            - '\w3wp.exe'
+    condition: selection and not filter_legit
+falsepositives:
+    - CMS automated deployments
+level: critical
+tags:
+    - attack.impact
+    - attack.t1491.001

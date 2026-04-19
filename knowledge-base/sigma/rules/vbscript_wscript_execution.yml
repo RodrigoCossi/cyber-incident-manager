@@ -1,0 +1,30 @@
+title: Suspicious VBScript Execution via wscript or cscript
+id: a1b2c3d4-0061-4e5f-8a9b-000000000061
+status: stable
+description: Detects wscript.exe or cscript.exe executing VBScript files from user-writable directories, commonly used for malware dropper execution.
+references:
+    - https://attack.mitre.org/techniques/T1059/005/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection:
+        Image|endswith:
+            - '\wscript.exe'
+            - '\cscript.exe'
+        CommandLine|endswith:
+            - '.vbs'
+            - '.vbe'
+        CommandLine|contains:
+            - '\Temp\'
+            - '\AppData\'
+            - '\Downloads\'
+    condition: selection
+falsepositives:
+    - Legitimate VBScript-based admin tooling
+level: high
+tags:
+    - attack.execution
+    - attack.t1059.005

@@ -1,5 +1,21 @@
 [
   {
+    "rule_id": "a1b2c3d4-0071-4e5f-8a9b-000000000071",
+    "title": "Admin Account Password Reset by Non-Admin",
+    "description": "Detects a non-administrator user resetting the password of an admin account, potentially indicating account takeover or privilege escalation.",
+    "detection_logic": "condition: selection\nselection:\n  EventID: 4723",
+    "log_sources": {
+      "category": "",
+      "product": "windows",
+      "service": "security"
+    },
+    "mitre_techniques": [
+      "T1098"
+    ],
+    "level": "medium",
+    "status": "stable"
+  },
+  {
     "rule_id": "a1b2c3d4-0036-4e5f-8a9b-000000000036",
     "title": "AMSI Bypass Attempt",
     "description": "Detects PowerShell commands or .NET code attempting to bypass the Antimalware Scan Interface (AMSI) by patching amsi.dll in memory.",
@@ -16,6 +32,121 @@
     "status": "stable"
   },
   {
+    "rule_id": "a1b2c3d4-0075-4e5f-8a9b-000000000075",
+    "title": "Binary Padding or Obfuscated Payload",
+    "description": "Detects use of PowerShell commands commonly used to decode or deobfuscate payloads at runtime, including Base64 decoding and XOR loops applied to byte arrays.",
+    "detection_logic": "condition: selection\nselection:\n  CommandLine|contains:\n  - '[Convert]::FromBase64String'\n  - FromBase64String\n  - -bxor\n  - '[System.Text.Encoding]::UTF8.GetString'\n  Image|endswith: \\powershell.exe",
+    "log_sources": {
+      "category": "process_creation",
+      "product": "windows",
+      "service": ""
+    },
+    "mitre_techniques": [
+      "T1027",
+      "T1140"
+    ],
+    "level": "medium",
+    "status": "stable"
+  },
+  {
+    "rule_id": "a1b2c3d4-0114-4e5f-8a9b-000000000114",
+    "title": "Boot or Logon Autostart — Bootkit Registry Keys",
+    "description": "Detects modification of registry keys that control boot-time driver loading, which could be used to install a bootkit or malicious driver for persistent pre-OS execution.",
+    "detection_logic": "condition: selection and not filter_known_drivers\nfilter_known_drivers:\n  TargetObject|contains:\n  - \\Tcpip\\\n  - \\Disk\\\n  - \\ACPI\\\nselection:\n  Details: '0'\n  TargetObject|contains:\n  - \\System\\CurrentControlSet\\Services\\\n  TargetObject|endswith:\n  - \\Start",
+    "log_sources": {
+      "category": "registry_set",
+      "product": "windows",
+      "service": ""
+    },
+    "mitre_techniques": [
+      "T1542.003"
+    ],
+    "level": "high",
+    "status": "stable"
+  },
+  {
+    "rule_id": "a1b2c3d4-0083-4e5f-8a9b-000000000083",
+    "title": "Browser Credential Database Access",
+    "description": "Detects processes other than the browser itself accessing Chrome, Edge, or Firefox credential database files, indicative of credential theft from browser password stores.",
+    "detection_logic": "condition: selection and not filter_browser\nfilter_browser:\n  Image|endswith:\n  - \\chrome.exe\n  - \\msedge.exe\n  - \\firefox.exe\nselection:\n  TargetFilename|contains:\n  - \\Google\\Chrome\\User Data\\Default\\Login Data\n  - \\Microsoft\\Edge\\User Data\\Default\\Login Data\n  - \\Mozilla\\Firefox\\Profiles\\\n  TargetFilename|endswith:\n  - Login Data\n  - logins.json\n  - key4.db",
+    "log_sources": {
+      "category": "file_event",
+      "product": "windows",
+      "service": ""
+    },
+    "mitre_techniques": [
+      "T1555.003"
+    ],
+    "level": "high",
+    "status": "stable"
+  },
+  {
+    "rule_id": "a1b2c3d4-0102-4e5f-8a9b-000000000102",
+    "title": "DNS Tunneling — High Volume TXT or NULL Record Queries",
+    "description": "Detects high volumes of DNS TXT or NULL record queries to the same domain, a strong indicator of DNS tunneling used for C2 communication or data exfiltration.",
+    "detection_logic": "condition: selection | count(QueryName) by QueryName > 50\nselection:\n  QueryType:\n  - TXT\n  - 'NULL'\ntimeframe: 5m",
+    "log_sources": {
+      "category": "dns",
+      "product": "windows",
+      "service": ""
+    },
+    "mitre_techniques": [
+      "T1048",
+      "T1071.004"
+    ],
+    "level": "high",
+    "status": "stable"
+  },
+  {
+    "rule_id": "a1b2c3d4-0101-4e5f-8a9b-000000000101",
+    "title": "C2 HTTP Beaconing — User-Agent Anomaly",
+    "description": "Detects HTTP connections using unusual or hardcoded User-Agent strings associated with common C2 frameworks (Cobalt Strike, Metasploit, Empire).",
+    "detection_logic": "condition: selection\nselection:\n  cs-version|contains:\n  - Mozilla/4.0 (compatible; MSIE 7.0; Windows NT 5.1)\n  - Mozilla/5.0 (compatible; MSIE 9.0; Windows NT 6.1; Trident/5.0; BOIE9\n  - curl/7\n  - python-requests\n  - Wget/",
+    "log_sources": {
+      "category": "proxy",
+      "product": "windows",
+      "service": ""
+    },
+    "mitre_techniques": [
+      "T1071.001"
+    ],
+    "level": "medium",
+    "status": "stable"
+  },
+  {
+    "rule_id": "a1b2c3d4-0060-4e5f-8a9b-000000000060",
+    "title": "Obfuscated CMD Execution",
+    "description": "Detects cmd.exe launched with obfuscation characters (^ or comma separators) in the command line, a common technique to evade signature-based detection.",
+    "detection_logic": "condition: selection\nselection:\n  CommandLine|contains:\n  - ^p^o^w^e^r\n  - c^md\n  - ',c,m,d'\n  - c^o^p^y\n  Image|endswith: \\cmd.exe",
+    "log_sources": {
+      "category": "process_creation",
+      "product": "windows",
+      "service": ""
+    },
+    "mitre_techniques": [
+      "T1027",
+      "T1059.003"
+    ],
+    "level": "high",
+    "status": "stable"
+  },
+  {
+    "rule_id": "a1b2c3d4-0110-4e5f-8a9b-000000000110",
+    "title": "PowerShell Command History Cleared",
+    "description": "Detects clearing of the PowerShell command history file (ConsoleHost_history.txt) or deletion via Clear-History cmdlet, used as an anti-forensics measure.",
+    "detection_logic": "condition: selection_cmdlet or selection_file\nselection_cmdlet:\n  CommandLine|contains:\n  - Clear-History\n  - Remove-Item.*ConsoleHost_history\n  Image|endswith: \\powershell.exe\nselection_file:\n  CommandLine|contains: ConsoleHost_history.txt\n  Image|endswith:\n  - \\cmd.exe\n  - \\powershell.exe",
+    "log_sources": {
+      "category": "process_creation",
+      "product": "windows",
+      "service": ""
+    },
+    "mitre_techniques": [
+      "T1070.003"
+    ],
+    "level": "medium",
+    "status": "stable"
+  },
+  {
     "rule_id": "a1b2c3d4-0045-4e5f-8a9b-000000000045",
     "title": "Credentials in Command Line Arguments",
     "description": "Detects passwords or credential flags passed as plain-text command-line arguments, which may indicate hardcoded credentials or attacker tools.",
@@ -29,6 +160,38 @@
       "T1552.001"
     ],
     "level": "medium",
+    "status": "stable"
+  },
+  {
+    "rule_id": "a1b2c3d4-0082-4e5f-8a9b-000000000082",
+    "title": "Credentials Stored in Registry",
+    "description": "Detects reading or writing of registry keys known to store credentials in plaintext, including autologon credentials and putty saved sessions.",
+    "detection_logic": "condition: selection\nselection:\n  TargetObject|contains:\n  - \\Software\\SimonTatham\\PuTTY\\Sessions\n  - \\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon\\DefaultPassword\n  - \\SOFTWARE\\ORL\\WinVNC3\\Password\n  - \\SOFTWARE\\TightVNC\\Server",
+    "log_sources": {
+      "category": "registry_event",
+      "product": "windows",
+      "service": ""
+    },
+    "mitre_techniques": [
+      "T1552.002"
+    ],
+    "level": "high",
+    "status": "stable"
+  },
+  {
+    "rule_id": "a1b2c3d4-0106-4e5f-8a9b-000000000106",
+    "title": "Mass File Deletion — Data Destruction",
+    "description": "Detects a single process deleting a large number of files within a short period, indicative of data destruction or disk-wiping activity used in destructive attacks.",
+    "detection_logic": "condition: selection | count() by Image > 100\nselection:\n  TargetFilename|contains:\n  - \\Users\\\n  - \\Documents\\\n  - \\Desktop\\\ntimeframe: 30s",
+    "log_sources": {
+      "category": "file_delete",
+      "product": "windows",
+      "service": ""
+    },
+    "mitre_techniques": [
+      "T1485"
+    ],
+    "level": "critical",
     "status": "stable"
   },
   {
@@ -49,6 +212,22 @@
     "status": "stable"
   },
   {
+    "rule_id": "a1b2c3d4-0095-4e5f-8a9b-000000000095",
+    "title": "DCOM Lateral Movement",
+    "description": "Detects use of DCOM (Distributed COM) objects to execute commands on remote systems, a stealthy lateral movement technique that leverages built-in Windows functionality.",
+    "detection_logic": "condition: selection\nselection:\n  CommandLine|contains:\n  - ExecuteShellCommand\n  - Document.Application.ShellExecute\n  Image|endswith: \\powershell.exe",
+    "log_sources": {
+      "category": "process_creation",
+      "product": "windows",
+      "service": ""
+    },
+    "mitre_techniques": [
+      "T1021.003"
+    ],
+    "level": "high",
+    "status": "stable"
+  },
+  {
     "rule_id": "a1b2c3d4-0038-4e5f-8a9b-000000000038",
     "title": "DCSync Attack — Replication Rights Abuse",
     "description": "Detects DCSync attacks where a non-domain-controller account requests AD replication (DS-Replication-Get-Changes-All), used to extract password hashes without touching LSASS.",
@@ -60,6 +239,22 @@
     },
     "mitre_techniques": [
       "T1003.006"
+    ],
+    "level": "critical",
+    "status": "stable"
+  },
+  {
+    "rule_id": "a1b2c3d4-0108-4e5f-8a9b-000000000108",
+    "title": "Web Server Index File Modified",
+    "description": "Detects modification of web server root index files (index.html, default.aspx) by a non-web-server process, which may indicate website defacement.",
+    "detection_logic": "condition: selection and not filter_legit\nfilter_legit:\n  Image|endswith:\n  - \\msdeploy.exe\n  - \\w3wp.exe\nselection:\n  TargetFilename|contains:\n  - \\inetpub\\wwwroot\\index\n  - \\htdocs\\index\n  TargetFilename|endswith:\n  - .html\n  - .htm\n  - .aspx\n  - .php",
+    "log_sources": {
+      "category": "file_event",
+      "product": "windows",
+      "service": ""
+    },
+    "mitre_techniques": [
+      "T1491.001"
     ],
     "level": "critical",
     "status": "stable"
@@ -81,6 +276,22 @@
     "status": "stable"
   },
   {
+    "rule_id": "a1b2c3d4-0109-4e5f-8a9b-000000000109",
+    "title": "Disk Wipe or MBR Overwrite",
+    "description": "Detects tools or commands used to overwrite the Master Boot Record (MBR) or wipe disk contents, used in destructive attacks (wiper malware, NotPetya-style attacks).",
+    "detection_logic": "condition: selection_diskpart or selection_dd\nselection_dd:\n  CommandLine|contains:\n  - \\\\.\\PhysicalDrive0\n  - \\\\.\\GLOBALROOT\n  Image|endswith:\n  - \\dd.exe\n  - \\sdelete.exe\nselection_diskpart:\n  CommandLine|contains: clean\n  Image|endswith: \\diskpart.exe",
+    "log_sources": {
+      "category": "process_creation",
+      "product": "windows",
+      "service": ""
+    },
+    "mitre_techniques": [
+      "T1561.001"
+    ],
+    "level": "critical",
+    "status": "stable"
+  },
+  {
     "rule_id": "a1b2c3d4-0055-4e5f-8a9b-000000000055",
     "title": "DLL Hijacking via Suspicious DLL Load Path",
     "description": "Detects loading of DLLs from non-standard paths by system processes, indicative of DLL search order hijacking or side-loading for persistence or privilege escalation.",
@@ -92,6 +303,70 @@
     },
     "mitre_techniques": [
       "T1574.001"
+    ],
+    "level": "high",
+    "status": "stable"
+  },
+  {
+    "rule_id": "a1b2c3d4-0072-4e5f-8a9b-000000000072",
+    "title": "DLL Side-Loading via Legitimate Application",
+    "description": "Detects a signed legitimate application loading an unsigned DLL from the same directory, a technique used to hijack the DLL search order and execute malicious code under a trusted process.",
+    "detection_logic": "condition: selection\nselection:\n  ImageLoaded|contains:\n  - \\OneDrive\\\n  - \\Teams\\\n  - \\Zoom\\\n  - \\Slack\\\n  - \\Adobe\\\n  Signed: 'false'",
+    "log_sources": {
+      "category": "image_load",
+      "product": "windows",
+      "service": ""
+    },
+    "mitre_techniques": [
+      "T1574.002"
+    ],
+    "level": "high",
+    "status": "stable"
+  },
+  {
+    "rule_id": "a1b2c3d4-0070-4e5f-8a9b-000000000070",
+    "title": "New Domain Account Created",
+    "description": "Detects creation of a new Active Directory domain user account, which may indicate an attacker establishing persistence via a rogue account.",
+    "detection_logic": "condition: selection and not filter_provisioning\nfilter_provisioning:\n  SubjectUserName|endswith: $\nselection:\n  EventID: 4720",
+    "log_sources": {
+      "category": "",
+      "product": "windows",
+      "service": "security"
+    },
+    "mitre_techniques": [
+      "T1136.002"
+    ],
+    "level": "medium",
+    "status": "stable"
+  },
+  {
+    "rule_id": "a1b2c3d4-0091-4e5f-8a9b-000000000091",
+    "title": "Domain Group Membership Enumeration via LDAP",
+    "description": "Detects LDAP queries targeting domain group membership (especially privileged groups), commonly used by attackers with domain access to identify high-value accounts.",
+    "detection_logic": "condition: selection\nselection:\n  AccessMask: '0x2'\n  EventID: 4661\n  ObjectType: SAM_GROUP",
+    "log_sources": {
+      "category": "",
+      "product": "windows",
+      "service": "security"
+    },
+    "mitre_techniques": [
+      "T1069.002"
+    ],
+    "level": "low",
+    "status": "stable"
+  },
+  {
+    "rule_id": "a1b2c3d4-0100-4e5f-8a9b-000000000100",
+    "title": "Local Email Collection via Outlook PST Access",
+    "description": "Detects non-Outlook processes accessing Outlook PST or OST files, indicative of email collection from local mailbox files for exfiltration.",
+    "detection_logic": "condition: selection and not filter_outlook\nfilter_outlook:\n  Image|endswith: \\OUTLOOK.EXE\nselection:\n  TargetFilename|contains: \\Outlook\\\n  TargetFilename|endswith:\n  - .pst\n  - .ost",
+    "log_sources": {
+      "category": "file_event",
+      "product": "windows",
+      "service": ""
+    },
+    "mitre_techniques": [
+      "T1114.001"
     ],
     "level": "high",
     "status": "stable"
@@ -142,6 +417,54 @@
       "T1070.001"
     ],
     "level": "high",
+    "status": "stable"
+  },
+  {
+    "rule_id": "a1b2c3d4-0077-4e5f-8a9b-000000000077",
+    "title": "Windows Event Logging Disabled",
+    "description": "Detects disabling of Windows event log channels via the wevtutil command or registry modification, used to blind defenders during an attack.",
+    "detection_logic": "condition: selection\nselection:\n  CommandLine|contains:\n  - sl\n  - /e:false\n  Image|endswith: \\wevtutil.exe",
+    "log_sources": {
+      "category": "process_creation",
+      "product": "windows",
+      "service": ""
+    },
+    "mitre_techniques": [
+      "T1562.002"
+    ],
+    "level": "high",
+    "status": "stable"
+  },
+  {
+    "rule_id": "a1b2c3d4-0104-4e5f-8a9b-000000000104",
+    "title": "Exfiltration to Cloud Storage Services",
+    "description": "Detects large data uploads to consumer cloud storage services (Dropbox, Mega, WeTransfer, Google Drive personal) that may be used to exfiltrate sensitive corporate data.",
+    "detection_logic": "condition: selection\nselection:\n  c-s-bytes|gt: 5000000\n  cs-method:\n  - POST\n  - PUT\n  r-dns|endswith:\n  - .dropbox.com\n  - .mega.co.nz\n  - .wetransfer.com\n  - drive.google.com",
+    "log_sources": {
+      "category": "proxy",
+      "product": "windows",
+      "service": ""
+    },
+    "mitre_techniques": [
+      "T1567.002"
+    ],
+    "level": "high",
+    "status": "stable"
+  },
+  {
+    "rule_id": "a1b2c3d4-0118-4e5f-8a9b-000000000118",
+    "title": "Data Exfiltration via FTP",
+    "description": "Detects outbound FTP connections (TCP 21) from endpoints, which may indicate data exfiltration over unencrypted FTP to attacker-controlled servers.",
+    "detection_logic": "condition: selection and not filter_admin and not filter_local\nfilter_admin:\n  Image|endswith:\n  - \\FileZilla.exe\n  - \\WinSCP.exe\nfilter_local:\n  DestinationIp|startswith:\n  - '10.'\n  - 172.16.\n  - 192.168.\nselection:\n  DestinationPort: 21\n  Initiated: 'true'",
+    "log_sources": {
+      "category": "network_connection",
+      "product": "windows",
+      "service": ""
+    },
+    "mitre_techniques": [
+      "T1048.003"
+    ],
+    "level": "medium",
     "status": "stable"
   },
   {
@@ -212,6 +535,71 @@
     "status": "stable"
   },
   {
+    "rule_id": "a1b2c3d4-0065-4e5f-8a9b-000000000065",
+    "title": "Public-Facing Application Exploit — w3wp Spawning Shell",
+    "description": "Detects IIS worker process (w3wp.exe) spawning a command interpreter, strongly indicative of exploitation of a public-facing web application vulnerability.",
+    "detection_logic": "condition: selection\nselection:\n  Image|endswith:\n  - \\cmd.exe\n  - \\powershell.exe\n  - \\sh.exe\n  - \\bash.exe\n  ParentImage|endswith: \\w3wp.exe",
+    "log_sources": {
+      "category": "process_creation",
+      "product": "windows",
+      "service": ""
+    },
+    "mitre_techniques": [
+      "T1190"
+    ],
+    "level": "critical",
+    "status": "stable"
+  },
+  {
+    "rule_id": "a1b2c3d4-0066-4e5f-8a9b-000000000066",
+    "title": "External Remote Service Authentication from Unexpected Country",
+    "description": "Detects successful authentication to external remote services (VPN, Citrix, RD Gateway) from countries not in the organization's expected operating regions.",
+    "detection_logic": "condition: selection and not filter_known_countries\nfilter_known_countries:\n  Location|contains:\n  - United Kingdom\n  - United States\n  - Germany\n  - France\nselection:\n  AppDisplayName|contains:\n  - VPN\n  - Citrix\n  - Remote Desktop\n  ResultType: 0",
+    "log_sources": {
+      "category": "",
+      "product": "azure",
+      "service": "signinlogs"
+    },
+    "mitre_techniques": [
+      "T1078",
+      "T1133"
+    ],
+    "level": "medium",
+    "status": "stable"
+  },
+  {
+    "rule_id": "a1b2c3d4-0111-4e5f-8a9b-000000000111",
+    "title": "Attacker Tool or Payload Deleted After Execution",
+    "description": "Detects deletion of recently executed files from temp directories shortly after process creation, suggesting an attacker cleaning up evidence after running a payload.",
+    "detection_logic": "condition: selection\nselection:\n  TargetFilename|contains:\n  - \\Temp\\\n  - \\AppData\\Local\\Temp\n  TargetFilename|endswith: .exe\ntimeframe: 5m",
+    "log_sources": {
+      "category": "file_delete",
+      "product": "windows",
+      "service": ""
+    },
+    "mitre_techniques": [
+      "T1070.004"
+    ],
+    "level": "medium",
+    "status": "stable"
+  },
+  {
+    "rule_id": "a1b2c3d4-0088-4e5f-8a9b-000000000088",
+    "title": "Sensitive Directory Enumeration",
+    "description": "Detects enumeration of sensitive directories (Documents, Desktop, shares, source code) via dir, tree, or PowerShell Get-ChildItem, commonly performed during the collection phase to identify valuable data.",
+    "detection_logic": "condition: selection_dir or selection_ps\nselection_dir:\n  CommandLine|contains:\n  - \\Users\\\n  - \\Documents\\\n  - \\source\\\n  - \\repos\\\n  Image|endswith: \\cmd.exe\nselection_ps:\n  CommandLine|contains:\n  - -Recurse\n  Image|endswith: \\powershell.exe",
+    "log_sources": {
+      "category": "process_creation",
+      "product": "windows",
+      "service": ""
+    },
+    "mitre_techniques": [
+      "T1083"
+    ],
+    "level": "low",
+    "status": "stable"
+  },
+  {
     "rule_id": "a1b2c3d4-0029-4e5f-8a9b-000000000029",
     "title": "Certutil Used for File Download",
     "description": "Detects use of certutil.exe to download files from the internet, a living-off-the-land technique used for payload delivery and lateral tool transfer.",
@@ -245,6 +633,22 @@
     "status": "stable"
   },
   {
+    "rule_id": "a1b2c3d4-0084-4e5f-8a9b-000000000084",
+    "title": "Golden Ticket — Kerberos TGT with Unusual Lifetime",
+    "description": "Detects Kerberos authentication events where the TGT lifetime exceeds the domain policy maximum (typically 10 hours), indicative of a forged Golden Ticket created with Mimikatz or similar tools.",
+    "detection_logic": "condition: selection\nselection:\n  EventID: 4769\n  TicketEncryptionType: '0x17'\n  TicketOptions: '0x40800010'",
+    "log_sources": {
+      "category": "",
+      "product": "windows",
+      "service": "security"
+    },
+    "mitre_techniques": [
+      "T1558.001"
+    ],
+    "level": "critical",
+    "status": "stable"
+  },
+  {
     "rule_id": "a1b2c3d4-0044-4e5f-8a9b-000000000044",
     "title": "System Information Discovery via ipconfig or systeminfo",
     "description": "Detects execution of ipconfig, systeminfo, or hostname commands in rapid succession, consistent with automated post-exploitation enumeration scripts.",
@@ -262,6 +666,22 @@
     "status": "stable"
   },
   {
+    "rule_id": "a1b2c3d4-0062-4e5f-8a9b-000000000062",
+    "title": "JavaScript Execution via wscript or cscript",
+    "description": "Detects execution of JavaScript files (.js, .jse) via wscript or cscript, often used to execute malware droppers bypassing PowerShell logging.",
+    "detection_logic": "condition: selection\nselection:\n  CommandLine|endswith:\n  - .js\n  - .jse\n  Image|endswith:\n  - \\wscript.exe\n  - \\cscript.exe",
+    "log_sources": {
+      "category": "process_creation",
+      "product": "windows",
+      "service": ""
+    },
+    "mitre_techniques": [
+      "T1059.007"
+    ],
+    "level": "medium",
+    "status": "stable"
+  },
+  {
     "rule_id": "a1b2c3d4-0039-4e5f-8a9b-000000000039",
     "title": "Kerberoasting — TGS Request for Service Accounts",
     "description": "Detects a spike in Kerberos TGS requests (EventID 4769) with RC4 encryption, which is the signature of Kerberoasting — extracting service account ticket hashes for offline cracking.",
@@ -275,6 +695,87 @@
       "T1558.003"
     ],
     "level": "high",
+    "status": "stable"
+  },
+  {
+    "rule_id": "a1b2c3d4-0098-4e5f-8a9b-000000000098",
+    "title": "Keylogger Activity via SetWindowsHookEx API",
+    "description": "Detects processes calling SetWindowsHookEx with WH_KEYBOARD_LL (keyboard hook), the primary API used to implement keyloggers for credential harvesting.",
+    "detection_logic": "condition: selection and not filter_legit\nfilter_legit:\n  Image|endswith:\n  - \\SearchUI.exe\n  - \\InputApp.dll\nselection:\n  CallTrace|contains: SetWindowsHookEx",
+    "log_sources": {
+      "category": "process_access",
+      "product": "windows",
+      "service": ""
+    },
+    "mitre_techniques": [
+      "T1056.001"
+    ],
+    "level": "high",
+    "status": "stable"
+  },
+  {
+    "rule_id": "a1b2c3d4-0097-4e5f-8a9b-000000000097",
+    "title": "Lateral Tool Transfer via SMB or Admin Shares",
+    "description": "Detects copying of executable files to remote admin shares (ADMIN$, C$), a common technique to transfer attack tools to compromised hosts during lateral movement.",
+    "detection_logic": "condition: selection\nselection:\n  CommandLine|contains:\n  - \\\\\\\\.*\\\\ADMIN$\n  - \\\\\\\\.*\\\\C$\n  - \\\\\\\\.*\\\\IPC$\n  Image|endswith:\n  - \\cmd.exe\n  - \\powershell.exe",
+    "log_sources": {
+      "category": "process_creation",
+      "product": "windows",
+      "service": ""
+    },
+    "mitre_techniques": [
+      "T1570"
+    ],
+    "level": "medium",
+    "status": "stable"
+  },
+  {
+    "rule_id": "a1b2c3d4-0090-4e5f-8a9b-000000000090",
+    "title": "Local Group Membership Enumeration",
+    "description": "Detects enumeration of local group memberships (especially Administrators) which is performed during discovery to understand privilege levels and identify accounts to target.",
+    "detection_logic": "condition: selection\nselection:\n  EventID:\n  - 4798\n  - 4799",
+    "log_sources": {
+      "category": "",
+      "product": "windows",
+      "service": "security"
+    },
+    "mitre_techniques": [
+      "T1069.001"
+    ],
+    "level": "low",
+    "status": "stable"
+  },
+  {
+    "rule_id": "a1b2c3d4-0112-4e5f-8a9b-000000000112",
+    "title": "Living-off-the-Land Binary (LOLBIN) Suspicious Execution",
+    "description": "Detects execution of signed Windows binaries commonly abused as LOLBINs to proxy malicious code execution and bypass application controls (rundll32, regsvr32, msiexec, msbuild).",
+    "detection_logic": "condition: selection_rundll32 or selection_msbuild or selection_msiexec\nselection_msbuild:\n  CommandLine|contains: .xml\n  Image|endswith: \\MSBuild.exe\n  ParentImage|endswith:\n  - \\cmd.exe\n  - \\powershell.exe\nselection_msiexec:\n  CommandLine|contains:\n  - /q\n  - http://\n  - https://\n  Image|endswith: \\msiexec.exe\nselection_rundll32:\n  CommandLine|contains:\n  - 'javascript:'\n  - shell32.dll,ShellExec_RunDLL\n  Image|endswith: \\rundll32.exe",
+    "log_sources": {
+      "category": "process_creation",
+      "product": "windows",
+      "service": ""
+    },
+    "mitre_techniques": [
+      "T1218"
+    ],
+    "level": "medium",
+    "status": "stable"
+  },
+  {
+    "rule_id": "a1b2c3d4-0086-4e5f-8a9b-000000000086",
+    "title": "LSA Secrets Dump via reg.exe",
+    "description": "Detects use of reg.exe to save the SECURITY and SYSTEM registry hives, which together allow offline extraction of LSA secrets including service account credentials.",
+    "detection_logic": "condition: selection\nselection:\n  CommandLine|contains:\n  - hklm\\security\n  - hklm\\system\n  - hklm\\sam\n  Image|endswith: \\reg.exe",
+    "log_sources": {
+      "category": "process_creation",
+      "product": "windows",
+      "service": ""
+    },
+    "mitre_techniques": [
+      "T1003.002",
+      "T1003.004"
+    ],
+    "level": "critical",
     "status": "stable"
   },
   {
@@ -359,6 +860,22 @@
     "status": "stable"
   },
   {
+    "rule_id": "a1b2c3d4-0067-4e5f-8a9b-000000000067",
+    "title": "Malicious File Execution from Download or Temp Directory",
+    "description": "Detects execution of binaries directly from Downloads, Temp, or browser cache directories, which is uncommon for legitimate software and often indicates a user executing a malicious attachment.",
+    "detection_logic": "condition: selection\nselection:\n  Image|contains:\n  - \\Downloads\\\n  - \\Temp\\\n  - \\AppData\\Local\\Temp\n  - \\AppData\\Roaming\\Temp\n  Image|endswith: .exe",
+    "log_sources": {
+      "category": "process_creation",
+      "product": "windows",
+      "service": ""
+    },
+    "mitre_techniques": [
+      "T1204.002"
+    ],
+    "level": "medium",
+    "status": "stable"
+  },
+  {
     "rule_id": "a1b2c3d4-0040-4e5f-8a9b-000000000040",
     "title": "Suspicious mshta.exe Execution",
     "description": "Detects mshta.exe executing remote HTA files or scripts, commonly used to bypass application whitelisting and execute malicious payloads.",
@@ -389,6 +906,54 @@
       "T1087"
     ],
     "level": "low",
+    "status": "stable"
+  },
+  {
+    "rule_id": "a1b2c3d4-0094-4e5f-8a9b-000000000094",
+    "title": "Network Connection Discovery via netstat",
+    "description": "Detects use of netstat to list active network connections and listening ports, often used by attackers to understand the network topology and identify C2 communication paths.",
+    "detection_logic": "condition: selection\nselection:\n  CommandLine|contains:\n  - -ano\n  - -an\n  - -a\n  Image|endswith: \\netstat.exe",
+    "log_sources": {
+      "category": "process_creation",
+      "product": "windows",
+      "service": ""
+    },
+    "mitre_techniques": [
+      "T1049"
+    ],
+    "level": "low",
+    "status": "stable"
+  },
+  {
+    "rule_id": "a1b2c3d4-0089-4e5f-8a9b-000000000089",
+    "title": "Network Share Discovery",
+    "description": "Detects enumeration of network shares via net view, PowerShell, or Invoke-ShareFinder, commonly used to find data repositories to collect from or spread to.",
+    "detection_logic": "condition: selection_net or selection_ps\nselection_net:\n  CommandLine|contains: ' view'\n  Image|endswith:\n  - \\net.exe\n  - \\net1.exe\nselection_ps:\n  CommandLine|contains:\n  - Invoke-ShareFinder\n  - Get-NetShare\n  - NetShareEnum\n  Image|endswith: \\powershell.exe",
+    "log_sources": {
+      "category": "process_creation",
+      "product": "windows",
+      "service": ""
+    },
+    "mitre_techniques": [
+      "T1135"
+    ],
+    "level": "low",
+    "status": "stable"
+  },
+  {
+    "rule_id": "a1b2c3d4-0113-4e5f-8a9b-000000000113",
+    "title": "Malicious File Placed on Network Share",
+    "description": "Detects creation of executable or script files on network shares, which may indicate an attacker planting malware for lateral spread via tainted shared content.",
+    "detection_logic": "condition: selection\nselection:\n  AccessMask: '0x2'\n  EventID: 5145\n  RelativeTargetName|endswith:\n  - .exe\n  - .dll\n  - .ps1\n  - .bat\n  - .vbs\n  ShareName|endswith:\n  - \\share\n  - \\public\n  - \\common",
+    "log_sources": {
+      "category": "",
+      "product": "windows",
+      "service": "security"
+    },
+    "mitre_techniques": [
+      "T1080"
+    ],
+    "level": "medium",
     "status": "stable"
   },
   {
@@ -424,6 +989,22 @@
     "status": "stable"
   },
   {
+    "rule_id": "a1b2c3d4-0087-4e5f-8a9b-000000000087",
+    "title": "NTDS.dit Access or Copy",
+    "description": "Detects attempts to copy or access the NTDS.dit file (Active Directory database), which contains all domain password hashes and is a primary target for credential dumping on domain controllers.",
+    "detection_logic": "condition: selection_vss or selection_copy\nselection_copy:\n  CommandLine|contains:\n  - ntds.dit\nselection_vss:\n  CommandLine|contains|all:\n  - ntds\n  - vssadmin",
+    "log_sources": {
+      "category": "process_creation",
+      "product": "windows",
+      "service": ""
+    },
+    "mitre_techniques": [
+      "T1003.003"
+    ],
+    "level": "critical",
+    "status": "stable"
+  },
+  {
     "rule_id": "a1b2c3d4-0034-4e5f-8a9b-000000000034",
     "title": "Pass-the-Hash via NTLM Authentication",
     "description": "Detects pass-the-hash attacks indicated by a network logon (Type 3) using NTLM authentication where the source and destination workstation names differ.",
@@ -435,6 +1016,38 @@
     },
     "mitre_techniques": [
       "T1550.002"
+    ],
+    "level": "high",
+    "status": "stable"
+  },
+  {
+    "rule_id": "a1b2c3d4-0081-4e5f-8a9b-000000000081",
+    "title": "Password Guessing — Single Account Repeated Failures",
+    "description": "Detects repeated authentication failures against a single user account from the same source, indicative of targeted password guessing or brute force.",
+    "detection_logic": "condition: selection | count() by TargetUserName,IpAddress > 5\nselection:\n  EventID: 4625\ntimeframe: 5m",
+    "log_sources": {
+      "category": "",
+      "product": "windows",
+      "service": "security"
+    },
+    "mitre_techniques": [
+      "T1110.001"
+    ],
+    "level": "medium",
+    "status": "stable"
+  },
+  {
+    "rule_id": "a1b2c3d4-0080-4e5f-8a9b-000000000080",
+    "title": "Password Spray Attack — Multiple Accounts Same Source",
+    "description": "Detects a single source IP generating authentication failures against many different user accounts in a short window, the hallmark of a password spray attack.",
+    "detection_logic": "condition: selection | count(TargetUserName) by IpAddress > 10\nselection:\n  EventID: 4625\n  LogonType:\n  - 2\n  - 3\ntimeframe: 5m",
+    "log_sources": {
+      "category": "",
+      "product": "windows",
+      "service": "security"
+    },
+    "mitre_techniques": [
+      "T1110.003"
     ],
     "level": "high",
     "status": "stable"
@@ -558,6 +1171,38 @@
     "status": "stable"
   },
   {
+    "rule_id": "a1b2c3d4-0092-4e5f-8a9b-000000000092",
+    "title": "Process Discovery via tasklist or Get-Process",
+    "description": "Detects use of tasklist.exe or PowerShell Get-Process to enumerate running processes, commonly used during post-compromise discovery to identify security tools and interesting processes.",
+    "detection_logic": "condition: selection_tasklist or selection_ps\nselection_ps:\n  CommandLine|contains:\n  - Get-Process\n  - 'ps '\n  Image|endswith: \\powershell.exe\nselection_tasklist:\n  Image|endswith: \\tasklist.exe",
+    "log_sources": {
+      "category": "process_creation",
+      "product": "windows",
+      "service": ""
+    },
+    "mitre_techniques": [
+      "T1057"
+    ],
+    "level": "low",
+    "status": "stable"
+  },
+  {
+    "rule_id": "a1b2c3d4-0073-4e5f-8a9b-000000000073",
+    "title": "Process Hollowing Indicators",
+    "description": "Detects process hollowing — a technique where a legitimate process is started suspended, its memory is replaced with malicious code, and then resumed — via unmatch between process image and loaded PE.",
+    "detection_logic": "condition: selection\nselection:\n  CommandLine: ''\n  Image|endswith:\n  - \\svchost.exe\n  - \\explorer.exe\n  - \\notepad.exe\n  ParentImage|endswith:\n  - \\powershell.exe\n  - \\cmd.exe\n  - \\wscript.exe",
+    "log_sources": {
+      "category": "process_creation",
+      "product": "windows",
+      "service": ""
+    },
+    "mitre_techniques": [
+      "T1055.012"
+    ],
+    "level": "high",
+    "status": "stable"
+  },
+  {
     "rule_id": "a1b2c3d4-0056-4e5f-8a9b-000000000056",
     "title": "Process Injection via CreateRemoteThread",
     "description": "Detects CreateRemoteThread calls targeting processes other than the calling process, a common process injection technique used for code execution and evasion.",
@@ -569,6 +1214,22 @@
     },
     "mitre_techniques": [
       "T1055.001"
+    ],
+    "level": "high",
+    "status": "stable"
+  },
+  {
+    "rule_id": "a1b2c3d4-0103-4e5f-8a9b-000000000103",
+    "title": "Protocol Tunneling via SSH or Chisel",
+    "description": "Detects use of SSH port forwarding (-L, -R, -D flags) or Chisel/ngrok-like tools to tunnel traffic through allowed protocols, bypassing network controls.",
+    "detection_logic": "condition: selection_ssh or selection_chisel or selection_ngrok\nselection_chisel:\n  Image|endswith: \\chisel.exe\nselection_ngrok:\n  Image|endswith: \\ngrok.exe\nselection_ssh:\n  CommandLine|contains:\n  - ' -L '\n  - ' -R '\n  - ' -D '\n  Image|endswith: \\ssh.exe",
+    "log_sources": {
+      "category": "process_creation",
+      "product": "windows",
+      "service": ""
+    },
+    "mitre_techniques": [
+      "T1572"
     ],
     "level": "high",
     "status": "stable"
@@ -588,6 +1249,38 @@
       "T1569.002"
     ],
     "level": "high",
+    "status": "stable"
+  },
+  {
+    "rule_id": "a1b2c3d4-0115-4e5f-8a9b-000000000115",
+    "title": "Registry Query for System Information",
+    "description": "Detects reg.exe queries targeting system configuration keys to gather OS version, installed software, or security settings — a common discovery technique.",
+    "detection_logic": "condition: selection\nselection:\n  CommandLine|contains:\n  - CurrentVersion\n  - Windows Defender\n  - SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\n  Image|endswith: \\reg.exe",
+    "log_sources": {
+      "category": "process_creation",
+      "product": "windows",
+      "service": ""
+    },
+    "mitre_techniques": [
+      "T1012"
+    ],
+    "level": "low",
+    "status": "stable"
+  },
+  {
+    "rule_id": "a1b2c3d4-0105-4e5f-8a9b-000000000105",
+    "title": "Ransomware File Encryption Activity",
+    "description": "Detects mass file rename or extension change events consistent with ransomware encryption — a single process renaming many files to unknown extensions within a short timeframe.",
+    "detection_logic": "condition: selection | count() > 20\nselection:\n  TargetFilename|re: \\.(locked|encrypted|enc|crypt|crypted|ransom|rnsmwr|zepto|locky|cerber)$\ntimeframe: 30s",
+    "log_sources": {
+      "category": "file_rename",
+      "product": "windows",
+      "service": ""
+    },
+    "mitre_techniques": [
+      "T1486"
+    ],
+    "level": "critical",
     "status": "stable"
   },
   {
@@ -674,6 +1367,22 @@
     "status": "stable"
   },
   {
+    "rule_id": "a1b2c3d4-0078-4e5f-8a9b-000000000078",
+    "title": "Suspicious Registry Modification for Defense Evasion",
+    "description": "Detects modifications to registry keys commonly abused to disable security controls, hide malware, or alter system behaviour for defense evasion.",
+    "detection_logic": "condition: selection\nselection:\n  TargetObject|contains:\n  - \\Policies\\System\\EnableLUA\n  - \\CurrentVersion\\Policies\\System\\ConsentPromptBehaviorAdmin\n  - DisableAntiSpyware\n  - DisableAntiVirus\n  - \\SafeBoot\\",
+    "log_sources": {
+      "category": "registry_set",
+      "product": "windows",
+      "service": ""
+    },
+    "mitre_techniques": [
+      "T1112"
+    ],
+    "level": "high",
+    "status": "stable"
+  },
+  {
     "rule_id": "a1b2c3d4-0030-4e5f-8a9b-000000000030",
     "title": "Registry Run Key Persistence",
     "description": "Detects modification of common registry Run keys used to establish persistence by running code at user login or system startup.",
@@ -739,6 +1448,55 @@
     "status": "stable"
   },
   {
+    "rule_id": "a1b2c3d4-0093-4e5f-8a9b-000000000093",
+    "title": "Remote System Discovery via ping or arp",
+    "description": "Detects use of ping, arp, or similar tools to discover live hosts on the network, typically performed during the discovery phase of lateral movement planning.",
+    "detection_logic": "condition: selection | count() > 5\nselection:\n  CommandLine|contains:\n  - -n 1\n  - /a\n  Image|endswith:\n  - \\ping.exe\n  - \\arp.exe\ntimeframe: 1m",
+    "log_sources": {
+      "category": "process_creation",
+      "product": "windows",
+      "service": ""
+    },
+    "mitre_techniques": [
+      "T1018"
+    ],
+    "level": "low",
+    "status": "stable"
+  },
+  {
+    "rule_id": "a1b2c3d4-0119-4e5f-8a9b-000000000119",
+    "title": "Data Copied to Removable Media",
+    "description": "Detects file copy operations targeting removable drive letters (D:-Z: with removable media) for large volumes of files, indicative of data exfiltration via USB or portable drive.",
+    "detection_logic": "condition: selection | count() > 50\nselection:\n  TargetFilename|endswith:\n  - .docx\n  - .xlsx\n  - .pdf\n  - .zip\n  - .7z\n  TargetFilename|re: ^[D-Z]:\\\\\ntimeframe: 5m",
+    "log_sources": {
+      "category": "file_event",
+      "product": "windows",
+      "service": ""
+    },
+    "mitre_techniques": [
+      "T1025",
+      "T1052.001"
+    ],
+    "level": "high",
+    "status": "stable"
+  },
+  {
+    "rule_id": "a1b2c3d4-0076-4e5f-8a9b-000000000076",
+    "title": "System Utility Renamed to Evade Detection",
+    "description": "Detects execution of binaries whose original filename does not match their process name, a technique used to masquerade malicious tools as legitimate system utilities.",
+    "detection_logic": "condition: (selection_ps and not filter_ps) or (selection_cmd and not filter_cmd)\nfilter_cmd:\n  Image|endswith: \\cmd.exe\nfilter_ps:\n  Image|endswith: \\powershell.exe\nselection_cmd:\n  OriginalFileName: Cmd.Exe\nselection_ps:\n  Image|endswith: \\powershell.exe\n  OriginalFileName: PowerShell.EXE",
+    "log_sources": {
+      "category": "process_creation",
+      "product": "windows",
+      "service": ""
+    },
+    "mitre_techniques": [
+      "T1036.003"
+    ],
+    "level": "high",
+    "status": "stable"
+  },
+  {
     "rule_id": "a1b2c3d4-0027-4e5f-8a9b-000000000027",
     "title": "Suspicious Scheduled Task Created",
     "description": "Detects creation of a scheduled task via schtasks.exe or the Task Scheduler service with suspicious command-line arguments, often used for persistence.",
@@ -752,6 +1510,54 @@
       "T1053.005"
     ],
     "level": "medium",
+    "status": "stable"
+  },
+  {
+    "rule_id": "a1b2c3d4-0099-4e5f-8a9b-000000000099",
+    "title": "Screen Capture via PowerShell or CopyFromScreen",
+    "description": "Detects use of .NET Graphics or PowerShell to capture the screen contents, a collection technique used to gather sensitive information displayed on screen.",
+    "detection_logic": "condition: selection\nselection:\n  CommandLine|contains:\n  - CopyFromScreen\n  - System.Drawing.Bitmap\n  - System.Windows.Forms.Screen\n  Image|endswith: \\powershell.exe",
+    "log_sources": {
+      "category": "process_creation",
+      "product": "windows",
+      "service": ""
+    },
+    "mitre_techniques": [
+      "T1113"
+    ],
+    "level": "medium",
+    "status": "stable"
+  },
+  {
+    "rule_id": "a1b2c3d4-0116-4e5f-8a9b-000000000116",
+    "title": "System Service Discovery",
+    "description": "Detects use of sc.exe query, Get-Service, or tasklist /svc to enumerate installed and running Windows services, commonly used during post-exploitation discovery.",
+    "detection_logic": "condition: selection_sc or selection_ps\nselection_ps:\n  CommandLine|contains: Get-Service\n  Image|endswith: \\powershell.exe\nselection_sc:\n  CommandLine|contains: query\n  Image|endswith: \\sc.exe",
+    "log_sources": {
+      "category": "process_creation",
+      "product": "windows",
+      "service": ""
+    },
+    "mitre_techniques": [
+      "T1007"
+    ],
+    "level": "low",
+    "status": "stable"
+  },
+  {
+    "rule_id": "a1b2c3d4-0107-4e5f-8a9b-000000000107",
+    "title": "Critical Service Stopped",
+    "description": "Detects stopping of critical Windows services (AV, backup, database) via net stop or sc.exe, commonly used before ransomware deployment to disable protection and backup recovery.",
+    "detection_logic": "condition: selection\nselection:\n  CommandLine|contains:\n  - MSSQLServer\n  - MSSQL$\n  - vss\n  - backup\n  - MBAMService\n  - WinDefend\n  - wscsvc\n  Image|endswith:\n  - \\net.exe\n  - \\net1.exe\n  - \\sc.exe",
+    "log_sources": {
+      "category": "process_creation",
+      "product": "windows",
+      "service": ""
+    },
+    "mitre_techniques": [
+      "T1489"
+    ],
+    "level": "high",
     "status": "stable"
   },
   {
@@ -772,6 +1578,38 @@
     "status": "stable"
   },
   {
+    "rule_id": "a1b2c3d4-0069-4e5f-8a9b-000000000069",
+    "title": "Startup Folder Shortcut Persistence",
+    "description": "Detects creation or modification of .lnk (shortcut) files in Windows Startup folders, a simple but effective persistence mechanism that runs at every user login.",
+    "detection_logic": "condition: selection\nselection:\n  TargetFilename|contains:\n  - \\Start Menu\\Programs\\Startup\\\n  - \\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\\n  TargetFilename|endswith: .lnk",
+    "log_sources": {
+      "category": "file_event",
+      "product": "windows",
+      "service": ""
+    },
+    "mitre_techniques": [
+      "T1547.009"
+    ],
+    "level": "medium",
+    "status": "stable"
+  },
+  {
+    "rule_id": "a1b2c3d4-0085-4e5f-8a9b-000000000085",
+    "title": "Silver Ticket — TGS without Prior TGT Request",
+    "description": "Detects a Kerberos service ticket (TGS) request that has no corresponding prior TGT request from the same host, indicative of a forged Silver Ticket used to access specific services without authentication to the KDC.",
+    "detection_logic": "condition: tgs_request and not no_prior_tgt\nno_prior_tgt:\n  EventID: 4768\ntgs_request:\n  EventID: 4769\ntimeframe: 5m",
+    "log_sources": {
+      "category": "",
+      "product": "windows",
+      "service": "security"
+    },
+    "mitre_techniques": [
+      "T1558.002"
+    ],
+    "level": "high",
+    "status": "stable"
+  },
+  {
     "rule_id": "a1b2c3d4-0048-4e5f-8a9b-000000000048",
     "title": "SMB Lateral Movement — Named Pipe",
     "description": "Detects lateral movement via SMB named pipes by monitoring network logon events to ADMIN$ or IPC$ shares from non-DC workstations.",
@@ -783,6 +1621,38 @@
     },
     "mitre_techniques": [
       "T1021.002"
+    ],
+    "level": "medium",
+    "status": "stable"
+  },
+  {
+    "rule_id": "a1b2c3d4-0063-4e5f-8a9b-000000000063",
+    "title": "Spearphishing Link — Browser Spawning Script Interpreter",
+    "description": "Detects a web browser spawning a script interpreter (PowerShell, cmd, wscript), which may indicate a user clicked a spearphishing link that triggered a malicious script download.",
+    "detection_logic": "condition: selection\nselection:\n  Image|endswith:\n  - \\powershell.exe\n  - \\cmd.exe\n  - \\wscript.exe\n  - \\mshta.exe\n  ParentImage|endswith:\n  - \\chrome.exe\n  - \\firefox.exe\n  - \\msedge.exe\n  - \\iexplore.exe",
+    "log_sources": {
+      "category": "process_creation",
+      "product": "windows",
+      "service": ""
+    },
+    "mitre_techniques": [
+      "T1566.002"
+    ],
+    "level": "high",
+    "status": "stable"
+  },
+  {
+    "rule_id": "a1b2c3d4-0096-4e5f-8a9b-000000000096",
+    "title": "SSH Lateral Movement from Windows Host",
+    "description": "Detects use of the built-in Windows SSH client or PuTTY to connect to internal hosts, which may indicate lateral movement through SSH tunnels or direct SSH access to servers.",
+    "detection_logic": "condition: selection and filter_local\nfilter_local:\n  DestinationIp|startswith:\n  - '10.'\n  - 172.16.\n  - 192.168.\nselection:\n  DestinationPort: 22\n  Image|endswith:\n  - \\ssh.exe\n  - \\putty.exe\n  - \\plink.exe\n  Initiated: 'true'",
+    "log_sources": {
+      "category": "network_connection",
+      "product": "windows",
+      "service": ""
+    },
+    "mitre_techniques": [
+      "T1021.004"
     ],
     "level": "medium",
     "status": "stable"
@@ -820,6 +1690,22 @@
     "status": "stable"
   },
   {
+    "rule_id": "a1b2c3d4-0079-4e5f-8a9b-000000000079",
+    "title": "File Timestamp Modification (Timestomping)",
+    "description": "Detects PowerShell or other tools modifying file timestamps to hide the true creation or modification time, an anti-forensics technique.",
+    "detection_logic": "condition: selection\nselection:\n  CommandLine|contains:\n  - LastWriteTime\n  - CreationTime\n  - LastAccessTime\n  - .SetLastWriteTime\n  - .SetCreationTime\n  Image|endswith: \\powershell.exe",
+    "log_sources": {
+      "category": "process_creation",
+      "product": "windows",
+      "service": ""
+    },
+    "mitre_techniques": [
+      "T1070.006"
+    ],
+    "level": "medium",
+    "status": "stable"
+  },
+  {
     "rule_id": "a1b2c3d4-0050-4e5f-8a9b-000000000050",
     "title": "Token Impersonation via SeImpersonatePrivilege",
     "description": "Detects processes requesting SeImpersonatePrivilege or SeAssignPrimaryTokenPrivilege, which are abused by privilege escalation exploits like PrintSpoofer and Potato attacks.",
@@ -831,6 +1717,22 @@
     },
     "mitre_techniques": [
       "T1134.001"
+    ],
+    "level": "high",
+    "status": "stable"
+  },
+  {
+    "rule_id": "a1b2c3d4-0074-4e5f-8a9b-000000000074",
+    "title": "UAC Bypass via fodhelper or sdclt",
+    "description": "Detects User Account Control bypass techniques using fodhelper.exe, sdclt.exe, or eventvwr.exe to silently elevate privileges without a UAC prompt.",
+    "detection_logic": "condition: selection_fodhelper or selection_sdclt\nselection_fodhelper:\n  Image|endswith:\n  - \\cmd.exe\n  - \\powershell.exe\n  ParentImage|endswith: \\fodhelper.exe\nselection_sdclt:\n  Image|endswith:\n  - \\cmd.exe\n  - \\powershell.exe\n  ParentImage|endswith: \\sdclt.exe",
+    "log_sources": {
+      "category": "process_creation",
+      "product": "windows",
+      "service": ""
+    },
+    "mitre_techniques": [
+      "T1548.002"
     ],
     "level": "high",
     "status": "stable"
@@ -919,6 +1821,55 @@
     "status": "stable"
   },
   {
+    "rule_id": "a1b2c3d4-0061-4e5f-8a9b-000000000061",
+    "title": "Suspicious VBScript Execution via wscript or cscript",
+    "description": "Detects wscript.exe or cscript.exe executing VBScript files from user-writable directories, commonly used for malware dropper execution.",
+    "detection_logic": "condition: selection\nselection:\n  CommandLine|contains:\n  - \\Temp\\\n  - \\AppData\\\n  - \\Downloads\\\n  CommandLine|endswith:\n  - .vbs\n  - .vbe\n  Image|endswith:\n  - \\wscript.exe\n  - \\cscript.exe",
+    "log_sources": {
+      "category": "process_creation",
+      "product": "windows",
+      "service": ""
+    },
+    "mitre_techniques": [
+      "T1059.005"
+    ],
+    "level": "high",
+    "status": "stable"
+  },
+  {
+    "rule_id": "a1b2c3d4-0117-4e5f-8a9b-000000000117",
+    "title": "VNC Remote Access to Internal Host",
+    "description": "Detects VNC connections (TCP 5900-5910) to internal hosts from non-approved management systems, which may indicate unauthorised remote access or lateral movement using VNC.",
+    "detection_logic": "condition: selection\nselection:\n  DestinationPort:\n  - 5900\n  - 5901\n  - 5902\n  - 5910\n  Initiated: 'true'",
+    "log_sources": {
+      "category": "network_connection",
+      "product": "windows",
+      "service": ""
+    },
+    "mitre_techniques": [
+      "T1021.005"
+    ],
+    "level": "medium",
+    "status": "stable"
+  },
+  {
+    "rule_id": "a1b2c3d4-0064-4e5f-8a9b-000000000064",
+    "title": "Web Shell File Created on Web Server",
+    "description": "Detects creation of script files (ASPX, PHP, JSP) in web server root directories by processes other than expected deployment tools, indicative of web shell installation.",
+    "detection_logic": "condition: selection and not filter_deploy\nfilter_deploy:\n  Image|endswith:\n  - \\msdeploy.exe\n  - \\w3wp.exe\nselection:\n  TargetFilename|contains:\n  - \\inetpub\\wwwroot\\\n  - \\htdocs\\\n  - \\webroot\\\n  TargetFilename|endswith:\n  - .aspx\n  - .ashx\n  - .php\n  - .jsp",
+    "log_sources": {
+      "category": "file_event",
+      "product": "windows",
+      "service": ""
+    },
+    "mitre_techniques": [
+      "T1190",
+      "T1505.003"
+    ],
+    "level": "critical",
+    "status": "stable"
+  },
+  {
     "rule_id": "a1b2c3d4-0043-4e5f-8a9b-000000000043",
     "title": "Whoami Execution for Privilege Discovery",
     "description": "Detects execution of whoami.exe, frequently run by attackers after initial access or lateral movement to verify their privilege level.",
@@ -932,6 +1883,22 @@
       "T1033"
     ],
     "level": "low",
+    "status": "stable"
+  },
+  {
+    "rule_id": "a1b2c3d4-0068-4e5f-8a9b-000000000068",
+    "title": "Winlogon Helper DLL Persistence",
+    "description": "Detects modification of Winlogon helper registry keys (Userinit, Shell) to add malicious entries that run at every user logon, a persistence technique.",
+    "detection_logic": "condition: selection and not filter_default\nfilter_default:\n  Details|contains:\n  - userinit.exe\n  - explorer.exe\nselection:\n  TargetObject|contains:\n  - \\Microsoft\\Windows NT\\CurrentVersion\\Winlogon\n  TargetObject|endswith:\n  - Userinit\n  - Shell",
+    "log_sources": {
+      "category": "registry_set",
+      "product": "windows",
+      "service": ""
+    },
+    "mitre_techniques": [
+      "T1547.004"
+    ],
+    "level": "critical",
     "status": "stable"
   },
   {

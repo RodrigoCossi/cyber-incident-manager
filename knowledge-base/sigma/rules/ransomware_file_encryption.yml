@@ -1,0 +1,22 @@
+title: Ransomware File Encryption Activity
+id: a1b2c3d4-0105-4e5f-8a9b-000000000105
+status: stable
+description: Detects mass file rename or extension change events consistent with ransomware encryption — a single process renaming many files to unknown extensions within a short timeframe.
+references:
+    - https://attack.mitre.org/techniques/T1486/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    category: file_rename
+    product: windows
+detection:
+    selection:
+        TargetFilename|re: '\.(locked|encrypted|enc|crypt|crypted|ransom|rnsmwr|zepto|locky|cerber)$'
+    timeframe: 30s
+    condition: selection | count() > 20
+falsepositives:
+    - Bulk file conversion utilities
+level: critical
+tags:
+    - attack.impact
+    - attack.t1486

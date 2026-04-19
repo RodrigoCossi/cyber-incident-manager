@@ -1,0 +1,26 @@
+title: Screen Capture via PowerShell or CopyFromScreen
+id: a1b2c3d4-0099-4e5f-8a9b-000000000099
+status: stable
+description: Detects use of .NET Graphics or PowerShell to capture the screen contents, a collection technique used to gather sensitive information displayed on screen.
+references:
+    - https://attack.mitre.org/techniques/T1113/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection:
+        Image|endswith: '\powershell.exe'
+        CommandLine|contains:
+            - 'CopyFromScreen'
+            - 'System.Drawing.Bitmap'
+            - 'System.Windows.Forms.Screen'
+    condition: selection
+falsepositives:
+    - Automated UI testing frameworks
+    - Screen recording tools with legitimate use
+level: medium
+tags:
+    - attack.collection
+    - attack.t1113

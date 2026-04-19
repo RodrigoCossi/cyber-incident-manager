@@ -1,0 +1,25 @@
+title: Mass File Deletion — Data Destruction
+id: a1b2c3d4-0106-4e5f-8a9b-000000000106
+status: stable
+description: Detects a single process deleting a large number of files within a short period, indicative of data destruction or disk-wiping activity used in destructive attacks.
+references:
+    - https://attack.mitre.org/techniques/T1485/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    category: file_delete
+    product: windows
+detection:
+    selection:
+        TargetFilename|contains:
+            - '\Users\'
+            - '\Documents\'
+            - '\Desktop\'
+    timeframe: 30s
+    condition: selection | count() by Image > 100
+falsepositives:
+    - Bulk file deletion tools and cleanup scripts
+level: critical
+tags:
+    - attack.impact
+    - attack.t1485

@@ -1,0 +1,27 @@
+title: Process Discovery via tasklist or Get-Process
+id: a1b2c3d4-0092-4e5f-8a9b-000000000092
+status: stable
+description: Detects use of tasklist.exe or PowerShell Get-Process to enumerate running processes, commonly used during post-compromise discovery to identify security tools and interesting processes.
+references:
+    - https://attack.mitre.org/techniques/T1057/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection_tasklist:
+        Image|endswith: '\tasklist.exe'
+    selection_ps:
+        Image|endswith: '\powershell.exe'
+        CommandLine|contains:
+            - 'Get-Process'
+            - 'ps '
+    condition: selection_tasklist or selection_ps
+falsepositives:
+    - Monitoring agents
+    - Legitimate admin enumeration
+level: low
+tags:
+    - attack.discovery
+    - attack.t1057

@@ -1,0 +1,27 @@
+title: Keylogger Activity via SetWindowsHookEx API
+id: a1b2c3d4-0098-4e5f-8a9b-000000000098
+status: stable
+description: Detects processes calling SetWindowsHookEx with WH_KEYBOARD_LL (keyboard hook), the primary API used to implement keyloggers for credential harvesting.
+references:
+    - https://attack.mitre.org/techniques/T1056/001/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    category: process_access
+    product: windows
+detection:
+    selection:
+        CallTrace|contains: 'SetWindowsHookEx'
+    filter_legit:
+        Image|endswith:
+            - '\SearchUI.exe'
+            - '\InputApp.dll'
+    condition: selection and not filter_legit
+falsepositives:
+    - Input method editors (IME)
+    - Accessibility software
+level: high
+tags:
+    - attack.collection
+    - attack.t1056.001
+    - attack.credential_access
