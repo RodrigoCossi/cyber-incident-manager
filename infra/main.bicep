@@ -326,6 +326,7 @@ resource funcApp 'Microsoft.Web/sites@2024-04-01' = {
     siteConfig: {
       appSettings: [
         { name: 'AzureWebJobsStorage__accountName', value: storageAccount.name }
+        { name: 'AzureWebJobsStorage__credential', value: 'managedidentity' }
         { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', value: appInsights.properties.ConnectionString }
         { name: 'AZURE_OPENAI_ENDPOINT', value: openAi.properties.endpoint }
         { name: 'COSMOS_ENDPOINT', value: cosmos.properties.documentEndpoint }
@@ -335,10 +336,10 @@ resource funcApp 'Microsoft.Web/sites@2024-04-01' = {
         { name: 'ADX_DATABASE', value: adxDatabase.name }
       ]
       cors: {
-        allowedOrigins: [
-          'https://${staticWebApp.properties.defaultHostname}'
-          'http://localhost:5173'
-        ]
+        allowedOrigins: concat(
+          ['https://${staticWebApp.properties.defaultHostname}'],
+          env == 'dev' ? ['http://localhost:5173'] : []
+        )
       }
     }
     httpsOnly: true
@@ -396,6 +397,28 @@ resource funcOpenAiRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   scope: openAi
   properties: {
     roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '5e0bd9bd-7b93-4f28-af87-19fc36ad61bd')
+    principalId: funcApp.identity.principalId
+    principalType: 'ServicePrincipal'
+  }
+}
+
+// Function App → Storage Queue Data Contributor (required by Flex Consumption host)
+resource funcStorageQueueRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(storageAccount.id, funcApp.id, '974c5e8b-45b9-4653-ba55-5f855dd0fb88')
+  scope: storageAccount
+  properties: {
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '974c5e8b-45b9-4653-ba55-5f855dd0fb88')
+    principalId: funcApp.identity.principalId
+    principalType: 'ServicePrincipal'
+  }
+}
+
+// Function App → Storage Table Data Contributor (required by Flex Consumption host for distributed locks)
+resource funcStorageTableRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(storageAccount.id, funcApp.id, '0a9a7e1f-b9d0-4cc4-a60d-0319b160aaa3')
+  scope: storageAccount
+  properties: {
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '0a9a7e1f-b9d0-4cc4-a60d-0319b160aaa3')
     principalId: funcApp.identity.principalId
     principalType: 'ServicePrincipal'
   }
