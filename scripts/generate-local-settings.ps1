@@ -20,6 +20,16 @@ param(
 
 $ErrorActionPreference = "Stop"
 
+# Helper: run an az command and throw immediately on non-zero exit code.
+# Stderr is NOT redirected, so real error messages surface in the console.
+function Invoke-Az {
+    $result = az @args
+    if ($LASTEXITCODE -ne 0) {
+        throw "az command failed (exit $LASTEXITCODE): az $($args -join ' ')"
+    }
+    return $result
+}
+
 Write-Host "Pulling secrets and endpoints for env=$Env ..." -ForegroundColor Cyan
 
 # Resource names (must match Bicep naming convention)
@@ -33,30 +43,30 @@ $adxName      = "cyberincidentadx$Env"
 
 # Pull secrets from Key Vault
 Write-Host "  Key Vault: $kvName" -ForegroundColor Gray
-$openAiKey    = az keyvault secret show --vault-name $kvName --name "AZURE-OPENAI-KEY" --query "value" -o tsv 2>&1
-$cosmosKey    = az keyvault secret show --vault-name $kvName --name "COSMOS-KEY" --query "value" -o tsv 2>&1
-$searchKey    = az keyvault secret show --vault-name $kvName --name "AZURE-SEARCH-KEY" --query "value" -o tsv 2>&1
-$blobConnStr  = az keyvault secret show --vault-name $kvName --name "AZURE-BLOB-CONNECTION-STRING" --query "value" -o tsv 2>&1
+$openAiKey    = Invoke-Az keyvault secret show --vault-name $kvName --name "AZURE-OPENAI-KEY" --query "value" -o tsv
+$cosmosKey    = Invoke-Az keyvault secret show --vault-name $kvName --name "COSMOS-KEY" --query "value" -o tsv
+$searchKey    = Invoke-Az keyvault secret show --vault-name $kvName --name "AZURE-SEARCH-KEY" --query "value" -o tsv
+$blobConnStr  = Invoke-Az keyvault secret show --vault-name $kvName --name "AZURE-BLOB-CONNECTION-STRING" --query "value" -o tsv
 
 # Pull endpoints from resources
 Write-Host "  Fetching resource endpoints..." -ForegroundColor Gray
-$openAiEndpoint  = az cognitiveservices account show --name $openAiName --resource-group $ResourceGroup --query "properties.endpoint" -o tsv 2>&1
-$cosmosEndpoint  = az cosmosdb show --name $cosmosName --resource-group $ResourceGroup --query "documentEndpoint" -o tsv 2>&1
+$openAiEndpoint  = Invoke-Az cognitiveservices account show --name $openAiName --resource-group $ResourceGroup --query "properties.endpoint" -o tsv
+$cosmosEndpoint  = Invoke-Az cosmosdb show --name $cosmosName --resource-group $ResourceGroup --query "documentEndpoint" -o tsv
 $kvUri           = "https://$kvName.vault.azure.net/"
 $searchEndpoint  = "https://$searchName.search.windows.net"
 
 # ADX info
-$adxLocation     = az kusto cluster show --name $adxName --resource-group $ResourceGroup --query "location" -o tsv 2>&1
+$adxLocation     = Invoke-Az kusto cluster show --name $adxName --resource-group $ResourceGroup --query "location" -o tsv
 $adxClusterUri   = "https://$adxName.$adxLocation.kusto.windows.net"
 
 # Storage connection string
-$storageConnStr  = az storage account show-connection-string --name $storageName --resource-group $ResourceGroup --query "connectionString" -o tsv 2>&1
+$storageConnStr  = Invoke-Az storage account show-connection-string --name $storageName --resource-group $ResourceGroup --query "connectionString" -o tsv
 
 # Cosmos Gremlin endpoint
 $gremlinEndpoint = "wss://$cosmosName.gremlin.cosmos.azure.com:443/"
 
 # Tenant ID
-$tenantId = az account show --query "tenantId" -o tsv 2>&1
+$tenantId = Invoke-Az account show --query "tenantId" -o tsv
 
 # Build the JSON
 $settings = @{
