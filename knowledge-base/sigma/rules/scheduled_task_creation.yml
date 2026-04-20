@@ -10,17 +10,18 @@ logsource:
     category: process_creation
     product: windows
 detection:
-    selection:
+    selection_process:
         Image|endswith: '\schtasks.exe'
-        CommandLine|contains:
-            - '/create'
+    selection_create:
+        CommandLine|contains: '/create'
+    selection_payload:
         CommandLine|contains:
             - 'powershell'
             - 'cmd /c'
             - 'wscript'
             - 'regsvr32'
             - 'mshta'
-    condition: selection
+    condition: selection_process and selection_create and selection_payload
 falsepositives:
     - Software installers
     - Legitimate admin automation

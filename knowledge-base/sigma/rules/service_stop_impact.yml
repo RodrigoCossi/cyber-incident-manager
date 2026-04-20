@@ -10,12 +10,14 @@ logsource:
     category: process_creation
     product: windows
 detection:
-    selection:
+    selection_process:
         Image|endswith:
             - '\net.exe'
             - '\net1.exe'
             - '\sc.exe'
+    selection_stop:
         CommandLine|contains: 'stop'
+    selection_service:
         CommandLine|contains:
             - 'MSSQLServer'
             - 'MSSQL$'
@@ -24,7 +26,7 @@ detection:
             - 'MBAMService'
             - 'WinDefend'
             - 'wscsvc'
-    condition: selection
+    condition: selection_process and selection_stop and selection_service
 falsepositives:
     - Planned maintenance
 level: high
