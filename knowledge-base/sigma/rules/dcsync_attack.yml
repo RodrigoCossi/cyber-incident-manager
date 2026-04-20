@@ -3,7 +3,7 @@ id: a1b2c3d4-0038-4e5f-8a9b-000000000038
 status: stable
 description: Detects DCSync attacks where a non-domain-controller account requests AD replication (DS-Replication-Get-Changes-All), used to extract password hashes without touching LSASS.
 references:
-    - https://attack.mitre.org/techniques/T1003.006/
+    - https://attack.mitre.org/techniques/T1003/006/
 author: Cyber Incident Manager Demo
 date: 2024-01-01
 logsource:
