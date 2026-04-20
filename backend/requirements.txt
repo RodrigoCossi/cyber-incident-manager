@@ -2,6 +2,8 @@ azure-functions
 azure-cosmos
 azure-search-documents
 azure-storage-blob
+azure-kusto-data
+azure-kusto-ingest
 azure-ai-projects>=1.0.0b4,<2.0.0
 azure-identity
 openai>=1.40.0
