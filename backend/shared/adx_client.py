@@ -61,12 +61,12 @@ def write_events(events: list[dict[str, Any]]) -> int:
         props = IngestionProperties(
             database=settings.adx_database,
             table=settings.adx_table_events,
-            data_format=DataFormat.MULTIJSON,
+            data_format=DataFormat.JSON,
         )
 
-        # Serialize events as newline-delimited JSON
-        ndjson = "\n".join(json.dumps(e, default=str) for e in events)
-        stream = io.BytesIO(ndjson.encode("utf-8"))
+        # Serialize events as a JSON array
+        payload = json.dumps(events, default=str)
+        stream = io.BytesIO(payload.encode("utf-8"))
 
         client.ingest_from_stream(stream, ingestion_properties=props)
         logger.info("ADX: queued %d events for ingestion into %s.%s",
