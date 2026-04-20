@@ -1,7 +1,7 @@
-title: VNC Remote Access to Internal Host
+title: VNC Remote Access Connection
 id: a1b2c3d4-0117-4e5f-8a9b-000000000117
 status: stable
-description: Detects VNC connections (TCP 5900-5910) to internal hosts from non-approved management systems, which may indicate unauthorised remote access or lateral movement using VNC.
+description: Detects outbound VNC connections (TCP 5900-5910), which may indicate unauthorised remote access or lateral movement using VNC. Does not filter by destination IP — review alerts in context to distinguish internal lateral movement from external connections.
 references:
     - https://attack.mitre.org/techniques/T1021/005/
 author: Cyber Incident Manager Demo
