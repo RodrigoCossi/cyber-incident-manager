@@ -13,31 +13,94 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+async function withMockFallback<T>(
+  path: string,
+  loadMock: () => Promise<T> | T,
+  init?: RequestInit
+): Promise<T> {
+  if (USE_MOCK) return loadMock();
+
+  try {
+    return await apiFetch<T>(path, init);
+  } catch (error) {
+    console.warn(`Falling back to mock response for ${path}`, error);
+    return await loadMock();
+  }
+}
+
 // --- Ingest ---
 
-export async function ingestLogs(rawEvents: unknown[]): Promise<{ correlation_id: string; accepted: number }> {
-  if (USE_MOCK) return { correlation_id: "mock-cid-001", accepted: rawEvents.length };
-  return apiFetch("/ingest", { method: "POST", body: JSON.stringify(rawEvents) });
+export interface IngestRequest {
+  source_system: string;
+  events: unknown[];
+}
+
+export async function ingestLogs(req: IngestRequest): Promise<{ correlation_id: string; events_received: number; events_normalized: number }> {
+  return withMockFallback(
+    "/ingest",
+    () => {
+      const correlationId = `mock-cid-${Date.now()}`;
+      _mockPipelineStartTimes.set(correlationId, Date.now());
+      return {
+        correlation_id: correlationId,
+        events_received: req.events.length,
+        events_normalized: req.events.length,
+      };
+    },
+    { method: "POST", body: JSON.stringify(req) }
+  );
+}
+
+// --- Pipeline status (polling) ---
+
+export type PipelineStage = "ingest" | "correlate" | "classify" | "narrate";
+export type StageStatus = "idle" | "running" | "done" | "error";
+export type PipelineStatusMap = Record<PipelineStage, StageStatus>;
+
+// Mock: tracks when each correlation_id was started so we can simulate stage progression.
+const _mockPipelineStartTimes = new Map<string, number>();
+const MOCK_STAGE_DURATIONS_MS = [2000, 3500, 4000, 2500]; // ingest, correlate, classify, narrate
+const STAGES: PipelineStage[] = ["ingest", "correlate", "classify", "narrate"];
+
+function _mockPipelineStatus(correlationId: string): PipelineStatusMap {
+  const start = _mockPipelineStartTimes.get(correlationId);
+  if (!start) return { ingest: "idle", correlate: "idle", classify: "idle", narrate: "idle" };
+  const elapsed = Date.now() - start;
+  let cumulative = 0;
+  const result = { ingest: "idle", correlate: "idle", classify: "idle", narrate: "idle" } as PipelineStatusMap;
+  for (let i = 0; i < STAGES.length; i++) {
+    const stageDuration = MOCK_STAGE_DURATIONS_MS[i];
+    if (elapsed < cumulative) break;
+    if (elapsed < cumulative + stageDuration) {
+      result[STAGES[i]] = "running";
+      break;
+    }
+    result[STAGES[i]] = "done";
+    cumulative += stageDuration;
+  }
+  return result;
+}
+
+export async function getPipelineStatus(correlationId: string): Promise<PipelineStatusMap> {
+  return withMockFallback(`/ingest/status/${correlationId}`, () => _mockPipelineStatus(correlationId));
 }
 
 // --- Timeline ---
 
 export async function getTimeline(incidentId: string): Promise<TimelineEvent[]> {
-  if (USE_MOCK) {
+  return withMockFallback(`/incidents/${incidentId}/timeline`, async () => {
     const mod = await import("../../mock/timeline.json");
     return mod.default as unknown as TimelineEvent[];
-  }
-  return apiFetch(`/incidents/${incidentId}/timeline`);
+  });
 }
 
 // --- Narrative ---
 
 export async function getNarrative(incidentId: string): Promise<NarrativeResponse> {
-  if (USE_MOCK) {
+  return withMockFallback(`/incidents/${incidentId}/narrative`, async () => {
     const mod = await import("../../mock/narrative.json");
     return mod.default as NarrativeResponse;
-  }
-  return apiFetch(`/incidents/${incidentId}/narrative`);
+  });
 }
 
 // --- IR Assistant chat ---
@@ -46,29 +109,29 @@ export async function sendChatMessage(
   incidentId: string,
   message: string
 ): Promise<ChatResponse> {
-  if (USE_MOCK) {
-    return {
+  return withMockFallback(
+    `/incidents/${incidentId}/chat`,
+    () => ({
       incident_id: incidentId,
       message,
       answer: "Mock answer: This is a stub response from the IR Assistant.",
       citations: [],
       confidence: 0.5,
-    };
-  }
-  return apiFetch(`/incidents/${incidentId}/chat`, {
-    method: "POST",
-    body: JSON.stringify({ message }),
-  });
+    }),
+    {
+      method: "POST",
+      body: JSON.stringify({ message }),
+    }
+  );
 }
 
 // --- Containment ---
 
 export async function getContainmentPlan(incidentId: string): Promise<ContainmentPlan> {
-  if (USE_MOCK) {
+  return withMockFallback(`/incidents/${incidentId}/containment`, async () => {
     const mod = await import("../../mock/containment.json");
     return mod.default as ContainmentPlan;
-  }
-  return apiFetch(`/incidents/${incidentId}/containment`);
+  });
 }
 
 export async function patchContainmentAction(
@@ -76,11 +139,14 @@ export async function patchContainmentAction(
   actionId: string,
   decision: "approved" | "rejected"
 ): Promise<{ action_id: string; decision: string }> {
-  if (USE_MOCK) return { action_id: actionId, decision };
-  return apiFetch(`/incidents/${incidentId}/containment`, {
-    method: "PATCH",
-    body: JSON.stringify({ action_id: actionId, decision }),
-  });
+  return withMockFallback(
+    `/incidents/${incidentId}/containment`,
+    () => ({ action_id: actionId, decision }),
+    {
+      method: "PATCH",
+      body: JSON.stringify({ action_id: actionId, decision }),
+    }
+  );
 }
 
 // --- Report ---
