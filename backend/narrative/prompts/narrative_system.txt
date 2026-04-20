@@ -16,7 +16,7 @@ You must produce exactly four outputs in a single JSON object:
       "confidence": <0.0–1.0>
     }
   ],
-  "storyline": "<full attacker narrative in prose, reconstructing each step chronologically with evidence citations in square brackets, e.g. [EVT-0001]",
+  "storyline": "<full attacker narrative in prose, reconstructing each step chronologically with evidence citations in square brackets, e.g. [EVT-0001]>",
   "recommendations": [
     "<prioritised action prefixed with CRITICAL/HIGH/MEDIUM/LOW>",
     ...
