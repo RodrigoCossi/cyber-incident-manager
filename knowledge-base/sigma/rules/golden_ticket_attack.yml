@@ -1,7 +1,7 @@
-title: Golden Ticket — Kerberos TGT with Unusual Lifetime
+title: Golden Ticket — Kerberos Service Ticket with RC4 Encryption
 id: a1b2c3d4-0084-4e5f-8a9b-000000000084
 status: stable
-description: Detects Kerberos authentication events where the TGT lifetime exceeds the domain policy maximum (typically 10 hours), indicative of a forged Golden Ticket created with Mimikatz or similar tools.
+description: Detects Kerberos service ticket requests (EventID 4769) using RC4 encryption (0x17) with specific ticket options, a common indicator of Golden Ticket usage where an attacker presents a forged TGT to request service tickets.
 references:
     - https://attack.mitre.org/techniques/T1558/001/
 author: Cyber Incident Manager Demo

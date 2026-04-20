@@ -1,7 +1,7 @@
 """Convert Sigma YAML rules to indexable JSON documents.
 
-Reads:  sigma/rules/*.yml
-Writes: sigma/sigma_rules.json
+Reads:  knowledge-base/sigma/rules/*.yml
+Writes: knowledge-base/sigma/sigma_rules.json
 
 Each output document:
 {
