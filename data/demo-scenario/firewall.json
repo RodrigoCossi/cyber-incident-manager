@@ -1,0 +1,364 @@
+[
+  {
+    "event_id": "fw-0001-rdp-inbound-attempt",
+    "timestamp": "2026-04-19T08:20:41Z",
+    "source_system": "Firewall",
+    "event_type": "network_connection",
+    "severity": "medium",
+    "entities": {
+      "host": "WS-042",
+      "ip_source": "185.220.101.45",
+      "ip_destination": "10.0.1.42"
+    },
+    "raw_data": {
+      "action": "ALLOW",
+      "direction": "INBOUND",
+      "protocol": "TCP",
+      "src_ip": "185.220.101.45",
+      "src_port": 54210,
+      "dst_ip": "10.0.1.42",
+      "dst_port": 3389,
+      "bytes_sent": 980,
+      "bytes_received": 540,
+      "duration_seconds": 8,
+      "rule_matched": "ALLOW-RDP-INBOUND",
+      "session_state": "CLOSED",
+      "note": "Short-lived session — authentication failed, connection dropped"
+    },
+    "tags": [],
+    "relationships": [
+      { "related_event_id": "ws-0001-4625-fail1", "relationship_type": "network_event_for" }
+    ]
+  },
+  {
+    "event_id": "fw-0002-rdp-inbound-success",
+    "timestamp": "2026-04-19T08:23:09Z",
+    "source_system": "Firewall",
+    "event_type": "network_connection",
+    "severity": "high",
+    "entities": {
+      "host": "WS-042",
+      "ip_source": "185.220.101.45",
+      "ip_destination": "10.0.1.42"
+    },
+    "raw_data": {
+      "action": "ALLOW",
+      "direction": "INBOUND",
+      "protocol": "TCP",
+      "src_ip": "185.220.101.45",
+      "src_port": 54823,
+      "dst_ip": "10.0.1.42",
+      "dst_port": 3389,
+      "bytes_sent": 182400,
+      "bytes_received": 94200,
+      "duration_seconds": 2412,
+      "rule_matched": "ALLOW-RDP-INBOUND",
+      "session_state": "ESTABLISHED",
+      "geo_country": "RU",
+      "ip_reputation": "TOR_EXIT_NODE",
+      "note": "Long-lived RDP session from Tor exit node — sustained attacker session"
+    },
+    "tags": [],
+    "relationships": [
+      { "related_event_id": "ws-0003-4624-rdp-initial", "relationship_type": "network_event_for" },
+      { "related_event_id": "fw-0001-rdp-inbound-attempt", "relationship_type": "succeeded_after" }
+    ]
+  },
+  {
+    "event_id": "fw-0003-c2-callback-outbound",
+    "timestamp": "2026-04-19T08:25:22Z",
+    "source_system": "Firewall",
+    "event_type": "network_connection",
+    "severity": "high",
+    "entities": {
+      "host": "WS-042",
+      "ip_source": "10.0.1.42",
+      "ip_destination": "185.220.101.45"
+    },
+    "raw_data": {
+      "action": "ALLOW",
+      "direction": "OUTBOUND",
+      "protocol": "TCP",
+      "src_ip": "10.0.1.42",
+      "src_port": 49823,
+      "dst_ip": "185.220.101.45",
+      "dst_port": 8080,
+      "bytes_sent": 2048,
+      "bytes_received": 15360,
+      "duration_seconds": 4,
+      "rule_matched": "ALLOW-OUTBOUND-WEB",
+      "session_state": "CLOSED",
+      "ip_reputation": "TOR_EXIT_NODE",
+      "note": "Outbound to same attacker IP on non-standard port 8080 — C2 beacon"
+    },
+    "tags": [],
+    "relationships": [
+      { "related_event_id": "sys-0003-evt3-ps-c2-callback", "relationship_type": "network_event_for" }
+    ]
+  },
+  {
+    "event_id": "fw-0004-tool-download-outbound",
+    "timestamp": "2026-04-19T08:29:04Z",
+    "source_system": "Firewall",
+    "event_type": "network_connection",
+    "severity": "high",
+    "entities": {
+      "host": "WS-042",
+      "ip_source": "10.0.1.42",
+      "ip_destination": "185.220.101.45"
+    },
+    "raw_data": {
+      "action": "ALLOW",
+      "direction": "OUTBOUND",
+      "protocol": "TCP",
+      "src_ip": "10.0.1.42",
+      "src_port": 50102,
+      "dst_ip": "185.220.101.45",
+      "dst_port": 8080,
+      "bytes_sent": 512,
+      "bytes_received": 204800,
+      "duration_seconds": 6,
+      "rule_matched": "ALLOW-OUTBOUND-WEB",
+      "session_state": "CLOSED",
+      "ip_reputation": "TOR_EXIT_NODE",
+      "note": "204KB download from attacker-controlled server — tool staging"
+    },
+    "tags": [],
+    "relationships": [
+      { "related_event_id": "sys-0008-evt3-certutil-download", "relationship_type": "network_event_for" }
+    ]
+  },
+  {
+    "event_id": "fw-0005-rdp-lateral-internal",
+    "timestamp": "2026-04-19T08:45:20Z",
+    "source_system": "Firewall",
+    "event_type": "lateral_movement",
+    "severity": "critical",
+    "entities": {
+      "host": "SRV-DB-01",
+      "ip_source": "10.0.1.42",
+      "ip_destination": "10.0.1.50"
+    },
+    "raw_data": {
+      "action": "ALLOW",
+      "direction": "INTERNAL",
+      "protocol": "TCP",
+      "src_ip": "10.0.1.42",
+      "src_port": 55100,
+      "dst_ip": "10.0.1.50",
+      "dst_port": 3389,
+      "bytes_sent": 94000,
+      "bytes_received": 48000,
+      "duration_seconds": 1168,
+      "rule_matched": "ALLOW-INTERNAL-RDP",
+      "session_state": "ESTABLISHED",
+      "note": "RDP from workstation WS-042 (10.0.1.42) to DB server SRV-DB-01 (10.0.1.50) — unusual workstation-to-server RDP"
+    },
+    "tags": [],
+    "relationships": [
+      { "related_event_id": "ws-0009-4624-rdp-lateral-srvdb01", "relationship_type": "network_event_for" },
+      { "related_event_id": "fw-0002-rdp-inbound-success", "relationship_type": "lateral_pivot_from" }
+    ]
+  },
+  {
+    "event_id": "fw-0006-exfil-lsass-dump-https",
+    "timestamp": "2026-04-19T08:30:55Z",
+    "source_system": "Firewall",
+    "event_type": "network_connection",
+    "severity": "critical",
+    "entities": {
+      "host": "WS-042",
+      "ip_source": "10.0.1.42",
+      "ip_destination": "104.18.22.45",
+      "domain": "cdn-delivery-fast.net"
+    },
+    "raw_data": {
+      "action": "ALLOW",
+      "direction": "OUTBOUND",
+      "protocol": "TCP",
+      "src_ip": "10.0.1.42",
+      "src_port": 50445,
+      "dst_ip": "104.18.22.45",
+      "dst_port": 443,
+      "dst_hostname": "cdn-delivery-fast.net",
+      "bytes_sent": 52428800,
+      "bytes_received": 1024,
+      "duration_seconds": 38,
+      "rule_matched": "ALLOW-OUTBOUND-HTTPS",
+      "session_state": "CLOSED",
+      "domain_age_days": 14,
+      "ip_reputation": "SUSPICIOUS",
+      "note": "50MB HTTPS upload to newly registered domain — high-confidence exfiltration"
+    },
+    "tags": [],
+    "relationships": [
+      { "related_event_id": "sys-0010-evt3-bitsadmin-exfil", "relationship_type": "network_event_for" },
+      { "related_event_id": "def-0005-alert-exfil-https", "relationship_type": "network_event_for" }
+    ]
+  },
+  {
+    "event_id": "fw-0007-exfil-db-data-https",
+    "timestamp": "2026-04-19T08:49:15Z",
+    "source_system": "Firewall",
+    "event_type": "network_connection",
+    "severity": "critical",
+    "entities": {
+      "host": "SRV-DB-01",
+      "ip_source": "10.0.1.50",
+      "ip_destination": "104.18.22.45",
+      "domain": "cdn-delivery-fast.net"
+    },
+    "raw_data": {
+      "action": "ALLOW",
+      "direction": "OUTBOUND",
+      "protocol": "TCP",
+      "src_ip": "10.0.1.50",
+      "src_port": 51200,
+      "dst_ip": "104.18.22.45",
+      "dst_port": 443,
+      "dst_hostname": "cdn-delivery-fast.net",
+      "bytes_sent": 209715200,
+      "bytes_received": 1024,
+      "duration_seconds": 182,
+      "rule_matched": "ALLOW-OUTBOUND-HTTPS",
+      "session_state": "CLOSED",
+      "domain_age_days": 14,
+      "ip_reputation": "SUSPICIOUS",
+      "note": "200MB HTTPS upload from DB server to same suspicious domain — finance database exfiltration"
+    },
+    "tags": [],
+    "relationships": [
+      { "related_event_id": "sys-0012-evt3-ps-srvdb01-exfil", "relationship_type": "network_event_for" },
+      { "related_event_id": "fw-0006-exfil-lsass-dump-https", "relationship_type": "same_destination_exfil" }
+    ]
+  },
+  {
+    "event_id": "fw-0008-dns-exfil-domain",
+    "timestamp": "2026-04-19T08:30:50Z",
+    "source_system": "Firewall",
+    "event_type": "network_connection",
+    "severity": "high",
+    "entities": {
+      "host": "WS-042",
+      "ip_source": "10.0.1.42",
+      "ip_destination": "10.0.0.1",
+      "domain": "cdn-delivery-fast.net"
+    },
+    "raw_data": {
+      "action": "ALLOW",
+      "direction": "OUTBOUND",
+      "protocol": "UDP",
+      "src_ip": "10.0.1.42",
+      "src_port": 53412,
+      "dst_ip": "10.0.0.1",
+      "dst_port": 53,
+      "query_type": "A",
+      "query_name": "cdn-delivery-fast.net",
+      "resolved_ip": "104.18.22.45",
+      "bytes_sent": 68,
+      "bytes_received": 84,
+      "duration_seconds": 0,
+      "note": "DNS resolution of exfiltration domain — first time this domain seen in environment"
+    },
+    "tags": [],
+    "relationships": [
+      { "related_event_id": "fw-0006-exfil-lsass-dump-https", "relationship_type": "dns_precedes_connection" }
+    ]
+  },
+  {
+    "event_id": "fw-0009-rdp-session-closed",
+    "timestamp": "2026-04-19T09:02:10Z",
+    "source_system": "Firewall",
+    "event_type": "network_connection",
+    "severity": "low",
+    "entities": {
+      "host": "WS-042",
+      "ip_source": "185.220.101.45",
+      "ip_destination": "10.0.1.42"
+    },
+    "raw_data": {
+      "action": "ALLOW",
+      "direction": "INBOUND",
+      "protocol": "TCP",
+      "src_ip": "185.220.101.45",
+      "src_port": 54823,
+      "dst_ip": "10.0.1.42",
+      "dst_port": 3389,
+      "bytes_sent": 0,
+      "bytes_received": 0,
+      "duration_seconds": 0,
+      "rule_matched": "ALLOW-RDP-INBOUND",
+      "session_state": "CLOSED",
+      "note": "TCP FIN — attacker closed the RDP session after completing attack"
+    },
+    "tags": [],
+    "relationships": [
+      { "related_event_id": "fw-0002-rdp-inbound-success", "relationship_type": "closes_session" },
+      { "related_event_id": "ws-0012-4634-logoff-ws042", "relationship_type": "network_event_for" }
+    ]
+  },
+  {
+    "event_id": "fw-0010-noise-browsing-ms",
+    "timestamp": "2026-04-19T09:00:12Z",
+    "source_system": "Firewall",
+    "event_type": "network_connection",
+    "severity": "low",
+    "entities": {
+      "host": "WS-101",
+      "ip_source": "10.0.2.15",
+      "ip_destination": "20.112.52.29",
+      "domain": "microsoft.com"
+    },
+    "raw_data": {
+      "action": "ALLOW",
+      "direction": "OUTBOUND",
+      "protocol": "TCP",
+      "src_ip": "10.0.2.15",
+      "src_port": 52401,
+      "dst_ip": "20.112.52.29",
+      "dst_port": 443,
+      "dst_hostname": "microsoft.com",
+      "bytes_sent": 4096,
+      "bytes_received": 102400,
+      "duration_seconds": 12,
+      "rule_matched": "ALLOW-OUTBOUND-HTTPS",
+      "session_state": "CLOSED",
+      "note": "Normal HTTPS browsing — user alice.smith accessing Microsoft portal"
+    },
+    "tags": [],
+    "relationships": []
+  },
+  {
+    "event_id": "fw-0011-noise-winupdate",
+    "timestamp": "2026-04-19T08:15:05Z",
+    "source_system": "Firewall",
+    "event_type": "network_connection",
+    "severity": "low",
+    "entities": {
+      "host": "WS-101",
+      "ip_source": "10.0.2.15",
+      "ip_destination": "13.107.4.52",
+      "domain": "windowsupdate.microsoft.com"
+    },
+    "raw_data": {
+      "action": "ALLOW",
+      "direction": "OUTBOUND",
+      "protocol": "TCP",
+      "src_ip": "10.0.2.15",
+      "src_port": 49601,
+      "dst_ip": "13.107.4.52",
+      "dst_port": 443,
+      "dst_hostname": "windowsupdate.microsoft.com",
+      "bytes_sent": 8192,
+      "bytes_received": 52428800,
+      "duration_seconds": 240,
+      "rule_matched": "ALLOW-OUTBOUND-HTTPS",
+      "session_state": "CLOSED",
+      "note": "Windows Update download — large bytes_received is expected and normal here"
+    },
+    "tags": [],
+    "relationships": [
+      { "related_event_id": "sys-0016-noise-svchost-winupdate", "relationship_type": "network_event_for" }
+    ]
+  }
+]

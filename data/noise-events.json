@@ -1,0 +1,469 @@
+[
+  {
+    "event_id": "noise-0001-ws-johndoe-login",
+    "timestamp": "2026-04-19T09:00:05Z",
+    "source_system": "WindowsSecurity",
+    "event_type": "authentication",
+    "severity": "low",
+    "entities": {
+      "user": "john.doe",
+      "host": "WS-101",
+      "ip_source": "10.0.2.20",
+      "domain": "ACME"
+    },
+    "raw_data": {
+      "EventID": 4624,
+      "LogonType": 2,
+      "SubjectUserName": "john.doe",
+      "WorkstationName": "WS-101",
+      "IpAddress": "10.0.2.20",
+      "LogonProcessName": "User32",
+      "AuthenticationPackageName": "Negotiate",
+      "note": "Normal interactive logon — employee arriving at work"
+    },
+    "tags": [],
+    "relationships": []
+  },
+  {
+    "event_id": "noise-0002-ws-svcsql-service-start",
+    "timestamp": "2026-04-19T07:55:00Z",
+    "source_system": "WindowsSecurity",
+    "event_type": "authentication",
+    "severity": "low",
+    "entities": {
+      "user": "svc_sql",
+      "host": "SRV-DB-01",
+      "domain": "ACME"
+    },
+    "raw_data": {
+      "EventID": 4624,
+      "LogonType": 5,
+      "SubjectUserName": "svc_sql",
+      "WorkstationName": "SRV-DB-01",
+      "LogonProcessName": "Advapi",
+      "AuthenticationPackageName": "Negotiate",
+      "note": "SQL Server service account logon at boot — expected daily event"
+    },
+    "tags": [],
+    "relationships": []
+  },
+  {
+    "event_id": "noise-0003-ws-alice-password-change",
+    "timestamp": "2026-04-19T08:05:12Z",
+    "source_system": "WindowsSecurity",
+    "event_type": "authentication",
+    "severity": "low",
+    "entities": {
+      "user": "alice.smith",
+      "host": "WS-055",
+      "domain": "ACME"
+    },
+    "raw_data": {
+      "EventID": 4723,
+      "SubjectUserName": "alice.smith",
+      "TargetUserName": "alice.smith",
+      "WorkstationName": "WS-055",
+      "note": "User changed their own password via Ctrl+Alt+Del — routine IT activity"
+    },
+    "tags": [],
+    "relationships": []
+  },
+  {
+    "event_id": "noise-0004-ws-defrag-task-ws042",
+    "timestamp": "2026-04-19T08:00:00Z",
+    "source_system": "WindowsSecurity",
+    "event_type": "process_creation",
+    "severity": "low",
+    "entities": {
+      "host": "WS-042",
+      "process": "defrag.exe",
+      "user": "SYSTEM"
+    },
+    "raw_data": {
+      "EventID": 4688,
+      "SubjectUserName": "SYSTEM",
+      "NewProcessName": "C:\\Windows\\System32\\defrag.exe",
+      "ParentProcessName": "C:\\Windows\\System32\\taskeng.exe",
+      "CommandLine": "defrag.exe C: /U /V",
+      "note": "Scheduled Windows defragmentation task on WS-042 — runs every Sunday, same machine as attack but unrelated"
+    },
+    "tags": [],
+    "relationships": []
+  },
+  {
+    "event_id": "noise-0005-sys-defender-scan-ws042",
+    "timestamp": "2026-04-19T08:10:00Z",
+    "source_system": "Sysmon",
+    "event_type": "process_creation",
+    "severity": "low",
+    "entities": {
+      "host": "WS-042",
+      "process": "MsMpEng.exe",
+      "user": "NT AUTHORITY\\SYSTEM"
+    },
+    "raw_data": {
+      "EventID": 1,
+      "Image": "C:\\ProgramData\\Microsoft\\Windows Defender\\Platform\\4.18.2401.1\\MsMpEng.exe",
+      "CommandLine": "MsMpEng.exe",
+      "ParentImage": "C:\\Windows\\System32\\services.exe",
+      "ProcessGuid": "{noise-0005-guid}",
+      "User": "NT AUTHORITY\\SYSTEM",
+      "Hashes": "MD5=ABCDEF1234567890ABCDEF1234567890,SHA256=1234567890ABCDEF1234567890ABCDEF1234567890ABCDEF1234567890ABCDEF",
+      "note": "Windows Defender AV engine running on WS-042 — scheduled scan, same machine as attack but benign process"
+    },
+    "tags": [],
+    "relationships": []
+  },
+  {
+    "event_id": "noise-0006-sys-svchost-winupdate-ws101",
+    "timestamp": "2026-04-19T08:15:00Z",
+    "source_system": "Sysmon",
+    "event_type": "network_connection",
+    "severity": "low",
+    "entities": {
+      "host": "WS-101",
+      "process": "svchost.exe",
+      "ip_source": "10.0.2.15",
+      "ip_destination": "13.107.4.52",
+      "domain": "windowsupdate.microsoft.com"
+    },
+    "raw_data": {
+      "EventID": 3,
+      "Image": "C:\\Windows\\System32\\svchost.exe",
+      "User": "NT AUTHORITY\\SYSTEM",
+      "Protocol": "tcp",
+      "SourceIp": "10.0.2.15",
+      "SourcePort": 49601,
+      "DestinationIp": "13.107.4.52",
+      "DestinationPort": 443,
+      "DestinationHostname": "windowsupdate.microsoft.com",
+      "Initiated": true,
+      "note": "Windows Update check — svchost.exe performing routine update on unrelated machine"
+    },
+    "tags": [],
+    "relationships": []
+  },
+  {
+    "event_id": "noise-0007-sys-msiexec-software-update",
+    "timestamp": "2026-04-19T08:20:00Z",
+    "source_system": "Sysmon",
+    "event_type": "process_creation",
+    "severity": "low",
+    "entities": {
+      "host": "WS-055",
+      "process": "msiexec.exe",
+      "user": "NT AUTHORITY\\SYSTEM"
+    },
+    "raw_data": {
+      "EventID": 1,
+      "Image": "C:\\Windows\\System32\\msiexec.exe",
+      "CommandLine": "msiexec.exe /i C:\\Windows\\SoftwareDistribution\\Download\\acrobat_update.msi /quiet",
+      "ParentImage": "C:\\Windows\\System32\\svchost.exe",
+      "ProcessGuid": "{noise-0007-guid}",
+      "User": "NT AUTHORITY\\SYSTEM",
+      "note": "IT-deployed software update (Acrobat) via SCCM — expected on all workstations"
+    },
+    "tags": [],
+    "relationships": []
+  },
+  {
+    "event_id": "noise-0008-sys-onedrive-sync-alice",
+    "timestamp": "2026-04-19T08:58:00Z",
+    "source_system": "Sysmon",
+    "event_type": "network_connection",
+    "severity": "low",
+    "entities": {
+      "user": "alice.smith",
+      "host": "WS-055",
+      "process": "OneDrive.exe",
+      "ip_source": "10.0.2.25",
+      "ip_destination": "52.96.126.34",
+      "domain": "onedrive.live.com"
+    },
+    "raw_data": {
+      "EventID": 3,
+      "Image": "C:\\Users\\alice.smith\\AppData\\Local\\Microsoft\\OneDrive\\OneDrive.exe",
+      "User": "ACME\\alice.smith",
+      "Protocol": "tcp",
+      "SourceIp": "10.0.2.25",
+      "SourcePort": 52001,
+      "DestinationIp": "52.96.126.34",
+      "DestinationPort": 443,
+      "DestinationHostname": "onedrive.live.com",
+      "Initiated": true,
+      "note": "OneDrive background sync — alice.smith uploading work documents, completely normal"
+    },
+    "tags": [],
+    "relationships": []
+  },
+  {
+    "event_id": "noise-0009-sys-notepad-ws101",
+    "timestamp": "2026-04-19T09:05:00Z",
+    "source_system": "Sysmon",
+    "event_type": "process_creation",
+    "severity": "low",
+    "entities": {
+      "user": "john.doe",
+      "host": "WS-101",
+      "process": "notepad.exe"
+    },
+    "raw_data": {
+      "EventID": 1,
+      "Image": "C:\\Windows\\System32\\notepad.exe",
+      "CommandLine": "notepad.exe C:\\Users\\john.doe\\Documents\\meeting-notes.txt",
+      "ParentImage": "C:\\Windows\\explorer.exe",
+      "ProcessGuid": "{noise-0009-guid}",
+      "User": "ACME\\john.doe",
+      "note": "User opening a text file — about as benign as it gets"
+    },
+    "tags": [],
+    "relationships": []
+  },
+  {
+    "event_id": "noise-0010-fw-google-browsing",
+    "timestamp": "2026-04-19T08:45:00Z",
+    "source_system": "Firewall",
+    "event_type": "network_connection",
+    "severity": "low",
+    "entities": {
+      "host": "WS-101",
+      "ip_source": "10.0.2.15",
+      "ip_destination": "142.250.185.78",
+      "domain": "google.com"
+    },
+    "raw_data": {
+      "action": "ALLOW",
+      "direction": "OUTBOUND",
+      "protocol": "TCP",
+      "src_ip": "10.0.2.15",
+      "src_port": 52100,
+      "dst_ip": "142.250.185.78",
+      "dst_port": 443,
+      "dst_hostname": "google.com",
+      "bytes_sent": 3200,
+      "bytes_received": 98304,
+      "duration_seconds": 8,
+      "rule_matched": "ALLOW-OUTBOUND-HTTPS",
+      "note": "Normal web browsing — john.doe searching Google"
+    },
+    "tags": [],
+    "relationships": []
+  },
+  {
+    "event_id": "noise-0011-fw-printer-spooler",
+    "timestamp": "2026-04-19T08:30:00Z",
+    "source_system": "Firewall",
+    "event_type": "network_connection",
+    "severity": "low",
+    "entities": {
+      "host": "PRINT-01",
+      "ip_source": "10.0.3.10",
+      "ip_destination": "10.0.2.15"
+    },
+    "raw_data": {
+      "action": "ALLOW",
+      "direction": "INTERNAL",
+      "protocol": "TCP",
+      "src_ip": "10.0.3.10",
+      "src_port": 9100,
+      "dst_ip": "10.0.2.15",
+      "dst_port": 49200,
+      "bytes_sent": 45056,
+      "bytes_received": 1024,
+      "duration_seconds": 3,
+      "rule_matched": "ALLOW-INTERNAL-PRINT",
+      "note": "Printer PRINT-01 delivering a print job to WS-101 — routine office activity"
+    },
+    "tags": [],
+    "relationships": []
+  },
+  {
+    "event_id": "noise-0012-fw-dns-outlook",
+    "timestamp": "2026-04-19T08:59:00Z",
+    "source_system": "Firewall",
+    "event_type": "network_connection",
+    "severity": "low",
+    "entities": {
+      "host": "WS-055",
+      "ip_source": "10.0.2.25",
+      "ip_destination": "10.0.0.1",
+      "domain": "outlook.office365.com"
+    },
+    "raw_data": {
+      "action": "ALLOW",
+      "direction": "OUTBOUND",
+      "protocol": "UDP",
+      "src_ip": "10.0.2.25",
+      "src_port": 53888,
+      "dst_ip": "10.0.0.1",
+      "dst_port": 53,
+      "query_type": "A",
+      "query_name": "outlook.office365.com",
+      "resolved_ip": "52.96.126.34",
+      "bytes_sent": 68,
+      "bytes_received": 84,
+      "duration_seconds": 0,
+      "note": "DNS resolution for Outlook — alice.smith's email client doing a routine lookup"
+    },
+    "tags": [],
+    "relationships": []
+  },
+  {
+    "event_id": "noise-0013-fw-ntp-sync",
+    "timestamp": "2026-04-19T08:00:30Z",
+    "source_system": "Firewall",
+    "event_type": "network_connection",
+    "severity": "low",
+    "entities": {
+      "host": "WS-042",
+      "ip_source": "10.0.1.42",
+      "ip_destination": "40.119.6.228",
+      "domain": "time.windows.com"
+    },
+    "raw_data": {
+      "action": "ALLOW",
+      "direction": "OUTBOUND",
+      "protocol": "UDP",
+      "src_ip": "10.0.1.42",
+      "src_port": 123,
+      "dst_ip": "40.119.6.228",
+      "dst_port": 123,
+      "dst_hostname": "time.windows.com",
+      "bytes_sent": 48,
+      "bytes_received": 48,
+      "duration_seconds": 0,
+      "note": "NTP clock sync from WS-042 — same machine as attack but this is a standard OS behavior, happens every 8 hours"
+    },
+    "tags": [],
+    "relationships": []
+  },
+  {
+    "event_id": "noise-0014-fw-fileshare-ws055",
+    "timestamp": "2026-04-19T08:50:00Z",
+    "source_system": "Firewall",
+    "event_type": "network_connection",
+    "severity": "low",
+    "entities": {
+      "host": "WS-055",
+      "ip_source": "10.0.2.25",
+      "ip_destination": "10.0.5.10"
+    },
+    "raw_data": {
+      "action": "ALLOW",
+      "direction": "INTERNAL",
+      "protocol": "TCP",
+      "src_ip": "10.0.2.25",
+      "src_port": 49900,
+      "dst_ip": "10.0.5.10",
+      "dst_port": 445,
+      "bytes_sent": 20480,
+      "bytes_received": 512000,
+      "duration_seconds": 15,
+      "rule_matched": "ALLOW-INTERNAL-SMB",
+      "note": "SMB access to internal file share — alice.smith accessing shared drive, expected activity"
+    },
+    "tags": [],
+    "relationships": []
+  },
+  {
+    "event_id": "noise-0015-entra-johndoe-teams",
+    "timestamp": "2026-04-19T09:00:10Z",
+    "source_system": "EntraID",
+    "event_type": "authentication",
+    "severity": "low",
+    "entities": {
+      "user": "john.doe@acme.com",
+      "ip_source": "10.0.2.20",
+      "domain": "acme.com"
+    },
+    "raw_data": {
+      "id": "entra-signin-noise-015",
+      "userPrincipalName": "john.doe@acme.com",
+      "appDisplayName": "Microsoft Teams",
+      "ipAddress": "10.0.2.20",
+      "clientAppUsed": "Mobile Apps and Desktop clients",
+      "status": { "errorCode": 0, "failureReason": null },
+      "conditionalAccessStatus": "success",
+      "riskLevel": "none",
+      "location": { "city": "Paris", "countryOrRegion": "FR" },
+      "note": "John logging into Teams at start of work day — zero risk"
+    },
+    "tags": [],
+    "relationships": []
+  },
+  {
+    "event_id": "noise-0016-entra-alice-outlook",
+    "timestamp": "2026-04-19T08:58:30Z",
+    "source_system": "EntraID",
+    "event_type": "authentication",
+    "severity": "low",
+    "entities": {
+      "user": "alice.smith@acme.com",
+      "ip_source": "86.75.30.9",
+      "domain": "acme.com"
+    },
+    "raw_data": {
+      "id": "entra-signin-noise-016",
+      "userPrincipalName": "alice.smith@acme.com",
+      "appDisplayName": "Microsoft Outlook",
+      "ipAddress": "86.75.30.9",
+      "clientAppUsed": "Mobile Apps and Desktop clients",
+      "status": { "errorCode": 0, "failureReason": null },
+      "conditionalAccessStatus": "success",
+      "riskLevel": "none",
+      "location": { "city": "Paris", "countryOrRegion": "FR" },
+      "note": "Alice checking email on phone from home — normal"
+    },
+    "tags": [],
+    "relationships": []
+  },
+  {
+    "event_id": "noise-0017-entra-bobmartin-login",
+    "timestamp": "2026-04-19T08:47:00Z",
+    "source_system": "EntraID",
+    "event_type": "authentication",
+    "severity": "low",
+    "entities": {
+      "user": "bob.martin@acme.com",
+      "ip_source": "10.0.2.30",
+      "domain": "acme.com"
+    },
+    "raw_data": {
+      "id": "entra-signin-noise-017",
+      "userPrincipalName": "bob.martin@acme.com",
+      "appDisplayName": "Azure Portal",
+      "ipAddress": "10.0.2.30",
+      "clientAppUsed": "Browser",
+      "status": { "errorCode": 0, "failureReason": null },
+      "conditionalAccessStatus": "success",
+      "riskLevel": "none",
+      "location": { "city": "Paris", "countryOrRegion": "FR" },
+      "note": "Bob (IT admin) doing routine Azure Portal work from office — completely legitimate"
+    },
+    "tags": [],
+    "relationships": []
+  },
+  {
+    "event_id": "noise-0018-ws-svcbackup-on-backupserver",
+    "timestamp": "2026-04-19T08:00:05Z",
+    "source_system": "WindowsSecurity",
+    "event_type": "authentication",
+    "severity": "low",
+    "entities": {
+      "user": "svc_backup",
+      "host": "BACKUP-01",
+      "domain": "ACME"
+    },
+    "raw_data": {
+      "EventID": 4624,
+      "LogonType": 5,
+      "SubjectUserName": "svc_backup",
+      "WorkstationName": "BACKUP-01",
+      "LogonProcessName": "Advapi",
+      "AuthenticationPackageName": "Negotiate",
+      "note": "svc_backup logging into BACKUP-01 (its legitimate host) as a service — this is the normal job of this account. Contrast with ws-0003 where the same account logs in via RDP from a Tor IP on WS-042."
+    },
+    "tags": [],
+    "relationships": []
+  }
+]
