@@ -48,6 +48,9 @@ class OpenAIClient:
             temperature=temperature,
             **kwargs,
         )
+        if not response.choices:
+            logger.error("Azure OpenAI returned no choices: %r", response)
+            raise RuntimeError("Azure OpenAI chat completion returned no choices")
         return response.choices[0].message.content or ""
 
     def embed(self, text: str) -> list[float]:
@@ -56,6 +59,9 @@ class OpenAIClient:
             model=self._embedding_deployment,
             input=text,
         )
+        if not response.data:
+            logger.error("Embeddings API returned no data for deployment %r", self._embedding_deployment)
+            raise RuntimeError(f"Embeddings API returned no data for deployment {self._embedding_deployment!r}")
         return response.data[0].embedding
 
 
@@ -66,7 +72,7 @@ class FoundryAgentClient:
         # AI_FOUNDRY_PROJECT_CONNECTION_STRING format:
         # <endpoint>;<subscription_id>;<resource_group>;<project_name>
         self._client = AIProjectClient(
-            endpoint=settings.ai_foundry_project_endpoint,
+            endpoint=settings.ai_foundry_project_connection_string,
             credential=DefaultAzureCredential(),
         )
 

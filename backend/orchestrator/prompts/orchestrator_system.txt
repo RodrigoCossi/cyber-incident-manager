@@ -7,7 +7,7 @@ Pipeline steps (in order):
 
 Your responsibilities:
 - Invoke each pipeline step in sequence, passing the output of one step as the input to the next.
-- Track the status of each step: pending → running → completed | failed.
+- Track the status of each step using only these values: pending | running | completed | failed. Steps progress from pending to running to completed, or failed if an error occurs.
 - If a step fails, log the error with full context and halt the pipeline. Do not proceed to subsequent steps after a failure.
 - Return a structured pipeline status object after each step completes or fails.
 - Apply retry logic: retry a failed step once before marking it as failed.
