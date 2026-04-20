@@ -5,7 +5,17 @@
       "Bash(touch backend/host.json backend/local.settings.json backend/requirements.txt)",
       "Bash(touch backend/shared/__init__.py backend/shared/uem.py backend/shared/graph_client.py backend/shared/search_client.py backend/shared/openai_client.py backend/shared/config.py)",
       "Bash(touch backend/ingest/__init__.py backend/ingest/function.json backend/ingest/handler.py)",
-      "Bash(touch backend/ingest/parsers/__init__.py backend/ingest/parsers/windows_security.py backend/ingest/parsers/sysmon.py backend/ingest/parsers/defender.py backend/ingest/parsers/firewall.py)"
+      "Bash(touch backend/ingest/parsers/__init__.py backend/ingest/parsers/windows_security.py backend/ingest/parsers/sysmon.py backend/ingest/parsers/defender.py backend/ingest/parsers/firewall.py)",
+      "Bash(az resource *)",
+      "Bash(python scripts/provision_agents.py)",
+      "Bash(az role *)",
+      "Bash(az account *)",
+      "Bash(az cognitiveservices *)",
+      "Bash(az login *)",
+      "Bash(python -c 'import uuid; print\\(uuid.uuid4\\(\\)\\)')",
+      "Bash(az rest *)",
+      "Bash(az ad *)",
+      "Bash(python -c \"import sys,json; d=json.load\\(sys.stdin\\); [print\\(k,':',v\\) for k,v in d.items\\(\\) if 'url' in k.lower\\(\\) or 'endpoint' in k.lower\\(\\) or 'uri' in k.lower\\(\\) or 'host' in k.lower\\(\\)]\")"
     ]
   }
 }
