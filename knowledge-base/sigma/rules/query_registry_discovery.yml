@@ -10,14 +10,16 @@ logsource:
     category: process_creation
     product: windows
 detection:
-    selection:
+    selection_process:
         Image|endswith: '\reg.exe'
+    selection_query:
         CommandLine|contains: 'query'
+    selection_target:
         CommandLine|contains:
             - 'CurrentVersion'
             - 'Windows Defender'
             - 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall'
-    condition: selection
+    condition: selection_process and selection_query and selection_target
 falsepositives:
     - Inventory and software compliance tools
 level: low
