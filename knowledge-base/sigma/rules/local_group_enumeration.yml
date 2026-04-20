@@ -1,0 +1,24 @@
+title: Local Group Membership Enumeration
+id: a1b2c3d4-0090-4e5f-8a9b-000000000090
+status: stable
+description: Detects enumeration of local group memberships (especially Administrators) which is performed during discovery to understand privilege levels and identify accounts to target.
+references:
+    - https://attack.mitre.org/techniques/T1069/001/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    product: windows
+    service: security
+detection:
+    selection:
+        EventID:
+            - 4798
+            - 4799
+    condition: selection
+falsepositives:
+    - Security baseline scanning tools
+    - User Access Control checks
+level: low
+tags:
+    - attack.discovery
+    - attack.t1069.001

@@ -1,0 +1,31 @@
+title: User Logon Outside Business Hours
+id: a1b2c3d4-0021-4e5f-8a9b-000000000021
+status: stable
+description: Detects successful interactive or remote logons occurring outside normal business hours (before 07:00 or after 19:00), which may indicate account compromise or insider threat.
+references:
+    - https://attack.mitre.org/techniques/T1078/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    product: windows
+    service: security
+detection:
+    selection:
+        EventID:
+            - 4624
+            - 4648
+        LogonType:
+            - 2
+            - 10
+    timeframe_filter:
+        EventTime|re: 'T(0[0-6]:|1[9-9]:|2[0-3]:)'
+    condition: selection and timeframe_filter
+falsepositives:
+    - On-call staff
+    - Global distributed teams in different time zones
+level: low
+tags:
+    - attack.initial_access
+    - attack.t1078
+    - attack.lateral_movement
+    - attack.t1021.001

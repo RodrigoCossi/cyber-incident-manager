@@ -1,0 +1,26 @@
+title: Scheduled Outbound Beaconing Pattern
+id: a1b2c3d4-0019-4e5f-8a9b-000000000019
+status: stable
+description: Detects repeated outbound connections to the same external IP at regular intervals, consistent with C2 beaconing and potential exfiltration over a C2 channel.
+references:
+    - https://attack.mitre.org/techniques/T1041/
+    - https://attack.mitre.org/techniques/T1071/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    category: network_connection
+    product: windows
+detection:
+    selection:
+        Initiated: 'true'
+    timeframe: 1h
+    condition: selection | count(DestinationIp) by DestinationIp,Image > 20
+falsepositives:
+    - Monitoring agents with frequent heartbeats
+    - Chat applications
+level: medium
+tags:
+    - attack.command_and_control
+    - attack.t1071
+    - attack.exfiltration
+    - attack.t1041

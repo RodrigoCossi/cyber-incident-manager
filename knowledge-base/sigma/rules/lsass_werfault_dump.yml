@@ -1,0 +1,26 @@
+title: Suspicious WerFault LSASS Dump
+id: a1b2c3d4-0015-4e5f-8a9b-000000000015
+status: stable
+description: Detects abuse of WerFault.exe (Windows Error Reporting) to dump LSASS memory, a stealthy living-off-the-land credential dumping technique.
+references:
+    - https://attack.mitre.org/techniques/T1003/001/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection:
+        Image|endswith: '\WerFault.exe'
+        CommandLine|contains:
+            - '-u -p'
+    parent_selection:
+        ParentImage|endswith: '\lsass.exe'
+    condition: selection or parent_selection
+falsepositives:
+    - Genuine crash reporting for LSASS (rare)
+level: high
+tags:
+    - attack.credential_access
+    - attack.t1003.001
+    - attack.defense_evasion

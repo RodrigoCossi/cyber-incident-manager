@@ -1,0 +1,35 @@
+title: Web Shell File Created on Web Server
+id: a1b2c3d4-0064-4e5f-8a9b-000000000064
+status: stable
+description: Detects creation of script files (ASPX, PHP, JSP) in web server root directories by processes other than expected deployment tools, indicative of web shell installation.
+references:
+    - https://attack.mitre.org/techniques/T1505/003/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    category: file_event
+    product: windows
+detection:
+    selection:
+        TargetFilename|contains:
+            - '\inetpub\wwwroot\'
+            - '\htdocs\'
+            - '\webroot\'
+        TargetFilename|endswith:
+            - '.aspx'
+            - '.ashx'
+            - '.php'
+            - '.jsp'
+    filter_deploy:
+        Image|endswith:
+            - '\msdeploy.exe'
+            - '\w3wp.exe'
+    condition: selection and not filter_deploy
+falsepositives:
+    - Legitimate web application deployments
+level: critical
+tags:
+    - attack.persistence
+    - attack.t1505.003
+    - attack.initial_access
+    - attack.t1190

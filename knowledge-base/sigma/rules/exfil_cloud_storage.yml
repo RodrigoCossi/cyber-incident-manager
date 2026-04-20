@@ -1,0 +1,29 @@
+title: Exfiltration to Cloud Storage Services
+id: a1b2c3d4-0104-4e5f-8a9b-000000000104
+status: stable
+description: Detects large data uploads to consumer cloud storage services (Dropbox, Mega, WeTransfer, Google Drive personal) that may be used to exfiltrate sensitive corporate data.
+references:
+    - https://attack.mitre.org/techniques/T1567/002/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    category: proxy
+    product: windows
+detection:
+    selection:
+        cs-method:
+            - 'POST'
+            - 'PUT'
+        r-dns|endswith:
+            - '.dropbox.com'
+            - '.mega.co.nz'
+            - '.wetransfer.com'
+            - 'drive.google.com'
+        c-s-bytes|gt: 5000000
+    condition: selection
+falsepositives:
+    - Approved cloud backup to sanctioned services
+level: high
+tags:
+    - attack.exfiltration
+    - attack.t1567.002

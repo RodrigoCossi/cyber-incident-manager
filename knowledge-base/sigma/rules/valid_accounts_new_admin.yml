@@ -1,0 +1,28 @@
+title: New Local Admin Account Created
+id: a1b2c3d4-0020-4e5f-8a9b-000000000020
+status: stable
+description: Detects creation of a new local user account that is immediately added to the local Administrators group, a common persistence technique.
+references:
+    - https://attack.mitre.org/techniques/T1078/
+    - https://attack.mitre.org/techniques/T1136/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    product: windows
+    service: security
+detection:
+    user_created:
+        EventID: 4720
+    admin_added:
+        EventID: 4732
+        GroupName: Administrators
+    timeframe: 5m
+    condition: user_created | near admin_added
+falsepositives:
+    - Legitimate IT provisioning
+level: high
+tags:
+    - attack.persistence
+    - attack.t1136.001
+    - attack.privilege_escalation
+    - attack.t1078

@@ -1,0 +1,24 @@
+title: New Domain Account Created
+id: a1b2c3d4-0070-4e5f-8a9b-000000000070
+status: stable
+description: Detects creation of a new Active Directory domain user account, which may indicate an attacker establishing persistence via a rogue account.
+references:
+    - https://attack.mitre.org/techniques/T1136/002/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    product: windows
+    service: security
+detection:
+    selection:
+        EventID: 4720
+    filter_provisioning:
+        SubjectUserName|endswith: '$'
+    condition: selection and not filter_provisioning
+falsepositives:
+    - Legitimate HR provisioning
+    - Identity management system accounts
+level: medium
+tags:
+    - attack.persistence
+    - attack.t1136.002

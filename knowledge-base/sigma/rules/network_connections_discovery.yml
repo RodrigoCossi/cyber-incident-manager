@@ -1,0 +1,25 @@
+title: Network Connection Discovery via netstat
+id: a1b2c3d4-0094-4e5f-8a9b-000000000094
+status: stable
+description: Detects use of netstat to list active network connections and listening ports, often used by attackers to understand the network topology and identify C2 communication paths.
+references:
+    - https://attack.mitre.org/techniques/T1049/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection:
+        Image|endswith: '\netstat.exe'
+        CommandLine|contains:
+            - '-ano'
+            - '-an'
+            - '-a'
+    condition: selection
+falsepositives:
+    - Network troubleshooting by IT staff
+level: low
+tags:
+    - attack.discovery
+    - attack.t1049

@@ -1,0 +1,30 @@
+title: Suspicious Parent-Child Process Relationship
+id: a1b2c3d4-0042-4e5f-8a9b-000000000042
+status: stable
+description: Detects unexpected parent-child process relationships that may indicate process injection, hollowing, or unusual execution chains.
+references:
+    - https://attack.mitre.org/techniques/T1055/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection:
+        ParentImage|endswith:
+            - '\svchost.exe'
+            - '\taskhost.exe'
+            - '\taskeng.exe'
+        Image|endswith:
+            - '\powershell.exe'
+            - '\cmd.exe'
+            - '\cscript.exe'
+            - '\wscript.exe'
+    condition: selection
+falsepositives:
+    - Legitimate Windows task scheduler jobs
+level: medium
+tags:
+    - attack.defense_evasion
+    - attack.t1055
+    - attack.execution

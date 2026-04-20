@@ -1,0 +1,24 @@
+title: Startup Folder Shortcut Persistence
+id: a1b2c3d4-0069-4e5f-8a9b-000000000069
+status: stable
+description: Detects creation or modification of .lnk (shortcut) files in Windows Startup folders, a simple but effective persistence mechanism that runs at every user login.
+references:
+    - https://attack.mitre.org/techniques/T1547/009/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    category: file_event
+    product: windows
+detection:
+    selection:
+        TargetFilename|contains:
+            - '\Start Menu\Programs\Startup\'
+            - '\ProgramData\Microsoft\Windows\Start Menu\Programs\Startup\'
+        TargetFilename|endswith: '.lnk'
+    condition: selection
+falsepositives:
+    - Legitimate software adding startup shortcuts
+level: medium
+tags:
+    - attack.persistence
+    - attack.t1547.009

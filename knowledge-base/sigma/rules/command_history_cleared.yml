@@ -1,0 +1,29 @@
+title: PowerShell Command History Cleared
+id: a1b2c3d4-0110-4e5f-8a9b-000000000110
+status: stable
+description: Detects clearing of the PowerShell command history file (ConsoleHost_history.txt) or deletion via Clear-History cmdlet, used as an anti-forensics measure.
+references:
+    - https://attack.mitre.org/techniques/T1070/003/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection_cmdlet:
+        Image|endswith: '\powershell.exe'
+        CommandLine|contains:
+            - 'Clear-History'
+            - 'Remove-Item.*ConsoleHost_history'
+    selection_file:
+        Image|endswith:
+            - '\cmd.exe'
+            - '\powershell.exe'
+        CommandLine|contains: 'ConsoleHost_history.txt'
+    condition: selection_cmdlet or selection_file
+falsepositives:
+    - Privacy-conscious developers clearing own history
+level: medium
+tags:
+    - attack.defense_evasion
+    - attack.t1070.003

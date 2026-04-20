@@ -1,0 +1,30 @@
+title: Process Hollowing Indicators
+id: a1b2c3d4-0073-4e5f-8a9b-000000000073
+status: stable
+description: Detects process hollowing — a technique where a legitimate process is started suspended, its memory is replaced with malicious code, and then resumed — via unmatch between process image and loaded PE.
+references:
+    - https://attack.mitre.org/techniques/T1055/012/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection:
+        Image|endswith:
+            - '\svchost.exe'
+            - '\explorer.exe'
+            - '\notepad.exe'
+        CommandLine: ''
+        ParentImage|endswith:
+            - '\powershell.exe'
+            - '\cmd.exe'
+            - '\wscript.exe'
+    condition: selection
+falsepositives:
+    - Unlikely for system processes to be spawned with empty cmdline by script interpreters
+level: high
+tags:
+    - attack.defense_evasion
+    - attack.t1055.012
+    - attack.privilege_escalation

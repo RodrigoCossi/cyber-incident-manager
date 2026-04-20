@@ -1,0 +1,27 @@
+title: Malicious File Execution from Download or Temp Directory
+id: a1b2c3d4-0067-4e5f-8a9b-000000000067
+status: stable
+description: Detects execution of binaries directly from Downloads, Temp, or browser cache directories, which is uncommon for legitimate software and often indicates a user executing a malicious attachment.
+references:
+    - https://attack.mitre.org/techniques/T1204/002/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection:
+        Image|contains:
+            - '\Downloads\'
+            - '\Temp\'
+            - '\AppData\Local\Temp'
+            - '\AppData\Roaming\Temp'
+        Image|endswith: '.exe'
+    condition: selection
+falsepositives:
+    - Some software installers run from Downloads
+level: medium
+tags:
+    - attack.execution
+    - attack.t1204.002
+    - attack.initial_access

@@ -1,0 +1,24 @@
+title: WinRM Lateral Movement
+id: a1b2c3d4-0059-4e5f-8a9b-000000000059
+status: stable
+description: Detects connections over WinRM (TCP 5985/5986) from non-administrative systems, indicative of lateral movement using Windows Remote Management.
+references:
+    - https://attack.mitre.org/techniques/T1021/006/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    product: windows
+    service: security
+detection:
+    selection:
+        EventID: 4624
+        LogonType: 3
+        ProcessName|endswith: '\wsmprovhost.exe'
+    condition: selection
+falsepositives:
+    - Legitimate WinRM-based management
+    - Ansible and similar configuration management tools
+level: medium
+tags:
+    - attack.lateral_movement
+    - attack.t1021.006

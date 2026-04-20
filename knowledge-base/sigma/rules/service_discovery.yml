@@ -1,0 +1,26 @@
+title: System Service Discovery
+id: a1b2c3d4-0116-4e5f-8a9b-000000000116
+status: stable
+description: Detects use of sc.exe query, Get-Service, or tasklist /svc to enumerate installed and running Windows services, commonly used during post-exploitation discovery.
+references:
+    - https://attack.mitre.org/techniques/T1007/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection_sc:
+        Image|endswith: '\sc.exe'
+        CommandLine|contains: 'query'
+    selection_ps:
+        Image|endswith: '\powershell.exe'
+        CommandLine|contains: 'Get-Service'
+    condition: selection_sc or selection_ps
+falsepositives:
+    - Monitoring agents
+    - Legitimate admin service checks
+level: low
+tags:
+    - attack.discovery
+    - attack.t1007

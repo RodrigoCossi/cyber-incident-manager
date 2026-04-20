@@ -1,0 +1,26 @@
+title: Suspicious Registry Modification for Defense Evasion
+id: a1b2c3d4-0078-4e5f-8a9b-000000000078
+status: stable
+description: Detects modifications to registry keys commonly abused to disable security controls, hide malware, or alter system behaviour for defense evasion.
+references:
+    - https://attack.mitre.org/techniques/T1112/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    category: registry_set
+    product: windows
+detection:
+    selection:
+        TargetObject|contains:
+            - '\Policies\System\EnableLUA'
+            - '\CurrentVersion\Policies\System\ConsentPromptBehaviorAdmin'
+            - 'DisableAntiSpyware'
+            - 'DisableAntiVirus'
+            - '\SafeBoot\'
+    condition: selection
+falsepositives:
+    - Enterprise GPO pushing security settings
+level: high
+tags:
+    - attack.defense_evasion
+    - attack.t1112

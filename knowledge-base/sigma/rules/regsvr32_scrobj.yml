@@ -1,0 +1,30 @@
+title: Regsvr32 Squiblydoo Attack
+id: a1b2c3d4-0041-4e5f-8a9b-000000000041
+status: stable
+description: Detects the Squiblydoo technique using regsvr32.exe to execute COM scriptlets (scrobj.dll) from remote URLs, bypassing application whitelisting.
+references:
+    - https://attack.mitre.org/techniques/T1218/010/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection_base:
+        Image|endswith: '\regsvr32.exe'
+        CommandLine|contains:
+            - '/s'
+            - '/u'
+            - 'scrobj'
+    selection_url:
+        CommandLine|contains:
+            - 'http://'
+            - 'https://'
+    condition: selection_base and selection_url
+falsepositives:
+    - Legitimate COM object registration
+level: high
+tags:
+    - attack.defense_evasion
+    - attack.t1218.010
+    - attack.execution

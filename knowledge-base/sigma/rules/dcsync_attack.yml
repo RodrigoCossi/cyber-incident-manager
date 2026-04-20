@@ -1,0 +1,28 @@
+title: DCSync Attack — Replication Rights Abuse
+id: a1b2c3d4-0038-4e5f-8a9b-000000000038
+status: stable
+description: Detects DCSync attacks where a non-domain-controller account requests AD replication (DS-Replication-Get-Changes-All), used to extract password hashes without touching LSASS.
+references:
+    - https://attack.mitre.org/techniques/T1003/006/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    product: windows
+    service: security
+detection:
+    selection:
+        EventID: 4662
+        AccessMask: '0x100'
+        Properties|contains:
+            - '1131f6aa-9c07-11d1-f79f-00c04fc2dcd2'
+            - '1131f6ad-9c07-11d1-f79f-00c04fc2dcd2'
+    filter_dc:
+        SubjectUserName|endswith: '$'
+    condition: selection and not filter_dc
+falsepositives:
+    - Azure AD Connect sync accounts
+    - Legitimate AD replication tools
+level: critical
+tags:
+    - attack.credential_access
+    - attack.t1003.006

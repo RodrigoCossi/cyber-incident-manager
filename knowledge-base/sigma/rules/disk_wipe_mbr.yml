@@ -1,0 +1,29 @@
+title: Disk Wipe or MBR Overwrite
+id: a1b2c3d4-0109-4e5f-8a9b-000000000109
+status: stable
+description: Detects tools or commands used to overwrite the Master Boot Record (MBR) or wipe disk contents, used in destructive attacks (wiper malware, NotPetya-style attacks).
+references:
+    - https://attack.mitre.org/techniques/T1561/001/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection_diskpart:
+        Image|endswith: '\diskpart.exe'
+        CommandLine|contains: 'clean'
+    selection_dd:
+        Image|endswith:
+            - '\dd.exe'
+            - '\sdelete.exe'
+        CommandLine|contains:
+            - '\\.\PhysicalDrive0'
+            - '\\.\GLOBALROOT'
+    condition: selection_diskpart or selection_dd
+falsepositives:
+    - Secure disk wiping before decommission
+level: critical
+tags:
+    - attack.impact
+    - attack.t1561.001

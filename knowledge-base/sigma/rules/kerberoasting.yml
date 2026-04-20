@@ -1,0 +1,26 @@
+title: Kerberoasting — TGS Request for Service Accounts
+id: a1b2c3d4-0039-4e5f-8a9b-000000000039
+status: stable
+description: Detects a spike in Kerberos TGS requests (EventID 4769) with RC4 encryption, which is the signature of Kerberoasting — extracting service account ticket hashes for offline cracking.
+references:
+    - https://attack.mitre.org/techniques/T1558/003/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    product: windows
+    service: security
+detection:
+    selection:
+        EventID: 4769
+        TicketEncryptionType: '0x17'
+        TicketOptions: '0x40810000'
+    filter_machine:
+        ServiceName|endswith: '$'
+    timeframe: 1m
+    condition: selection and not filter_machine | count() > 5
+falsepositives:
+    - Legacy Kerberos clients using RC4
+level: high
+tags:
+    - attack.credential_access
+    - attack.t1558.003

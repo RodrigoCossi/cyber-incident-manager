@@ -1,0 +1,32 @@
+title: DCOM Lateral Movement
+id: a1b2c3d4-0095-4e5f-8a9b-000000000095
+status: stable
+description: Detects use of DCOM (Distributed COM) objects to execute commands on remote systems, a stealthy lateral movement technique that leverages built-in Windows functionality.
+references:
+    - https://attack.mitre.org/techniques/T1021/003/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection_base:
+        Image|endswith: '\powershell.exe'
+    selection_obj:
+        CommandLine|contains:
+            - 'MMC20.Application'
+            - 'ShellBrowserWindow'
+            - 'ShellWindows'
+            - '[activator]::CreateInstance'
+    selection_method:
+        CommandLine|contains:
+            - 'ExecuteShellCommand'
+            - 'Document.Application.ShellExecute'
+    condition: selection_base and selection_obj and selection_method
+falsepositives:
+    - Some remote management frameworks
+level: high
+tags:
+    - attack.lateral_movement
+    - attack.t1021.003
+    - attack.execution

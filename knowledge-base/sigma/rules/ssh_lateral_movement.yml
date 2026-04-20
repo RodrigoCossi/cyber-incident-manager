@@ -1,0 +1,31 @@
+title: SSH Lateral Movement from Windows Host
+id: a1b2c3d4-0096-4e5f-8a9b-000000000096
+status: stable
+description: Detects use of the built-in Windows SSH client or PuTTY to connect to internal hosts, which may indicate lateral movement through SSH tunnels or direct SSH access to servers.
+references:
+    - https://attack.mitre.org/techniques/T1021/004/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    category: network_connection
+    product: windows
+detection:
+    selection:
+        DestinationPort: 22
+        Initiated: 'true'
+        Image|endswith:
+            - '\ssh.exe'
+            - '\putty.exe'
+            - '\plink.exe'
+    filter_local:
+        DestinationIp|startswith:
+            - '10.'
+            - '172.16.'
+            - '192.168.'
+    condition: selection and filter_local
+falsepositives:
+    - Legitimate Linux/Unix server administration
+level: medium
+tags:
+    - attack.lateral_movement
+    - attack.t1021.004

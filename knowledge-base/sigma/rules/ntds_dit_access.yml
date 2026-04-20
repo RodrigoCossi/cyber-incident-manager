@@ -1,0 +1,26 @@
+title: NTDS.dit Access or Copy
+id: a1b2c3d4-0087-4e5f-8a9b-000000000087
+status: stable
+description: Detects attempts to copy or access the NTDS.dit file (Active Directory database), which contains all domain password hashes and is a primary target for credential dumping on domain controllers.
+references:
+    - https://attack.mitre.org/techniques/T1003/003/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection_vss:
+        CommandLine|contains|all:
+            - 'ntds'
+            - 'vssadmin'
+    selection_copy:
+        CommandLine|contains:
+            - 'ntds.dit'
+    condition: selection_vss or selection_copy
+falsepositives:
+    - Domain controller backup solutions
+level: critical
+tags:
+    - attack.credential_access
+    - attack.t1003.003
