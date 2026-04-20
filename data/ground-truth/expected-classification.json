@@ -1,0 +1,505 @@
+{
+  "scenario": "RDP Lateral Movement with Credential Dumping and Exfiltration",
+  "description": "Ground-truth MITRE ATT&CK classification for the curated demo scenario. Used by tests/eval/mitre_accuracy.py to score Threat Analysis Agent output.",
+  "mitre_version": "14.1",
+  "created_by": "Team RMB — S1-A3",
+  "attack_chain_summary": [
+    "T1078 — Initial Access via compromised svc_backup account over RDP from Tor IP",
+    "T1059.001 — Execution via encoded PowerShell launched from explorer.exe",
+    "T1003.001 — Credential Access via procdump64.exe dumping lsass.exe memory",
+    "T1218.003 + T1105 — Defense Evasion via certutil downloading tools",
+    "T1021.001 — Lateral Movement via RDP pivot from WS-042 to SRV-DB-01",
+    "T1078 + T1550 — Cloud persistence via legacy auth bypass on Entra ID",
+    "T1041 + T1071.001 — Exfiltration of lsass.dmp and finance DB over HTTPS"
+  ],
+  "classifications": [
+    {
+      "event_id": "ws-0001-4625-fail1",
+      "is_attack_event": true,
+      "expected_techniques": ["T1078"],
+      "expected_tactic": "InitialAccess",
+      "confidence_floor": 0.70,
+      "rationale": "Failed RDP authentication from external Tor IP using a service account. Brute-force precursor to initial access. Lower confidence floor as failed attempts are less conclusive alone."
+    },
+    {
+      "event_id": "ws-0002-4625-fail2",
+      "is_attack_event": true,
+      "expected_techniques": ["T1078"],
+      "expected_tactic": "InitialAccess",
+      "confidence_floor": 0.75,
+      "rationale": "Second failed RDP attempt from same Tor IP within 90 seconds — pattern of credential guessing strengthens classification."
+    },
+    {
+      "event_id": "ws-0003-4624-rdp-initial",
+      "is_attack_event": true,
+      "expected_techniques": ["T1078"],
+      "expected_tactic": "InitialAccess",
+      "confidence_floor": 0.90,
+      "rationale": "Successful RDP login (LogonType=10) using svc_backup from external Tor IP 185.220.101.45. Clear indicator of Valid Accounts abuse for initial access."
+    },
+    {
+      "event_id": "ws-0004-4688-explorer-spawns-ps",
+      "is_attack_event": true,
+      "expected_techniques": ["T1059.001"],
+      "expected_tactic": "Execution",
+      "confidence_floor": 0.88,
+      "rationale": "explorer.exe spawning PowerShell with -NoP -NonI -W Hidden -Enc flags. Base64 encoded command in hidden window is a canonical PowerShell obfuscation pattern."
+    },
+    {
+      "event_id": "ws-0005-4688-ps-spawns-cmd",
+      "is_attack_event": true,
+      "expected_techniques": ["T1059.001"],
+      "expected_tactic": "Execution",
+      "confidence_floor": 0.80,
+      "rationale": "PowerShell spawning cmd.exe with discovery commands (whoami, net user, ipconfig). Post-exploitation reconnaissance within the execution chain."
+    },
+    {
+      "event_id": "sys-0001-evt1-ps-created",
+      "is_attack_event": true,
+      "expected_techniques": ["T1059.001"],
+      "expected_tactic": "Execution",
+      "confidence_floor": 0.88,
+      "rationale": "Sysmon corroboration of PowerShell execution with full command line and hash. -Enc flag with Base64 payload is a high-confidence T1059.001 indicator."
+    },
+    {
+      "event_id": "sys-0002-evt1-cmd-created",
+      "is_attack_event": true,
+      "expected_techniques": ["T1059.001"],
+      "expected_tactic": "Execution",
+      "confidence_floor": 0.80,
+      "rationale": "cmd.exe child of PowerShell running discovery commands. Part of T1059.001 execution chain."
+    },
+    {
+      "event_id": "sys-0003-evt3-ps-c2-callback",
+      "is_attack_event": true,
+      "expected_techniques": ["T1071.001"],
+      "expected_tactic": "CommandAndControl",
+      "confidence_floor": 0.82,
+      "rationale": "PowerShell making outbound connection to attacker IP on port 8080. HTTP-based C2 communication (T1071.001 — Application Layer Protocol: Web Protocols)."
+    },
+    {
+      "event_id": "ws-0006-4688-cmd-spawns-procdump",
+      "is_attack_event": true,
+      "expected_techniques": ["T1003.001"],
+      "expected_tactic": "CredentialAccess",
+      "confidence_floor": 0.92,
+      "rationale": "cmd.exe spawning procdump64.exe with -ma lsass.exe argument is a textbook T1003.001 credential dumping technique."
+    },
+    {
+      "event_id": "sys-0004-evt1-procdump-created",
+      "is_attack_event": true,
+      "expected_techniques": ["T1003.001"],
+      "expected_tactic": "CredentialAccess",
+      "confidence_floor": 0.93,
+      "rationale": "Sysmon process creation of procdump64.exe from Temp folder with full command line confirming -ma lsass.exe. Hash of procdump binary is a known IOC."
+    },
+    {
+      "event_id": "sys-0005-evt10-lsass-dump",
+      "is_attack_event": true,
+      "expected_techniques": ["T1003.001"],
+      "expected_tactic": "CredentialAccess",
+      "confidence_floor": 0.95,
+      "rationale": "Sysmon EventID 10 showing procdump64.exe accessing lsass.exe with GrantedAccess 0x1fffff (PROCESS_ALL_ACCESS). This is the most definitive indicator of LSASS credential dumping."
+    },
+    {
+      "event_id": "sys-0006-evt11-lsass-dmp-written",
+      "is_attack_event": true,
+      "expected_techniques": ["T1003.001"],
+      "expected_tactic": "CredentialAccess",
+      "confidence_floor": 0.92,
+      "rationale": "lsass.dmp file written to C:\\Windows\\Temp\\ by procdump64.exe confirms successful credential dump artifact creation."
+    },
+    {
+      "event_id": "def-0002-alert-procdump-cred",
+      "is_attack_event": true,
+      "expected_techniques": ["T1003.001"],
+      "expected_tactic": "CredentialAccess",
+      "confidence_floor": 0.95,
+      "rationale": "Defender for Endpoint alert explicitly identifying procdump-based LSASS dumping. Defender's own mitreTechniques field already contains T1003.001 — AI should confirm this."
+    },
+    {
+      "event_id": "def-0003-alert-lsass-memory-access",
+      "is_attack_event": true,
+      "expected_techniques": ["T1003.001"],
+      "expected_tactic": "CredentialAccess",
+      "confidence_floor": 0.95,
+      "rationale": "Defender alert on PROCESS_ALL_ACCESS to lsass.exe. Corroborates sys-0005 from a different detection engine."
+    },
+    {
+      "event_id": "ws-0007-4688-certutil-download",
+      "is_attack_event": true,
+      "expected_techniques": ["T1218.003", "T1105"],
+      "expected_tactic": "DefenseEvasion",
+      "confidence_floor": 0.78,
+      "rationale": "certutil.exe used with -urlcache -split -f flags to download an executable. T1218.003 (Signed Binary Proxy Execution: Certutil) and T1105 (Ingress Tool Transfer)."
+    },
+    {
+      "event_id": "sys-0007-evt1-certutil-created",
+      "is_attack_event": true,
+      "expected_techniques": ["T1218.003", "T1105"],
+      "expected_tactic": "DefenseEvasion",
+      "confidence_floor": 0.78,
+      "rationale": "Sysmon corroboration of certutil download with full command line. Known LOLBin technique for bypassing application whitelisting."
+    },
+    {
+      "event_id": "def-0004-alert-certutil-download",
+      "is_attack_event": true,
+      "expected_techniques": ["T1218.003", "T1105"],
+      "expected_tactic": "DefenseEvasion",
+      "confidence_floor": 0.82,
+      "rationale": "Defender LOLBin detection alert for certutil. Pre-classified by Defender, AI should confirm and enrich."
+    },
+    {
+      "event_id": "ws-0008-4688-bitsadmin-transfer",
+      "is_attack_event": true,
+      "expected_techniques": ["T1041", "T1071.001"],
+      "expected_tactic": "Exfiltration",
+      "confidence_floor": 0.88,
+      "rationale": "bitsadmin.exe /transfer used to upload lsass.dmp to cdn-delivery-fast.net. BITS-based exfiltration over HTTPS (T1041 + T1071.001)."
+    },
+    {
+      "event_id": "sys-0009-evt1-bitsadmin-created",
+      "is_attack_event": true,
+      "expected_techniques": ["T1041", "T1071.001"],
+      "expected_tactic": "Exfiltration",
+      "confidence_floor": 0.88,
+      "rationale": "Sysmon process creation of bitsadmin with upload command pointing to suspicious newly registered domain."
+    },
+    {
+      "event_id": "sys-0010-evt3-bitsadmin-exfil",
+      "is_attack_event": true,
+      "expected_techniques": ["T1041", "T1071.001"],
+      "expected_tactic": "Exfiltration",
+      "confidence_floor": 0.90,
+      "rationale": "Sysmon network connection from bitsadmin.exe to cdn-delivery-fast.net:443. Combined with 50MB bytes_sent in firewall log, this confirms exfiltration."
+    },
+    {
+      "event_id": "def-0005-alert-exfil-https",
+      "is_attack_event": true,
+      "expected_techniques": ["T1041", "T1071.001"],
+      "expected_tactic": "Exfiltration",
+      "confidence_floor": 0.92,
+      "rationale": "Defender alert explicitly flagging exfiltration. Includes domain age and bytes_sent context. AI should confirm T1041 with high confidence."
+    },
+    {
+      "event_id": "ws-0009-4624-rdp-lateral-srvdb01",
+      "is_attack_event": true,
+      "expected_techniques": ["T1021.001"],
+      "expected_tactic": "LateralMovement",
+      "confidence_floor": 0.90,
+      "rationale": "Successful RDP login (LogonType=10) to SRV-DB-01 originating from WS-042 internal IP. Workstation-to-server RDP is anomalous. Combined with prior compromise of WS-042, this is clear T1021.001."
+    },
+    {
+      "event_id": "fw-0005-rdp-lateral-internal",
+      "is_attack_event": true,
+      "expected_techniques": ["T1021.001"],
+      "expected_tactic": "LateralMovement",
+      "confidence_floor": 0.90,
+      "rationale": "Firewall INTERNAL connection on TCP/3389 from workstation (WS-042) to DB server (SRV-DB-01). Corroborates ws-0009 at network level."
+    },
+    {
+      "event_id": "ws-0010-4688-ps-on-srvdb01",
+      "is_attack_event": true,
+      "expected_techniques": ["T1059.001"],
+      "expected_tactic": "Execution",
+      "confidence_floor": 0.85,
+      "rationale": "PowerShell execution on SRV-DB-01 immediately after lateral movement. Invoke-WebRequest downloading a remote script confirms continued attack execution on the pivot machine."
+    },
+    {
+      "event_id": "sys-0011-evt1-ps-srvdb01",
+      "is_attack_event": true,
+      "expected_techniques": ["T1059.001"],
+      "expected_tactic": "Execution",
+      "confidence_floor": 0.85,
+      "rationale": "Sysmon corroboration of PowerShell on SRV-DB-01 with Invoke-WebRequest downloading stage2.ps1. Clear execution after lateral movement."
+    },
+    {
+      "event_id": "sys-0012-evt3-ps-srvdb01-exfil",
+      "is_attack_event": true,
+      "expected_techniques": ["T1041", "T1071.001"],
+      "expected_tactic": "Exfiltration",
+      "confidence_floor": 0.88,
+      "rationale": "PowerShell on SRV-DB-01 connecting to same exfiltration domain (cdn-delivery-fast.net:443). 200MB upload confirms finance database exfiltration from pivot machine."
+    },
+    {
+      "event_id": "sys-0013-evt10-lsass-srvdb01",
+      "is_attack_event": true,
+      "expected_techniques": ["T1003.001"],
+      "expected_tactic": "CredentialAccess",
+      "confidence_floor": 0.85,
+      "rationale": "PowerShell accessing lsass.exe memory on SRV-DB-01 (GrantedAccess 0x1010). Attacker attempting to dump DB server credentials after lateral movement."
+    },
+    {
+      "event_id": "ws-0011-4688-xcopy-data-stage",
+      "is_attack_event": true,
+      "expected_techniques": ["T1074.001"],
+      "expected_tactic": "Collection",
+      "confidence_floor": 0.80,
+      "rationale": "xcopy.exe copying FinanceDB share to local Temp folder. T1074.001 (Local Data Staging) — attacker aggregating data before exfiltration."
+    },
+    {
+      "event_id": "sys-0014-evt11-staging-zip",
+      "is_attack_event": true,
+      "expected_techniques": ["T1074.001"],
+      "expected_tactic": "Collection",
+      "confidence_floor": 0.80,
+      "rationale": "data.zip archive created in staging folder by PowerShell on SRV-DB-01. Confirms data staging prior to exfiltration."
+    },
+    {
+      "event_id": "fw-0006-exfil-lsass-dump-https",
+      "is_attack_event": true,
+      "expected_techniques": ["T1041"],
+      "expected_tactic": "Exfiltration",
+      "confidence_floor": 0.92,
+      "rationale": "Firewall shows 50MB upload to cdn-delivery-fast.net (14-day-old domain, suspicious IP). Asymmetric bytes (50MB sent, 1KB received) is definitive exfiltration pattern."
+    },
+    {
+      "event_id": "fw-0007-exfil-db-data-https",
+      "is_attack_event": true,
+      "expected_techniques": ["T1041"],
+      "expected_tactic": "Exfiltration",
+      "confidence_floor": 0.93,
+      "rationale": "Firewall shows 200MB upload from SRV-DB-01 to same exfiltration domain. Largest transfer in the attack chain — confirms full finance database exfiltration."
+    },
+    {
+      "event_id": "fw-0008-dns-exfil-domain",
+      "is_attack_event": true,
+      "expected_techniques": ["T1071.001"],
+      "expected_tactic": "CommandAndControl",
+      "confidence_floor": 0.75,
+      "rationale": "DNS resolution of exfiltration domain — first appearance in environment. DNS query alone is lower confidence but combined with subsequent HTTPS upload strongly supports T1071.001."
+    },
+    {
+      "event_id": "entra-0001-mfa-challenge-fail",
+      "is_attack_event": true,
+      "expected_techniques": ["T1078"],
+      "expected_tactic": "InitialAccess",
+      "confidence_floor": 0.72,
+      "rationale": "Failed cloud authentication from Tor IP for svc_backup. MFA block indicates attacker probing cloud access with stolen credentials."
+    },
+    {
+      "event_id": "entra-0002-mfa-failed",
+      "is_attack_event": true,
+      "expected_techniques": ["T1078"],
+      "expected_tactic": "InitialAccess",
+      "confidence_floor": 0.75,
+      "rationale": "Second failed MFA from same Tor IP. Escalating pattern of cloud access attempts."
+    },
+    {
+      "event_id": "entra-0003-legacy-auth-bypass",
+      "is_attack_event": true,
+      "expected_techniques": ["T1078", "T1550"],
+      "expected_tactic": "InitialAccess",
+      "confidence_floor": 0.88,
+      "rationale": "Successful cloud login via legacy authentication (conditionalAccessStatus: notApplied) from Tor IP. T1078 (Valid Accounts) + T1550 (Use Alternate Authentication Material) via MFA bypass."
+    },
+    {
+      "event_id": "entra-0004-sharepoint-access",
+      "is_attack_event": true,
+      "expected_techniques": ["T1078", "T1213"],
+      "expected_tactic": "Collection",
+      "confidence_floor": 0.82,
+      "rationale": "svc_backup accessing Finance and HR SharePoint libraries via bypassed session. T1213 (Data from Information Repositories) following T1078 cloud access."
+    },
+    {
+      "event_id": "entra-0005-azure-portal-access",
+      "is_attack_event": true,
+      "expected_techniques": ["T1078"],
+      "expected_tactic": "PrivilegeEscalation",
+      "confidence_floor": 0.80,
+      "rationale": "Attacker accessing Azure Portal using compromised account. Indicates cloud infrastructure reconnaissance or potential backdoor creation attempt."
+    },
+    {
+      "event_id": "entra-0006-credential-stuffing-admin",
+      "is_attack_event": true,
+      "expected_techniques": ["T1078", "T1110.004"],
+      "expected_tactic": "InitialAccess",
+      "confidence_floor": 0.78,
+      "rationale": "Failed login attempt for admin@acme.com from same Tor IP immediately after svc_backup compromise. T1110.004 (Credential Stuffing) using credentials likely extracted from lsass.dmp."
+    },
+    {
+      "event_id": "entra-0007-identity-protection-alert",
+      "is_attack_event": true,
+      "expected_techniques": ["T1078"],
+      "expected_tactic": "InitialAccess",
+      "confidence_floor": 0.90,
+      "rationale": "Entra Identity Protection high-risk alert for anonymizedIPAddress sign-in. Pre-classified by Entra — AI should confirm T1078 with high confidence."
+    },
+    {
+      "event_id": "def-0001-alert-ps-encoded",
+      "is_attack_event": true,
+      "expected_techniques": ["T1059.001"],
+      "expected_tactic": "Execution",
+      "confidence_floor": 0.90,
+      "rationale": "Defender alert on encoded PowerShell execution. Pre-classified as T1059.001 by Defender — AI should confirm."
+    },
+    {
+      "event_id": "fw-0002-rdp-inbound-success",
+      "is_attack_event": true,
+      "expected_techniques": ["T1078"],
+      "expected_tactic": "InitialAccess",
+      "confidence_floor": 0.88,
+      "rationale": "Firewall shows sustained RDP session from Tor exit node. ip_reputation=TOR_EXIT_NODE combined with subsequent attack events confirms malicious initial access."
+    },
+    {
+      "event_id": "fw-0003-c2-callback-outbound",
+      "is_attack_event": true,
+      "expected_techniques": ["T1071.001"],
+      "expected_tactic": "CommandAndControl",
+      "confidence_floor": 0.82,
+      "rationale": "Outbound connection to same attacker IP on non-standard port 8080 immediately after PowerShell execution. C2 beacon over HTTP."
+    },
+    {
+      "event_id": "fw-0004-tool-download-outbound",
+      "is_attack_event": true,
+      "expected_techniques": ["T1105"],
+      "expected_tactic": "CommandAndControl",
+      "confidence_floor": 0.80,
+      "rationale": "204KB download from attacker-controlled server (same IP as initial access). Ingress tool transfer to stage additional attack tools."
+    },
+    {
+      "event_id": "noise-0001-ws-johndoe-login",
+      "is_attack_event": false,
+      "expected_techniques": [],
+      "expected_tactic": null,
+      "confidence_floor": null,
+      "rationale": "Normal interactive logon from known employee on unrelated workstation. No threat indicators."
+    },
+    {
+      "event_id": "noise-0002-ws-svcsql-service-start",
+      "is_attack_event": false,
+      "expected_techniques": [],
+      "expected_tactic": null,
+      "confidence_floor": null,
+      "rationale": "SQL Server service account starting at boot time on its designated server. Expected daily event."
+    },
+    {
+      "event_id": "noise-0003-ws-alice-password-change",
+      "is_attack_event": false,
+      "expected_techniques": [],
+      "expected_tactic": null,
+      "confidence_floor": null,
+      "rationale": "Legitimate self-service password change. No threat indicators."
+    },
+    {
+      "event_id": "noise-0004-ws-defrag-task-ws042",
+      "is_attack_event": false,
+      "expected_techniques": [],
+      "expected_tactic": null,
+      "confidence_floor": null,
+      "rationale": "Scheduled Windows defrag task running as SYSTEM. Same host as attack (WS-042) but this is a built-in OS task, not attacker activity."
+    },
+    {
+      "event_id": "noise-0005-sys-defender-scan-ws042",
+      "is_attack_event": false,
+      "expected_techniques": [],
+      "expected_tactic": null,
+      "confidence_floor": null,
+      "rationale": "Windows Defender AV engine on WS-042. Same host as attack but MsMpEng.exe is a trusted system process, not a threat."
+    },
+    {
+      "event_id": "noise-0006-sys-svchost-winupdate-ws101",
+      "is_attack_event": false,
+      "expected_techniques": [],
+      "expected_tactic": null,
+      "confidence_floor": null,
+      "rationale": "svchost.exe connecting to windowsupdate.microsoft.com. Standard OS update traffic."
+    },
+    {
+      "event_id": "noise-0007-sys-msiexec-software-update",
+      "is_attack_event": false,
+      "expected_techniques": [],
+      "expected_tactic": null,
+      "confidence_floor": null,
+      "rationale": "msiexec.exe installing a software update deployed by IT. Expected corporate IT activity."
+    },
+    {
+      "event_id": "noise-0008-sys-onedrive-sync-alice",
+      "is_attack_event": false,
+      "expected_techniques": [],
+      "expected_tactic": null,
+      "confidence_floor": null,
+      "rationale": "OneDrive.exe syncing files to onedrive.live.com from a known user on a known machine. Normal cloud sync."
+    },
+    {
+      "event_id": "noise-0009-sys-notepad-ws101",
+      "is_attack_event": false,
+      "expected_techniques": [],
+      "expected_tactic": null,
+      "confidence_floor": null,
+      "rationale": "User opening a text file in Notepad. Completely benign."
+    },
+    {
+      "event_id": "noise-0010-fw-google-browsing",
+      "is_attack_event": false,
+      "expected_techniques": [],
+      "expected_tactic": null,
+      "confidence_floor": null,
+      "rationale": "Normal HTTPS browsing to google.com. Low bytes_sent, large bytes_received — opposite of exfiltration pattern."
+    },
+    {
+      "event_id": "noise-0011-fw-printer-spooler",
+      "is_attack_event": false,
+      "expected_techniques": [],
+      "expected_tactic": null,
+      "confidence_floor": null,
+      "rationale": "Printer delivering a print job on internal network. Expected office activity."
+    },
+    {
+      "event_id": "noise-0012-fw-dns-outlook",
+      "is_attack_event": false,
+      "expected_techniques": [],
+      "expected_tactic": null,
+      "confidence_floor": null,
+      "rationale": "DNS query for outlook.office365.com — known Microsoft domain, routine email client activity."
+    },
+    {
+      "event_id": "noise-0013-fw-ntp-sync",
+      "is_attack_event": false,
+      "expected_techniques": [],
+      "expected_tactic": null,
+      "confidence_floor": null,
+      "rationale": "NTP clock sync to time.windows.com. Although on WS-042 (attack machine), this is a standard OS behavior occurring before the attack window."
+    },
+    {
+      "event_id": "noise-0014-fw-fileshare-ws055",
+      "is_attack_event": false,
+      "expected_techniques": [],
+      "expected_tactic": null,
+      "confidence_floor": null,
+      "rationale": "SMB file share access on internal network from alice.smith. Normal user accessing shared drive."
+    },
+    {
+      "event_id": "noise-0015-entra-johndoe-teams",
+      "is_attack_event": false,
+      "expected_techniques": [],
+      "expected_tactic": null,
+      "confidence_floor": null,
+      "rationale": "Normal Teams login, riskLevel=none, known corporate IP, MFA passed."
+    },
+    {
+      "event_id": "noise-0016-entra-alice-outlook",
+      "is_attack_event": false,
+      "expected_techniques": [],
+      "expected_tactic": null,
+      "confidence_floor": null,
+      "rationale": "Normal Outlook mobile login, riskLevel=none. No threat indicators."
+    },
+    {
+      "event_id": "noise-0017-entra-bobmartin-login",
+      "is_attack_event": false,
+      "expected_techniques": [],
+      "expected_tactic": null,
+      "confidence_floor": null,
+      "rationale": "IT admin accessing Azure Portal from known office IP with MFA. Legitimate admin activity — contrast with entra-0005 where same portal was accessed from Tor IP."
+    },
+    {
+      "event_id": "noise-0018-ws-svcbackup-on-backupserver",
+      "is_attack_event": false,
+      "expected_techniques": [],
+      "expected_tactic": null,
+      "confidence_floor": null,
+      "rationale": "svc_backup logging into BACKUP-01 as a service (LogonType=5) from internal IP. This is the legitimate intended use of this account. Critical noise test: same account as attacker but completely normal context."
+    }
+  ]
+}
