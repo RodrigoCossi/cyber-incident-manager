@@ -71,36 +71,33 @@ class FoundryAgentClient:
     def __init__(self) -> None:
         # AI_FOUNDRY_PROJECT_CONNECTION_STRING format:
         # <endpoint>;<subscription_id>;<resource_group>;<project_name>
+        # The 2.x SDK constructor takes a URL endpoint only, so extract the first segment.
+        endpoint = settings.ai_foundry_project_connection_string.split(";", 1)[0]
         self._client = AIProjectClient(
-            endpoint=settings.ai_foundry_project_connection_string,
+            endpoint=endpoint,
             credential=DefaultAzureCredential(),
         )
 
     def invoke_agent(self, agent_id: str, messages: list[dict[str, Any]]) -> dict[str, Any]:
-        """Invoke an AI Foundry agent via a thread/run and return the response."""
-        thread = self._client.agents.create_thread()
-        logger.debug("Created thread %s for agent %s", thread.id, agent_id)
+        """Invoke an AI Foundry agent via the Responses API and return the response.
 
-        for msg in messages:
-            self._client.agents.create_message(
-                thread_id=thread.id,
-                role=msg["role"],
-                content=msg["content"] if isinstance(msg["content"], str) else json.dumps(msg["content"]),
+        agent_id is the agent name as registered in the Foundry project.
+        Uses the 2.x SDK pattern: get_openai_client() → responses.create() with agent_reference.
+        """
+        input_items = [
+            {
+                "type": "message",
+                "role": msg["role"],
+                "content": msg["content"] if isinstance(msg["content"], str) else json.dumps(msg["content"]),
+            }
+            for msg in messages
+        ]
+        logger.debug("Invoking agent %s with %d message(s)", agent_id, len(input_items))
+        with self._client.get_openai_client() as openai_client:
+            response = openai_client.responses.create(
+                model=agent_id,  # Foundry routes via agent_reference; satisfies SDK type requirement
+                input=input_items,
+                extra_body={"agent_reference": {"name": agent_id, "type": "agent_reference"}},
             )
-
-        run = self._client.agents.create_and_process_run(
-            thread_id=thread.id,
-            agent_id=agent_id,
-        )
-
-        if run.status == "failed":
-            raise RuntimeError(f"Agent run {run.id} failed: {run.last_error}")
-
-        response_messages = self._client.agents.list_messages(thread_id=thread.id)
-        for msg in response_messages.data:
-            if msg.role == "assistant" and msg.content:
-                text_block = msg.content[0]
-                raw = getattr(getattr(text_block, "text", None), "value", "") or ""
-                return {"content": raw, "run_id": run.id, "thread_id": thread.id}
-
-        return {"content": "", "run_id": run.id, "thread_id": thread.id}
+        raw = response.output_text or ""
+        return {"content": raw, "response_id": response.id}
