@@ -109,8 +109,8 @@ def main() -> None:
     print(f"Connecting to AI Foundry project: {host}")
     print(f"Using model deployment: {MODEL}\n")
 
-    client = AIProjectClient(
-        endpoint=PROJECT_CONNECTION_STRING,
+    client = AIProjectClient.from_connection_string(
+        conn_str=PROJECT_CONNECTION_STRING,
         credential=DefaultAzureCredential(),
     )
 
