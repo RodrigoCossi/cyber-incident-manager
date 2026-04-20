@@ -10,16 +10,17 @@ logsource:
     category: process_creation
     product: windows
 detection:
-    selection:
+    selection_base:
         Image|endswith: '\regsvr32.exe'
         CommandLine|contains:
             - '/s'
             - '/u'
             - 'scrobj'
+    selection_url:
         CommandLine|contains:
             - 'http://'
             - 'https://'
-    condition: selection
+    condition: selection_base and selection_url
 falsepositives:
     - Legitimate COM object registration
 level: high

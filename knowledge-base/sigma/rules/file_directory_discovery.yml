@@ -12,9 +12,11 @@ logsource:
 detection:
     selection_dir:
         Image|endswith: '\cmd.exe'
+    selection_dir_cmd:
         CommandLine|contains:
             - 'dir /s'
             - 'dir /b'
+    selection_dir_path:
         CommandLine|contains:
             - '\Users\'
             - '\Documents\'
@@ -22,12 +24,14 @@ detection:
             - '\repos\'
     selection_ps:
         Image|endswith: '\powershell.exe'
+    selection_ps_cmd:
         CommandLine|contains:
             - 'Get-ChildItem'
             - 'gci '
+    selection_ps_recurse:
         CommandLine|contains:
             - '-Recurse'
-    condition: selection_dir or selection_ps
+    condition: (selection_dir and selection_dir_cmd and selection_dir_path) or (selection_ps and selection_ps_cmd and selection_ps_recurse)
 falsepositives:
     - Backup agents and indexing software
 level: low

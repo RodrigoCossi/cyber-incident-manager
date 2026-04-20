@@ -3,7 +3,7 @@ id: a1b2c3d4-0052-4e5f-8a9b-000000000052
 status: stable
 description: Detects creation of a new service on a remote host via the Service Control Manager, a technique used by PsExec and similar tools for lateral movement.
 references:
-    - https://attack.mitre.org/techniques/T1569.002/
+    - https://attack.mitre.org/techniques/T1569/002/
 author: Cyber Incident Manager Demo
 date: 2024-01-01
 logsource:
