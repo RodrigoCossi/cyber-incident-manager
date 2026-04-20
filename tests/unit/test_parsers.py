@@ -28,6 +28,11 @@ class TestWindowsSecurityParser:
             "relationships": [],
         }
 
+    def test_logon_type_as_string_still_elevates_severity(self):
+        """LogonType may arrive as a string from some log shippers — must still elevate."""
+        result = windows_security.parse(self._raw(4624, LogonType="10"))
+        assert result["severity"] == "medium"
+
     def test_failed_logon_4625_medium(self):
         result = windows_security.parse(self._raw(4624, LogonType=10))
         assert result["event_type"] == "authentication"

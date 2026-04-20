@@ -32,6 +32,10 @@ _CRITICAL_LOGON_TYPES = set()
 
 def _severity_for_logon(base: str, raw: dict[str, Any]) -> str:
     logon_type = raw.get("LogonType") or raw.get("logon_type")
+    try:
+        logon_type = int(logon_type) if logon_type is not None else None
+    except (ValueError, TypeError):
+        logon_type = None
     if logon_type in _HIGH_LOGON_TYPES and base == "low":
         return "medium"
     return base
