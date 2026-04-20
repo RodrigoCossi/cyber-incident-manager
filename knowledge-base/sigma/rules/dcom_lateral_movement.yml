@@ -10,17 +10,19 @@ logsource:
     category: process_creation
     product: windows
 detection:
-    selection:
+    selection_base:
         Image|endswith: '\powershell.exe'
+    selection_obj:
         CommandLine|contains:
             - 'MMC20.Application'
             - 'ShellBrowserWindow'
             - 'ShellWindows'
             - '[activator]::CreateInstance'
+    selection_method:
         CommandLine|contains:
             - 'ExecuteShellCommand'
             - 'Document.Application.ShellExecute'
-    condition: selection
+    condition: selection_base and selection_obj and selection_method
 falsepositives:
     - Some remote management frameworks
 level: high
