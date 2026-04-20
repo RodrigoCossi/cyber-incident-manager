@@ -1,0 +1,27 @@
+title: PsExec Lateral Movement
+id: a1b2c3d4-0035-4e5f-8a9b-000000000035
+status: stable
+description: Detects use of PsExec or similar remote execution tools to run commands on remote systems, a common lateral movement technique.
+references:
+    - https://attack.mitre.org/techniques/T1021/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection:
+        Image|endswith:
+            - '\PsExec.exe'
+            - '\PsExec64.exe'
+            - '\psexesvc.exe'
+        CommandLine|contains: '\\'
+    condition: selection
+falsepositives:
+    - Legitimate remote administration using PsExec
+level: high
+tags:
+    - attack.lateral_movement
+    - attack.t1021
+    - attack.execution
+    - attack.t1569.002

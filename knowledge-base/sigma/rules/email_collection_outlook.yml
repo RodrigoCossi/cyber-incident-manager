@@ -1,0 +1,26 @@
+title: Local Email Collection via Outlook PST Access
+id: a1b2c3d4-0100-4e5f-8a9b-000000000100
+status: stable
+description: Detects non-Outlook processes accessing Outlook PST or OST files, indicative of email collection from local mailbox files for exfiltration.
+references:
+    - https://attack.mitre.org/techniques/T1114/001/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    category: file_event
+    product: windows
+detection:
+    selection:
+        TargetFilename|endswith:
+            - '.pst'
+            - '.ost'
+        TargetFilename|contains: '\Outlook\'
+    filter_outlook:
+        Image|endswith: '\OUTLOOK.EXE'
+    condition: selection and not filter_outlook
+falsepositives:
+    - Email backup and migration tools
+level: high
+tags:
+    - attack.collection
+    - attack.t1114.001

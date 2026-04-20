@@ -1,0 +1,40 @@
+title: Sensitive Directory Enumeration
+id: a1b2c3d4-0088-4e5f-8a9b-000000000088
+status: stable
+description: Detects enumeration of sensitive directories (Documents, Desktop, shares, source code) via dir, tree, or PowerShell Get-ChildItem, commonly performed during the collection phase to identify valuable data.
+references:
+    - https://attack.mitre.org/techniques/T1083/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection_dir:
+        Image|endswith: '\cmd.exe'
+    selection_dir_cmd:
+        CommandLine|contains:
+            - 'dir /s'
+            - 'dir /b'
+    selection_dir_path:
+        CommandLine|contains:
+            - '\Users\'
+            - '\Documents\'
+            - '\source\'
+            - '\repos\'
+    selection_ps:
+        Image|endswith: '\powershell.exe'
+    selection_ps_cmd:
+        CommandLine|contains:
+            - 'Get-ChildItem'
+            - 'gci '
+    selection_ps_recurse:
+        CommandLine|contains:
+            - '-Recurse'
+    condition: (selection_dir and selection_dir_cmd and selection_dir_path) or (selection_ps and selection_ps_cmd and selection_ps_recurse)
+falsepositives:
+    - Backup agents and indexing software
+level: low
+tags:
+    - attack.discovery
+    - attack.t1083

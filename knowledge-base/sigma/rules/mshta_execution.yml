@@ -1,0 +1,27 @@
+title: Suspicious mshta.exe Execution
+id: a1b2c3d4-0040-4e5f-8a9b-000000000040
+status: stable
+description: Detects mshta.exe executing remote HTA files or scripts, commonly used to bypass application whitelisting and execute malicious payloads.
+references:
+    - https://attack.mitre.org/techniques/T1218/005/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection:
+        Image|endswith: '\mshta.exe'
+        CommandLine|contains:
+            - 'http://'
+            - 'https://'
+            - 'vbscript:'
+            - 'javascript:'
+    condition: selection
+falsepositives:
+    - Legacy web applications using HTA
+level: high
+tags:
+    - attack.defense_evasion
+    - attack.t1218.005
+    - attack.execution

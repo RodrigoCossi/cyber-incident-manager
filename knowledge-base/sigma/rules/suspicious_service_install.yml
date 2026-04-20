@@ -1,0 +1,27 @@
+title: Suspicious Windows Service Installed
+id: a1b2c3d4-0047-4e5f-8a9b-000000000047
+status: stable
+description: Detects installation of a new Windows service with a binary path pointing to a suspicious location (temp, user profile, or network share), commonly used for persistence.
+references:
+    - https://attack.mitre.org/techniques/T1543/003/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    product: windows
+    service: system
+detection:
+    selection:
+        EventID: 7045
+        ImagePath|contains:
+            - '\Temp\'
+            - '\AppData\'
+            - 'C:\Users\'
+            - '\\\\'
+    condition: selection
+falsepositives:
+    - Developer tools installed in user directories
+level: high
+tags:
+    - attack.persistence
+    - attack.t1543.003
+    - attack.privilege_escalation

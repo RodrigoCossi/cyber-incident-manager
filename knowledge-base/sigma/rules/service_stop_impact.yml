@@ -1,0 +1,36 @@
+title: Critical Service Stopped
+id: a1b2c3d4-0107-4e5f-8a9b-000000000107
+status: stable
+description: Detects stopping of critical Windows services (AV, backup, database) via net stop or sc.exe, commonly used before ransomware deployment to disable protection and backup recovery.
+references:
+    - https://attack.mitre.org/techniques/T1489/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection_process:
+        Image|endswith:
+            - '\net.exe'
+            - '\net1.exe'
+            - '\sc.exe'
+    selection_stop:
+        CommandLine|contains: 'stop'
+    selection_service:
+        CommandLine|contains:
+            - 'MSSQLServer'
+            - 'MSSQL$'
+            - 'vss'
+            - 'backup'
+            - 'MBAMService'
+            - 'WinDefend'
+            - 'wscsvc'
+    condition: selection_process and selection_stop and selection_service
+falsepositives:
+    - Planned maintenance
+level: high
+tags:
+    - attack.impact
+    - attack.t1489
+    - attack.defense_evasion

@@ -1,0 +1,30 @@
+title: Protocol Tunneling via SSH or Chisel
+id: a1b2c3d4-0103-4e5f-8a9b-000000000103
+status: stable
+description: Detects use of SSH port forwarding (-L, -R, -D flags) or Chisel/ngrok-like tools to tunnel traffic through allowed protocols, bypassing network controls.
+references:
+    - https://attack.mitre.org/techniques/T1572/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection_ssh:
+        Image|endswith: '\ssh.exe'
+        CommandLine|contains:
+            - ' -L '
+            - ' -R '
+            - ' -D '
+    selection_chisel:
+        Image|endswith: '\chisel.exe'
+    selection_ngrok:
+        Image|endswith: '\ngrok.exe'
+    condition: selection_ssh or selection_chisel or selection_ngrok
+falsepositives:
+    - Legitimate SSH tunneling for secure database access
+    - Developer ngrok usage for local dev exposure
+level: high
+tags:
+    - attack.command_and_control
+    - attack.t1572

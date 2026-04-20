@@ -1,0 +1,27 @@
+title: Token Impersonation via SeImpersonatePrivilege
+id: a1b2c3d4-0050-4e5f-8a9b-000000000050
+status: stable
+description: Detects processes requesting SeImpersonatePrivilege or SeAssignPrimaryTokenPrivilege, which are abused by privilege escalation exploits like PrintSpoofer and Potato attacks.
+references:
+    - https://attack.mitre.org/techniques/T1134/001/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    product: windows
+    service: security
+detection:
+    selection:
+        EventID: 4703
+        EnabledPrivilegeList|contains:
+            - 'SeImpersonatePrivilege'
+            - 'SeAssignPrimaryTokenPrivilege'
+    filter_system:
+        SubjectUserName: 'SYSTEM'
+    condition: selection and not filter_system
+falsepositives:
+    - IIS application pools
+    - SQL Server service accounts
+level: high
+tags:
+    - attack.privilege_escalation
+    - attack.t1134.001

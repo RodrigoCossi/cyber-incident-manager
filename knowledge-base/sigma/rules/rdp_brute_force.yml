@@ -1,0 +1,27 @@
+title: RDP Brute Force — Multiple Failed Logins
+id: a1b2c3d4-0004-4e5f-8a9b-000000000004
+status: stable
+description: Detects a high volume of failed RDP authentication attempts (EventID 4625 LogonType 10) from a single source within a short timeframe, indicative of brute-force or password-spray activity.
+references:
+    - https://attack.mitre.org/techniques/T1021/001/
+    - https://attack.mitre.org/techniques/T1110/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    product: windows
+    service: security
+detection:
+    selection:
+        EventID: 4625
+        LogonType: 10
+    timeframe: 5m
+    condition: selection | count(IpAddress) by IpAddress > 10
+falsepositives:
+    - Misconfigured service accounts
+    - Vulnerability scanners
+level: high
+tags:
+    - attack.credential_access
+    - attack.t1110
+    - attack.lateral_movement
+    - attack.t1021.001

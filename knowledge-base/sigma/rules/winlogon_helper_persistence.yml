@@ -1,0 +1,29 @@
+title: Winlogon Helper DLL Persistence
+id: a1b2c3d4-0068-4e5f-8a9b-000000000068
+status: stable
+description: Detects modification of Winlogon helper registry keys (Userinit, Shell) to add malicious entries that run at every user logon, a persistence technique.
+references:
+    - https://attack.mitre.org/techniques/T1547/004/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    category: registry_set
+    product: windows
+detection:
+    selection:
+        TargetObject|contains:
+            - '\Microsoft\Windows NT\CurrentVersion\Winlogon'
+        TargetObject|endswith:
+            - 'Userinit'
+            - 'Shell'
+    filter_default:
+        Details|contains:
+            - 'userinit.exe'
+            - 'explorer.exe'
+    condition: selection and not filter_default
+falsepositives:
+    - Some enterprise endpoint management tools
+level: critical
+tags:
+    - attack.persistence
+    - attack.t1547.004

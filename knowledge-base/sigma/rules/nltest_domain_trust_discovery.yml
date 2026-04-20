@@ -1,0 +1,25 @@
+title: Domain Trust Discovery via nltest
+id: a1b2c3d4-0057-4e5f-8a9b-000000000057
+status: stable
+description: Detects use of nltest.exe to query domain trust relationships, commonly used by attackers during post-compromise discovery to map inter-domain relationships for further lateral movement.
+references:
+    - https://attack.mitre.org/techniques/T1482/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection:
+        Image|endswith: '\nltest.exe'
+        CommandLine|contains:
+            - '/domain_trusts'
+            - '/dclist:'
+            - '/dsgetdc:'
+    condition: selection
+falsepositives:
+    - Domain administrators performing trust enumeration
+level: medium
+tags:
+    - attack.discovery
+    - attack.t1482

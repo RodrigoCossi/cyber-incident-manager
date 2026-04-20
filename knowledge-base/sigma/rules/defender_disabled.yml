@@ -1,0 +1,29 @@
+title: Windows Defender Real-time Protection Disabled
+id: a1b2c3d4-0037-4e5f-8a9b-000000000037
+status: stable
+description: Detects disabling of Windows Defender real-time monitoring via PowerShell cmdlet or registry modification.
+references:
+    - https://attack.mitre.org/techniques/T1562/001/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection_ps:
+        Image|endswith: '\powershell.exe'
+        CommandLine|contains:
+            - 'Set-MpPreference -DisableRealtimeMonitoring $true'
+            - 'Set-MpPreference -DisableRealtimeMonitoring 1'
+    selection_registry:
+        EventID: 4657
+        ObjectName|contains: 'Windows Defender'
+        ObjectValueName: 'DisableRealtimeMonitoring'
+        NewValue: '1'
+    condition: selection_ps or selection_registry
+falsepositives:
+    - Controlled security lab environments
+level: high
+tags:
+    - attack.defense_evasion
+    - attack.t1562.001

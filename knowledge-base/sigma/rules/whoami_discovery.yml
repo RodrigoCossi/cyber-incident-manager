@@ -1,0 +1,26 @@
+title: Whoami Execution for Privilege Discovery
+id: a1b2c3d4-0043-4e5f-8a9b-000000000043
+status: stable
+description: Detects execution of whoami.exe, frequently run by attackers after initial access or lateral movement to verify their privilege level.
+references:
+    - https://attack.mitre.org/techniques/T1033/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection:
+        Image|endswith: '\whoami.exe'
+    filter_admin:
+        ParentImage|endswith:
+            - '\cmd.exe'
+            - '\powershell.exe'
+    condition: selection and not filter_admin
+falsepositives:
+    - Developer environments
+    - Legitimate scripts checking user context
+level: low
+tags:
+    - attack.discovery
+    - attack.t1033

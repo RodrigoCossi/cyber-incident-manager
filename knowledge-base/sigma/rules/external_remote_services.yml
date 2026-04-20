@@ -1,0 +1,33 @@
+title: External Remote Service Authentication from Unexpected Country
+id: a1b2c3d4-0066-4e5f-8a9b-000000000066
+status: stable
+description: Detects successful authentication to external remote services (VPN, Citrix, RD Gateway) from countries not in the organization's expected operating regions.
+references:
+    - https://attack.mitre.org/techniques/T1133/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    product: azure
+    service: signinlogs
+detection:
+    selection:
+        ResultType: 0
+        AppDisplayName|contains:
+            - 'VPN'
+            - 'Citrix'
+            - 'Remote Desktop'
+    filter_known_countries:
+        Location|contains:
+            - 'United Kingdom'
+            - 'United States'
+            - 'Germany'
+            - 'France'
+    condition: selection and not filter_known_countries
+falsepositives:
+    - Business travel
+    - Remote workers abroad
+level: medium
+tags:
+    - attack.initial_access
+    - attack.t1133
+    - attack.t1078

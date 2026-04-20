@@ -1,0 +1,28 @@
+title: Large HTTP POST to External Host
+id: a1b2c3d4-0017-4e5f-8a9b-000000000017
+status: stable
+description: Detects unusually large HTTP POST requests to external IP addresses, potentially indicating data exfiltration over the C2 channel.
+references:
+    - https://attack.mitre.org/techniques/T1041/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    category: proxy
+    product: windows
+detection:
+    selection:
+        c-s-bytes|gt: 10000000
+        cs-method: POST
+    filter_known:
+        r-dns|endswith:
+            - '.microsoft.com'
+            - '.windowsupdate.com'
+            - '.office.com'
+    condition: selection and not filter_known
+falsepositives:
+    - Cloud backup agents
+    - Legitimate large file uploads
+level: medium
+tags:
+    - attack.exfiltration
+    - attack.t1041

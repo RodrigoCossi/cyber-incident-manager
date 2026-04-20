@@ -1,0 +1,28 @@
+title: Obfuscated CMD Execution
+id: a1b2c3d4-0060-4e5f-8a9b-000000000060
+status: stable
+description: Detects cmd.exe launched with obfuscation characters (^ or comma separators) in the command line, a common technique to evade signature-based detection.
+references:
+    - https://attack.mitre.org/techniques/T1059/003/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection:
+        Image|endswith: '\cmd.exe'
+        CommandLine|contains:
+            - '^p^o^w^e^r'
+            - 'c^md'
+            - ',c,m,d'
+            - 'c^o^p^y'
+    condition: selection
+falsepositives:
+    - Unlikely in normal environments
+level: high
+tags:
+    - attack.execution
+    - attack.t1059.003
+    - attack.defense_evasion
+    - attack.t1027

@@ -1,0 +1,28 @@
+title: Certutil Used for File Download
+id: a1b2c3d4-0029-4e5f-8a9b-000000000029
+status: stable
+description: Detects use of certutil.exe to download files from the internet, a living-off-the-land technique used for payload delivery and lateral tool transfer.
+references:
+    - https://attack.mitre.org/techniques/T1105/
+    - https://attack.mitre.org/techniques/T1140/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection:
+        Image|endswith: '\certutil.exe'
+        CommandLine|contains:
+            - '-urlcache'
+            - '-verifyctl'
+            - '-decode'
+    condition: selection
+falsepositives:
+    - Certificate management operations
+level: high
+tags:
+    - attack.command_and_control
+    - attack.t1105
+    - attack.defense_evasion
+    - attack.t1140

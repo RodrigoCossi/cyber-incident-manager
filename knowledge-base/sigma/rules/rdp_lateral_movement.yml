@@ -1,0 +1,27 @@
+title: RDP Lateral Movement via Network Logon
+id: a1b2c3d4-0001-4e5f-8a9b-000000000001
+status: stable
+description: Detects RDP lateral movement indicated by a Type 10 (RemoteInteractive) logon to a non-standard workstation from an internal source.
+references:
+    - https://attack.mitre.org/techniques/T1021/001/
+author: Cyber Incident Manager Demo
+date: 2024-01-01
+logsource:
+    product: windows
+    service: security
+detection:
+    selection:
+        EventID: 4624
+        LogonType: 10
+    filter_local:
+        IpAddress|startswith:
+            - '127.'
+            - '::1'
+    condition: selection and not filter_local
+falsepositives:
+    - Legitimate remote administration
+    - Jump servers and bastion hosts
+level: medium
+tags:
+    - attack.lateral_movement
+    - attack.t1021.001
