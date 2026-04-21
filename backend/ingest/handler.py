@@ -36,8 +36,10 @@ def ingest(req: func.HttpRequest) -> func.HttpResponse:
 
     for i, raw_event in enumerate(body):
         try:
+            if not isinstance(raw_event, dict):
+                raise ValueError(f"Event at index {i} is not a JSON object (got {type(raw_event).__name__})")
             normalized.append(parse_event(raw_event))
-        except (ValueError, KeyError) as exc:
+        except (ValueError, KeyError, AttributeError) as exc:
             parse_errors.append({
                 "index": i,
                 "event_id": raw_event.get("event_id", "<unknown>"),

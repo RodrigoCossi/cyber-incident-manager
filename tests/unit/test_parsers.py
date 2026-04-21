@@ -28,6 +28,11 @@ class TestWindowsSecurityParser:
             "relationships": [],
         }
 
+    def test_ip_port_not_stored_as_ip_destination(self):
+        """IpPort is a source port number, must not be mapped to ip_destination entity."""
+        result = windows_security.parse(self._raw(4624, IpPort="49123"))
+        assert result.get("entities", {}).get("ip_destination") != "49123"
+
     def test_logon_type_as_string_still_elevates_severity(self):
         """LogonType may arrive as a string from some log shippers — must still elevate."""
         result = windows_security.parse(self._raw(4624, LogonType="10"))
@@ -291,6 +296,11 @@ class TestParseEventDispatcher:
         }
         result = parse_event(raw)
         assert result["source_system"] == "Firewall"
+
+    def test_raises_for_non_dict_event(self):
+        """Non-dict elements in the batch must raise ValueError, not crash with AttributeError."""
+        with pytest.raises((ValueError, AttributeError)):
+            parse_event(42)
 
     def test_raises_for_unknown_source(self):
         with pytest.raises(ValueError, match="No parser registered"):

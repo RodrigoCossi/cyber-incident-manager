@@ -61,10 +61,10 @@ def write_events(events: list[dict[str, Any]]) -> int:
         props = IngestionProperties(
             database=settings.adx_database,
             table=settings.adx_table_events,
-            data_format=DataFormat.JSON,
+            data_format=DataFormat.MULTIJSON,
         )
 
-        # Serialize events as a JSON array
+        # Serialize events as a JSON array (MULTIJSON accepts both arrays and NDJSON)
         payload = json.dumps(events, default=str)
         stream = io.BytesIO(payload.encode("utf-8"))
 
