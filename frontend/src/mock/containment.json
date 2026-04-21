@@ -1,0 +1,56 @@
+{
+  "incident_id": "INC-DEMO001",
+  "generated_at": "2025-04-18T08:21:00Z",
+  "actions": [
+    {
+      "action_id": "act-001",
+      "action_type": "block_ip",
+      "priority": "critical",
+      "target": "104.21.77.214 / cdn-eu-files.net",
+      "rationale": "Active exfiltration destination observed in evt-005. Blocking prevents continuation of data transfer to this C2 endpoint.",
+      "estimated_impact": "Cuts attacker's exfiltration channel. No legitimate business traffic to this IP/domain identified.",
+      "rollback_procedure": "Remove firewall ACL rule blocking 104.21.77.214 and unblock cdn-eu-files.net in proxy policy. Verify with network team before reverting.",
+      "status": "pending"
+    },
+    {
+      "action_id": "act-002",
+      "action_type": "isolate_host",
+      "priority": "critical",
+      "target": "SRV-DB-01",
+      "rationale": "Attacker pivoted to SRV-DB-01 via RDP (evt-004) and used it as the exfiltration source (evt-005). Host isolation prevents further lateral movement or data transfer.",
+      "estimated_impact": "Database services on SRV-DB-01 will be unavailable. Notify application owners for dependent services before isolating.",
+      "rollback_procedure": "Remove network isolation policy from SRV-DB-01 in EDR console. Restore after forensic image is taken and host is confirmed clean.",
+      "status": "pending"
+    },
+    {
+      "action_id": "act-003",
+      "action_type": "isolate_host",
+      "priority": "high",
+      "target": "WS-042",
+      "rationale": "Initial access point (evt-001) and LSASS credential dump origin (evt-003). May contain attacker tooling and provide forensic evidence.",
+      "estimated_impact": "User assigned to WS-042 will lose workstation access. Provide temporary machine or remote access while investigation proceeds.",
+      "rollback_procedure": "Remove network isolation from WS-042 in EDR console after forensic triage and re-imaging.",
+      "status": "pending"
+    },
+    {
+      "action_id": "act-004",
+      "action_type": "reset_credentials",
+      "priority": "critical",
+      "target": "svc-backup@acme.local",
+      "rationale": "Account used for initial access (evt-001) and lateral movement (evt-004). LSASS dump (evt-003) may have exposed its NTLM hash to the attacker.",
+      "estimated_impact": "Any automated jobs or scripts using svc-backup credentials will fail. Audit service account usage in AD before reset.",
+      "rollback_procedure": "Update all service configurations that reference svc-backup with the new credential. Not reversible — use new password going forward.",
+      "status": "pending"
+    },
+    {
+      "action_id": "act-005",
+      "action_type": "revoke_sessions",
+      "priority": "high",
+      "target": "svc-backup@acme.local (all active sessions and tokens)",
+      "rationale": "Attacker may hold valid session tokens obtained from the LSASS dump (evt-003). Revoking all sessions forces re-authentication with new credentials.",
+      "estimated_impact": "All active sessions for svc-backup terminated immediately. Minimal business impact if credential reset (act-004) is performed concurrently.",
+      "rollback_procedure": "N/A — session revocation is not reversible. New sessions will be established automatically after credential reset.",
+      "status": "pending"
+    }
+  ]
+}
