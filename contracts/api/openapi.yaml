@@ -5,19 +5,28 @@ info:
   description: |
     API contract for all agent endpoints. Defined in Sprint 1 task S1-C4.
     All developers build to these signatures — do not change without team agreement.
+    Field names here are canonical; frontend TypeScript types in client.ts mirror these exactly.
 
 servers:
   - url: https://{functionAppName}.azurewebsites.net/api
     variables:
       functionAppName:
         default: cyber-incident-functions
+  - url: http://localhost:7071/api
+    description: Local Azure Functions emulator
 
 paths:
+
+  # ── Ingestion ──────────────────────────────────────────────────────────────
+
   /ingest:
     post:
       operationId: ingestLogs
       summary: Ingest raw log batch
-      description: Receives a JSON array of raw log events, normalizes to UEM, writes to ADX + Blob.
+      description: >
+        Receives a JSON array of raw log events, normalises each to UEM,
+        writes normalised events to ADX + Blob Storage, and returns a
+        correlation_id that identifies this batch throughout the pipeline.
       requestBody:
         required: true
         content:
@@ -28,13 +37,107 @@ paths:
               properties:
                 source_system:
                   type: string
+                  enum: [WindowsSecurity, Sysmon, DefenderForEndpoint, Firewall, EntraID, Manual]
+                  description: Log source hint used to select the parser
                 events:
                   type: array
                   items:
                     type: object
+                  description: Raw log events in their native format
+            example:
+              source_system: Sysmon
+              events:
+                - eventId: 1
+                  utcTime: "2025-04-18T08:03:44Z"
+                  image: "C:\\Windows\\System32\\cmd.exe"
       responses:
         "202":
-          description: Accepted — returns correlation_id for this batch
+          description: Accepted — batch queued for normalisation
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [correlation_id, events_received, events_normalized]
+                properties:
+                  correlation_id:
+                    type: string
+                    description: UUID assigned to this batch; use for pipeline status polling
+                  events_received:
+                    type: integer
+                  events_normalized:
+                    type: integer
+                  rejected:
+                    type: integer
+                    description: Count of events that could not be parsed
+                  parse_errors:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        index:
+                          type: integer
+                        event_id:
+                          type: string
+                        error:
+                          type: string
+                  blob_url:
+                    type: string
+                    nullable: true
+                    description: Azure Blob URL of the archived raw batch
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  # ── Pipeline status (polling) ──────────────────────────────────────────────
+
+  /ingest/status/{correlationId}:
+    get:
+      operationId: getPipelineStatus
+      summary: Poll pipeline processing status for a batch
+      description: >
+        Returns the current status of each pipeline stage for the given
+        correlation_id. The frontend polls this at 1.5 s intervals until all
+        stages reach "done" or any stage reaches "error".
+      parameters:
+        - name: correlationId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Current stage statuses
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PipelineStatusMap"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  # ── Orchestration ──────────────────────────────────────────────────────────
+
+  /orchestrate:
+    post:
+      operationId: orchestrate
+      summary: Trigger the full agent pipeline
+      description: >
+        Supervisor endpoint that runs the sequential pipeline:
+        ingest → correlate → classify → narrate.
+        Caller provides the correlation_id from a prior /ingest call.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [correlation_id]
+              properties:
+                correlation_id:
+                  type: string
+      responses:
+        "202":
+          description: Pipeline started
           content:
             application/json:
               schema:
@@ -42,79 +145,124 @@ paths:
                 properties:
                   correlation_id:
                     type: string
-                  events_received:
+                  incident_id:
+                    type: string
+                    nullable: true
+                    description: Set once correlation completes and an incident is created
+                  pipeline_status:
+                    $ref: "#/components/schemas/PipelineStatusMap"
+                  status:
+                    type: string
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  # ── Correlation ────────────────────────────────────────────────────────────
+
+  /correlate:
+    post:
+      operationId: correlate
+      summary: Build the Unified Incident Graph from a normalised batch
+      description: >
+        Entity resolution (exact + fuzzy), Cosmos DB Gremlin vertex/edge creation,
+        time-window clustering, and LLM chain-confidence scoring.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [correlation_id]
+              properties:
+                correlation_id:
+                  type: string
+      responses:
+        "200":
+          description: Correlation complete
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  correlation_id:
+                    type: string
+                  incident_id:
+                    type: string
+                    description: INC-{prefix} identifier for subsequent incident endpoints
+                  vertices_created:
                     type: integer
-                  events_normalized:
+                  edges_created:
                     type: integer
+                  chains_detected:
+                    type: integer
+                  status:
+                    type: string
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  # ── Incidents ──────────────────────────────────────────────────────────────
 
   /incidents/{id}/timeline:
     get:
       operationId: getTimeline
       summary: Get chronological event timeline for an incident
       parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: string
+        - $ref: "#/components/parameters/IncidentId"
       responses:
         "200":
-          description: Timeline events array
+          description: Ordered list of timeline events
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  incident_id:
-                    type: string
-                  events:
-                    type: array
-                    items:
-                      $ref: "#/components/schemas/TimelineEvent"
+                type: array
+                items:
+                  $ref: "#/components/schemas/TimelineEvent"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /incidents/{id}/classify:
+    post:
+      operationId: classifyIncident
+      summary: Run Threat Analysis Agent (MITRE classification) on an incident
+      parameters:
+        - $ref: "#/components/parameters/IncidentId"
+      responses:
+        "200":
+          description: MITRE classification output
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MitreClassificationOutput"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
 
   /incidents/{id}/narrative:
     get:
       operationId: getNarrative
       summary: Get Narrative Builder output for an incident
       parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: string
+        - $ref: "#/components/parameters/IncidentId"
       responses:
         "200":
-          description: Narrative output
+          description: Auto-generated incident narrative
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  incident_id:
-                    type: string
-                  executive_summary:
-                    type: string
-                  mitre_timeline:
-                    type: array
-                    items:
-                      type: object
-                  attacker_storyline:
-                    type: string
-                  recommendations:
-                    type: array
-                    items:
-                      type: string
+                $ref: "#/components/schemas/NarrativeResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
 
   /incidents/{id}/chat:
     post:
       operationId: chatWithIncident
       summary: Send a message to the IR Assistant
       parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: string
+        - $ref: "#/components/parameters/IncidentId"
       requestBody:
         required: true
         content:
@@ -127,8 +275,10 @@ paths:
                   type: string
                 conversation_history:
                   type: array
+                  description: Last N turns for conversational context (frontend keeps last 10)
                   items:
                     type: object
+                    required: [role, content]
                     properties:
                       role:
                         type: string
@@ -137,87 +287,155 @@ paths:
                         type: string
       responses:
         "200":
-          description: Assistant response
+          description: Assistant answer with evidence citations
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  response:
-                    type: string
-                  citations:
-                    type: array
-                    items:
-                      type: string
+                $ref: "#/components/schemas/ChatResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
 
   /incidents/{id}/containment:
     get:
       operationId: getContainmentPlan
       summary: Get the containment plan for an incident
       parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: string
+        - $ref: "#/components/parameters/IncidentId"
       responses:
         "200":
-          description: Containment plan
+          description: Structured containment plan
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ContainmentPlan"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
     patch:
       operationId: updateContainmentAction
-      summary: Approve or reject a containment action
+      summary: Approve or reject a containment action (human-in-the-loop)
       parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: string
+        - $ref: "#/components/parameters/IncidentId"
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [action_id, status, approved_by]
+              required: [action_id, decision]
               properties:
                 action_id:
                   type: string
-                status:
+                decision:
                   type: string
                   enum: [approved, rejected]
-                approved_by:
-                  type: string
       responses:
         "200":
-          description: Updated action status
+          description: Updated decision recorded
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [action_id, decision]
+                properties:
+                  action_id:
+                    type: string
+                  decision:
+                    type: string
+                    enum: [approved, rejected]
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
 
   /incidents/{id}/report:
     get:
       operationId: getReport
       summary: Download the IR report PDF for an incident
       parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: string
+        - $ref: "#/components/parameters/IncidentId"
       responses:
         "200":
-          description: PDF report
+          description: PDF binary — chain-of-custody IR report
           content:
             application/pdf:
               schema:
                 type: string
                 format: binary
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+# ── Reusable components ────────────────────────────────────────────────────
 
 components:
+
+  parameters:
+    IncidentId:
+      name: id
+      in: path
+      required: true
+      description: Incident identifier (e.g. INC-A1B2C3D4)
+      schema:
+        type: string
+
+  responses:
+    BadRequest:
+      description: Invalid request body or parameters
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    NotFound:
+      description: Incident or resource not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    InternalError:
+      description: Unexpected server error
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
   schemas:
+
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+        detail:
+          type: string
+
+    # ── Pipeline ──────────────────────────────────────────────────────────────
+
+    StageStatus:
+      type: string
+      enum: [idle, running, done, error]
+
+    PipelineStatusMap:
+      type: object
+      description: One status value per pipeline stage
+      required: [ingest, correlate, classify, narrate]
+      properties:
+        ingest:
+          $ref: "#/components/schemas/StageStatus"
+        correlate:
+          $ref: "#/components/schemas/StageStatus"
+        classify:
+          $ref: "#/components/schemas/StageStatus"
+        narrate:
+          $ref: "#/components/schemas/StageStatus"
+
+    # ── Timeline ──────────────────────────────────────────────────────────────
+
     TimelineEvent:
       type: object
+      required: [event_id, timestamp, source_system, event_type, severity]
       properties:
         event_id:
           type: string
@@ -226,21 +444,151 @@ components:
           format: date-time
         source_system:
           type: string
+          enum: [WindowsSecurity, Sysmon, DefenderForEndpoint, Firewall, EntraID, Manual]
         event_type:
           type: string
+          enum: [authentication, process_creation, network_connection, alert, file_operation, credential_access, lateral_movement]
         severity:
           type: string
+          enum: [low, medium, high, critical]
         entities:
           type: object
+          description: Key entity fields extracted from the event
+          additionalProperties:
+            type: string
+        tags:
+          type: array
+          items:
+            type: string
+          description: MITRE technique IDs and other classifier labels
         mitre_tactic:
           type: string
-        mitre_technique_id:
+          description: MITRE ATT&CK tactic name (e.g. "initial-access")
+        mitre_technique:
+          type: string
+          description: MITRE technique ID (e.g. "T1078")
+        confidence:
+          type: number
+          minimum: 0
+          maximum: 1
+        description:
+          type: string
+          description: Human-readable one-line summary of the event
+
+    # ── Narrative ─────────────────────────────────────────────────────────────
+
+    MitreTimelineEntry:
+      type: object
+      required: [timestamp, description, tactic, technique_id, technique_name, confidence]
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+        description:
+          type: string
+        tactic:
+          type: string
+        technique_id:
+          type: string
+          pattern: "^T[0-9]{4}(\\.[0-9]{3})?$"
+        technique_name:
           type: string
         confidence:
           type: number
+          minimum: 0
+          maximum: 1
+
+    NarrativeResponse:
+      type: object
+      required: [incident_id, generated_at, executive_summary, mitre_timeline, storyline, recommendations]
+      properties:
+        incident_id:
+          type: string
+        generated_at:
+          type: string
+          format: date-time
+        executive_summary:
+          type: string
+          description: 2-3 paragraph non-technical overview
+        mitre_timeline:
+          type: array
+          items:
+            $ref: "#/components/schemas/MitreTimelineEntry"
+        storyline:
+          type: string
+          description: Full attacker narrative prose with event citations (markdown)
+        recommendations:
+          type: array
+          items:
+            type: string
+          description: Prioritised containment and remediation actions
+
+    # ── IR Assistant ──────────────────────────────────────────────────────────
+
+    Citation:
+      type: object
+      required: [event_id, description]
+      properties:
+        event_id:
+          type: string
+        description:
+          type: string
+
+    ChatResponse:
+      type: object
+      required: [incident_id, message, answer, citations, confidence]
+      properties:
+        incident_id:
+          type: string
+        message:
+          type: string
+          description: Echo of the user's question
+        answer:
+          type: string
+          description: Assistant answer (may contain markdown)
+        citations:
+          type: array
+          items:
+            $ref: "#/components/schemas/Citation"
+        confidence:
+          type: number
+          minimum: 0
+          maximum: 1
+
+    # ── Containment ───────────────────────────────────────────────────────────
+
+    ContainmentAction:
+      type: object
+      required: [action_id, action_type, priority, target, rationale, estimated_impact, rollback_procedure, status]
+      properties:
+        action_id:
+          type: string
+        action_type:
+          type: string
+          enum: [isolate_host, block_ip, reset_credentials, revoke_sessions, adjust_conditional_access]
+        priority:
+          type: string
+          enum: [critical, high, medium]
+        target:
+          type: string
+          description: Hostname, IP address, username, or policy name
+        rationale:
+          type: string
+          description: Links to specific attack step or event_id evidence
+        estimated_impact:
+          type: string
+          description: Business-impact summary for the approver
+        rollback_procedure:
+          type: string
+          description: Steps to reverse this action if needed
+        status:
+          type: string
+          enum: [pending, approved, rejected]
+          default: pending
 
     ContainmentPlan:
       type: object
+      required: [incident_id, generated_at, actions]
       properties:
         incident_id:
           type: string
@@ -250,4 +598,68 @@ components:
         actions:
           type: array
           items:
-            type: object
+            $ref: "#/components/schemas/ContainmentAction"
+
+    # ── MITRE Classification ──────────────────────────────────────────────────
+
+    MitreClassificationStep:
+      type: object
+      required: [step_id, tactic, technique_id, technique_name, confidence, evidence_event_ids]
+      properties:
+        step_id:
+          type: integer
+        tactic:
+          type: string
+        technique_id:
+          type: string
+          pattern: "^T[0-9]{4}(\\.[0-9]{3})?$"
+        technique_name:
+          type: string
+        confidence:
+          type: number
+          minimum: 0
+          maximum: 1
+        evidence_event_ids:
+          type: array
+          items:
+            type: string
+        missing_evidence:
+          type: array
+          items:
+            type: string
+        rationale:
+          type: string
+
+    SigmaRuleMatch:
+      type: object
+      properties:
+        rule_id:
+          type: string
+        title:
+          type: string
+        matched_event_ids:
+          type: array
+          items:
+            type: string
+
+    MitreClassificationOutput:
+      type: object
+      required: [incident_id, classification_timestamp, overall_confidence, steps]
+      properties:
+        incident_id:
+          type: string
+        classification_timestamp:
+          type: string
+          format: date-time
+        overall_confidence:
+          type: number
+          minimum: 0
+          maximum: 1
+        steps:
+          type: array
+          items:
+            $ref: "#/components/schemas/MitreClassificationStep"
+        sigma_rule_matches:
+          type: array
+          items:
+            $ref: "#/components/schemas/SigmaRuleMatch"
