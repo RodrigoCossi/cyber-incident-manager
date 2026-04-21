@@ -1,91 +1,166 @@
-// TODO: S1-C2 - Build Dashboard view: log upload, scenario selector, pipeline status
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ingestLogs } from "../../api/client";
+import { usePipelineStatus, INITIAL_STATUS } from "../../hooks/usePipelineStatus";
+import demoEvents from "../../mock/demo-events.json";
 
-interface PipelineStatus {
-  ingest: "idle" | "running" | "done" | "error";
-  correlate: "idle" | "running" | "done" | "error";
-  classify: "idle" | "running" | "done" | "error";
-  narrate: "idle" | "running" | "done" | "error";
-}
+const STAGES = ["ingest", "correlate", "classify", "narrate"] as const;
 
-const INITIAL_STATUS: PipelineStatus = {
-  ingest: "idle",
-  correlate: "idle",
-  classify: "idle",
-  narrate: "idle",
+const STATUS_LABEL: Record<string, string> = {
+  idle: "–",
+  running: "running…",
+  done: "done",
+  error: "error",
 };
 
-const statusColor: Record<string, string> = {
+const STATUS_CLASS: Record<string, string> = {
   idle: "text-gray-500",
   running: "text-yellow-400 animate-pulse",
   done: "text-green-400",
   error: "text-red-400",
 };
 
+const STEP_ICON: Record<string, string> = {
+  idle: "○",
+  running: "◉",
+  done: "✓",
+  error: "✗",
+};
+
 export default function Dashboard() {
-  const [status, setStatus] = useState<PipelineStatus>(INITIAL_STATUS);
   const [correlationId, setCorrelationId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  async function handleUpload(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const pipelineStatus = usePipelineStatus(correlationId);
+
+  async function submitEvents(events: unknown[], sourceSystem: string) {
     setError(null);
-    setStatus({ ...INITIAL_STATUS, ingest: "running" });
+    setCorrelationId(null);
+    setSubmitting(true);
     try {
-      const text = await file.text();
-      const events = JSON.parse(text);
-      const result = await ingestLogs(events);
+      const result = await ingestLogs({ source_system: sourceSystem, events });
       setCorrelationId(result.correlation_id);
-      setStatus({ ingest: "done", correlate: "running", classify: "idle", narrate: "idle" });
-      // TODO: S2-B3 — Poll orchestrator status for correlate → classify → narrate
     } catch (err) {
       setError(String(err));
-      setStatus((s) => ({ ...s, ingest: "error" }));
+    } finally {
+      setSubmitting(false);
     }
   }
+
+  async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const events = JSON.parse(text) as unknown[];
+      await submitEvents(events, "Manual");
+    } catch (err) {
+      setError(`Failed to parse file: ${String(err)}`);
+    } finally {
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  }
+
+  async function handleLoadDemo() {
+    await submitEvents(demoEvents, "WindowsSecurity");
+  }
+
+  function handleReset() {
+    setCorrelationId(null);
+    setError(null);
+  }
+
+  const isRunning = Object.values(pipelineStatus).some((s) => s === "running");
+  const isDone = pipelineStatus.narrate === "done";
+  const hasError = Object.values(pipelineStatus).some((s) => s === "error");
+  const isIdle = pipelineStatus === INITIAL_STATUS || Object.values(pipelineStatus).every((s) => s === "idle");
 
   return (
     <div className="max-w-2xl space-y-6">
       <h1 className="text-2xl font-bold text-blue-400">Dashboard</h1>
 
       {/* Log upload */}
-      <div className="border border-gray-700 rounded p-4 space-y-3">
-        <h2 className="font-semibold text-gray-300">Upload Log File</h2>
+      <section className="border border-gray-700 rounded p-4 space-y-3">
+        <h2 className="font-semibold text-gray-300">Upload log file</h2>
         <input
+          ref={fileInputRef}
           type="file"
           accept=".json"
-          onChange={handleUpload}
-          className="text-sm text-gray-400 file:mr-3 file:py-1 file:px-3 file:rounded file:border-0 file:bg-blue-700 file:text-white hover:file:bg-blue-600"
+          disabled={submitting || isRunning}
+          onChange={handleFileUpload}
+          className="text-sm text-gray-400 file:mr-3 file:py-1 file:px-3 file:rounded file:border-0 file:bg-blue-700 file:text-white hover:file:bg-blue-600 disabled:opacity-40"
         />
         <p className="text-xs text-gray-500">
-          Accepts a JSON array of raw log events. See <code>data/demo-scenario/</code> for examples.
+          JSON array of raw log events. See <code>data/demo-scenario/</code> for the expected format.
         </p>
-      </div>
+      </section>
 
-      {/* Scenario selector — TODO: S1-C2 */}
-      <div className="border border-gray-700 rounded p-4 space-y-2">
-        <h2 className="font-semibold text-gray-300">Or load demo scenario</h2>
-        <button className="px-4 py-1.5 bg-gray-700 rounded text-sm hover:bg-gray-600">
-          RDP Lateral Movement (demo)
-        </button>
-        <p className="text-xs text-gray-500">TODO: S1-C2 — wire up scenario pre-loader</p>
-      </div>
+      {/* Scenario selector */}
+      <section className="border border-gray-700 rounded p-4 space-y-3">
+        <h2 className="font-semibold text-gray-300">Or load a pre-built scenario</h2>
+        <div className="flex gap-3 items-center flex-wrap">
+          <button
+            onClick={handleLoadDemo}
+            disabled={submitting || isRunning}
+            className="px-4 py-1.5 bg-blue-800 hover:bg-blue-700 disabled:opacity-40 rounded text-sm transition-colors"
+          >
+            RDP Lateral Movement (demo)
+          </button>
+          {correlationId && !isIdle && (
+            <button
+              onClick={handleReset}
+              className="px-3 py-1.5 bg-gray-700 hover:bg-gray-600 rounded text-sm"
+            >
+              Reset
+            </button>
+          )}
+        </div>
+        <p className="text-xs text-gray-500">
+          Loads the RDP lateral movement attack scenario: initial access → execution → credential
+          dump → lateral movement → exfiltration.
+        </p>
+      </section>
 
       {/* Pipeline status */}
-      <div className="border border-gray-700 rounded p-4 space-y-2">
-        <h2 className="font-semibold text-gray-300">Pipeline Status</h2>
-        {correlationId && (
-          <p className="text-xs text-gray-500">Correlation ID: <code>{correlationId}</code></p>
+      <section className="border border-gray-700 rounded p-4 space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="font-semibold text-gray-300">Pipeline status</h2>
+          {correlationId && (
+            <span className="text-xs text-gray-500 font-mono">
+              {correlationId}
+            </span>
+          )}
+        </div>
+
+        <ol className="space-y-2">
+          {STAGES.map((stage, i) => {
+            const s = pipelineStatus[stage];
+            return (
+              <li key={stage} className="flex items-center gap-3 text-sm">
+                <span className={`w-4 text-center ${STATUS_CLASS[s]}`}>{STEP_ICON[s]}</span>
+                <span className="w-6 text-gray-600 text-xs">{i + 1}.</span>
+                <span className="w-20 capitalize text-gray-300">{stage}</span>
+                <span className={STATUS_CLASS[s]}>{STATUS_LABEL[s]}</span>
+              </li>
+            );
+          })}
+        </ol>
+
+        {isDone && (
+          <p className="text-green-400 text-sm pt-1">
+            Pipeline complete — navigate to Timeline or MITRE Heatmap to review results.
+          </p>
         )}
-        {(["ingest", "correlate", "classify", "narrate"] as const).map((step) => (
-          <div key={step} className="flex items-center gap-3 text-sm">
-            <span className="w-24 capitalize text-gray-400">{step}</span>
-            <span className={statusColor[status[step]]}>{status[step]}</span>
-          </div>
-        ))}
-      </div>
+        {hasError && (
+          <p className="text-red-400 text-sm pt-1">
+            A pipeline stage failed. Check backend logs or reload the scenario.
+          </p>
+        )}
+        {isIdle && !correlationId && (
+          <p className="text-gray-600 text-sm">No pipeline running. Upload a file or load a scenario above.</p>
+        )}
+      </section>
 
       {error && (
         <div className="border border-red-700 rounded p-3 text-red-400 text-sm">{error}</div>
