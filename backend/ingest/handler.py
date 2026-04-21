@@ -3,6 +3,9 @@ import json
 import logging
 import azure.functions as func
 from shared.uem import validate_batch, assign_correlation_id
+from shared.adx_client import write_events as adx_write_events
+from shared.blob_client import write_batch as blob_write_batch
+from ingest.parsers import parse_event
 
 app = func.FunctionApp(http_auth_level=func.AuthLevel.FUNCTION)
 
@@ -27,21 +30,50 @@ def ingest(req: func.HttpRequest) -> func.HttpResponse:
             mimetype="application/json",
         )
 
-    # TODO: S1-A4 — Apply source-specific parsers to map raw logs to UEM schema
-    # TODO: S1-A4 — Write normalized events to ADX and Blob Storage
+    # --- S1-A4: Apply source-specific parsers to map raw logs to UEM schema ---
+    normalized: list[dict] = []
+    parse_errors: list[dict] = []
 
-    correlation_id = assign_correlation_id(body)
-    validation_errors = validate_batch(body)
+    for i, raw_event in enumerate(body):
+        try:
+            if not isinstance(raw_event, dict):
+                raise ValueError(f"Event at index {i} is not a JSON object (got {type(raw_event).__name__})")
+            normalized.append(parse_event(raw_event))
+        except (ValueError, KeyError, AttributeError) as exc:
+            parse_errors.append({
+                "index": i,
+                "event_id": raw_event.get("event_id", "<unknown>"),
+                "error": str(exc),
+            })
 
+    correlation_id = assign_correlation_id(normalized)
+    validation_errors = validate_batch(normalized)
+
+    accepted_events = [
+        e for j, e in enumerate(normalized)
+        if not any(ve["index"] == j for ve in validation_errors)
+    ]
+
+    # --- S1-A4: Write normalized events to ADX and Blob Storage ---
+    adx_count = adx_write_events(accepted_events) if accepted_events else 0
+    blob_url = blob_write_batch(accepted_events, correlation_id) if accepted_events else None
+
+    total_rejected = len(parse_errors) + len(validation_errors)
     response = {
         "correlation_id": correlation_id,
-        "accepted": len(body) - len(validation_errors),
-        "rejected": len(validation_errors),
+        "accepted": len(accepted_events),
+        "rejected": total_rejected,
+        "parse_errors": parse_errors,
         "validation_errors": validation_errors,
-        "status": "queued",
+        "adx_events_queued": adx_count,
+        "blob_url": blob_url,
+        "status": "ingested",
     }
 
-    logging.info("Ingest received %d events, correlation_id=%s", len(body), correlation_id)
+    logging.info(
+        "Ingest complete: accepted=%d rejected=%d correlation_id=%s",
+        len(accepted_events), total_rejected, correlation_id,
+    )
     return func.HttpResponse(
         json.dumps(response),
         status_code=202,
