@@ -1,0 +1,93 @@
+{
+  "incident_id": "INC-DEMO001",
+  "classification_timestamp": "2025-04-18T08:19:30Z",
+  "overall_confidence": 0.906,
+  "steps": [
+    {
+      "step_id": 1,
+      "tactic": "initial-access",
+      "technique_id": "T1078",
+      "technique_name": "Valid Accounts",
+      "confidence": 0.91,
+      "evidence_event_ids": ["evt-001"],
+      "missing_evidence": [
+        "No prior credential theft event captured to explain how svc-backup password was obtained"
+      ],
+      "rationale": "Service account svc-backup authenticated via RDP (logon type 10) from Tor exit node 185.220.101.45. NTLM auth from an external IP with no MFA is consistent with use of a compromised valid account (T1078). Sigma rule WIN-T1078-EXTERNAL-RDP matched."
+    },
+    {
+      "step_id": 2,
+      "tactic": "execution",
+      "technique_id": "T1059.001",
+      "technique_name": "PowerShell",
+      "confidence": 0.87,
+      "evidence_event_ids": ["evt-002"],
+      "missing_evidence": [
+        "Decoded payload content not available — EDR did not capture script block logging output"
+      ],
+      "rationale": "powershell.exe spawned by explorer.exe with -EncodedCommand flag within 93 s of initial login. Parent-child relationship and encoded argument are strong indicators of T1059.001. Sigma rule PROC-ENCODED-PS matched."
+    },
+    {
+      "step_id": 3,
+      "tactic": "credential-access",
+      "technique_id": "T1003.001",
+      "technique_name": "LSASS Memory",
+      "confidence": 0.97,
+      "evidence_event_ids": ["evt-003"],
+      "missing_evidence": [],
+      "rationale": "Defender for Endpoint alert da-3921 explicitly identifies procdump.exe accessing lsass.exe memory and writing lsass.dmp. This is textbook T1003.001 — highest confidence classification in this chain. Sigma rule LSASS-PROCDUMP matched."
+    },
+    {
+      "step_id": 4,
+      "tactic": "lateral-movement",
+      "technique_id": "T1021.001",
+      "technique_name": "Remote Desktop Protocol",
+      "confidence": 0.93,
+      "evidence_event_ids": ["evt-004"],
+      "missing_evidence": [
+        "No Kerberos or NTLM ticket event showing which specific credential hash was used for the RDP pivot"
+      ],
+      "rationale": "Windows Security event 4624 (logon type 10) from WS-042 to SRV-DB-01 using svc-backup, 4 minutes after LSASS dump. Timing and credential reuse strongly imply use of harvested credential for RDP lateral movement (T1021.001). Sigma rule RDP-LATERAL-MOVEMENT matched."
+    },
+    {
+      "step_id": 5,
+      "tactic": "exfiltration",
+      "technique_id": "T1041",
+      "technique_name": "Exfiltration Over C2 Channel",
+      "confidence": 0.85,
+      "evidence_event_ids": ["evt-005"],
+      "missing_evidence": [
+        "No process-level telemetry on SRV-DB-01 to confirm which process initiated the HTTPS transfer",
+        "Contents of the 84 MB transfer are unknown — staging or archiving artefacts not captured"
+      ],
+      "rationale": "84 MB HTTPS outbound from SRV-DB-01 to cdn-eu-files.net immediately after attacker gained access to the host. Domain mimics a CDN to evade inspection. Volume and timing are consistent with exfiltration of a database dump. Sigma rule LARGE-HTTPS-OUTBOUND matched."
+    }
+  ],
+  "sigma_rule_matches": [
+    {
+      "rule_id": "WIN-T1078-EXTERNAL-RDP",
+      "title": "External RDP Login with Service Account",
+      "matched_event_ids": ["evt-001"]
+    },
+    {
+      "rule_id": "PROC-ENCODED-PS",
+      "title": "PowerShell EncodedCommand Execution",
+      "matched_event_ids": ["evt-002"]
+    },
+    {
+      "rule_id": "LSASS-PROCDUMP",
+      "title": "LSASS Memory Access via ProcDump",
+      "matched_event_ids": ["evt-003"]
+    },
+    {
+      "rule_id": "RDP-LATERAL-MOVEMENT",
+      "title": "RDP Lateral Movement Between Internal Hosts",
+      "matched_event_ids": ["evt-004"]
+    },
+    {
+      "rule_id": "LARGE-HTTPS-OUTBOUND",
+      "title": "Anomalous Large HTTPS Outbound Transfer",
+      "matched_event_ids": ["evt-005"]
+    }
+  ]
+}
