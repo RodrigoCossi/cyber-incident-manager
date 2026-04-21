@@ -63,7 +63,7 @@ def parse(raw: dict[str, Any]) -> dict[str, Any]:
         ("user",           ["SubjectUserName", "TargetUserName", "user"]),
         ("host",           ["WorkstationName", "ComputerName", "host"]),
         ("ip_source",      ["IpAddress", "ip_source"]),
-        ("ip_destination", ["IpPort", "ip_destination"]),
+        ("ip_destination", ["ip_destination"]),
         ("process",        ["NewProcessName", "ProcessName", "process"]),
         ("domain",         ["SubjectDomainName", "TargetDomainName", "domain"]),
     ]:
