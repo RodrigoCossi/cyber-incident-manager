@@ -32,19 +32,25 @@ class OpenAIClient:
         user_message: str,
         temperature: float = 0.0,
         response_format: dict[str, str] | None = None,
+        few_shot_messages: list[dict[str, str]] | None = None,
     ) -> str:
-        """Send a chat completion and return the raw response string."""
-        # TODO: S2-B1 — add JSON schema validation of structured output
+        """Send a chat completion and return the raw response string.
+
+        few_shot_messages, if provided, are inserted between the system prompt and
+        the final user_message as alternating user/assistant turns (few-shot examples).
+        """
         kwargs: dict[str, Any] = {}
         if response_format:
             kwargs["response_format"] = response_format
 
+        messages: list[dict[str, str]] = [{"role": "system", "content": system_prompt}]
+        if few_shot_messages:
+            messages.extend(few_shot_messages)
+        messages.append({"role": "user", "content": user_message})
+
         response = self._client.chat.completions.create(
             model=self._deployment,
-            messages=[
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_message},
-            ],
+            messages=messages,
             temperature=temperature,
             **kwargs,
         )
