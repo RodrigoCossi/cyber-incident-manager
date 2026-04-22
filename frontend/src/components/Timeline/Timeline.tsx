@@ -1,15 +1,115 @@
-// TODO: S1-C3 - Build Timeline View: chronological events, MITRE color coding
 import { useEffect, useState } from "react";
 import { getTimeline, TimelineEvent } from "../../api/client";
 
-const tacticColor: Record<string, string> = {
-  "initial-access": "bg-red-800",
-  execution: "bg-orange-700",
-  "credential-access": "bg-yellow-700",
-  "lateral-movement": "bg-purple-700",
-  exfiltration: "bg-pink-800",
-  default: "bg-gray-700",
+// MITRE tactic display metadata
+const TACTIC_META: Record<string, { color: string; dot: string; label: string }> = {
+  "initial-access":    { color: "bg-red-800",    dot: "bg-red-500",    label: "Initial Access" },
+  execution:           { color: "bg-orange-700",  dot: "bg-orange-400", label: "Execution" },
+  "credential-access": { color: "bg-yellow-700",  dot: "bg-yellow-400", label: "Credential Access" },
+  "lateral-movement":  { color: "bg-purple-700",  dot: "bg-purple-400", label: "Lateral Movement" },
+  exfiltration:        { color: "bg-pink-800",     dot: "bg-pink-400",   label: "Exfiltration" },
+  persistence:         { color: "bg-teal-700",     dot: "bg-teal-400",   label: "Persistence" },
+  discovery:           { color: "bg-sky-700",      dot: "bg-sky-400",    label: "Discovery" },
+  collection:          { color: "bg-indigo-700",   dot: "bg-indigo-400", label: "Collection" },
+  "command-and-control":{ color: "bg-violet-700",  dot: "bg-violet-400", label: "C2" },
+  impact:              { color: "bg-rose-900",     dot: "bg-rose-500",   label: "Impact" },
 };
+
+const DEFAULT_META = { color: "bg-gray-700", dot: "bg-gray-500", label: "Noise" };
+
+const SEVERITY_COLOR: Record<string, string> = {
+  critical: "text-red-400 bg-red-900/40 border border-red-800",
+  high:     "text-orange-400 bg-orange-900/40 border border-orange-800",
+  medium:   "text-yellow-400 bg-yellow-900/40 border border-yellow-800",
+  low:      "text-gray-400 bg-gray-800 border border-gray-700",
+};
+
+type FilterTab = "all" | "attack" | "noise";
+
+function formatTimestamp(iso: string): { date: string; time: string } {
+  const d = new Date(iso);
+  return {
+    date: d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }),
+    time: d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }) + " UTC",
+  };
+}
+
+function ConfidenceBar({ value }: { value: number }) {
+  const pct = Math.round(value * 100);
+  const barColor =
+    value >= 0.8 ? "bg-green-500" : value >= 0.5 ? "bg-yellow-500" : "bg-red-500";
+  return (
+    <div className="flex items-center gap-2">
+      <div className="flex-1 h-1.5 bg-gray-700 rounded-full overflow-hidden">
+        <div className={`h-full rounded-full ${barColor}`} style={{ width: `${pct}%` }} />
+      </div>
+      <span className="text-xs text-gray-400 w-8 text-right">{pct}%</span>
+    </div>
+  );
+}
+
+function EventDetail({ evt }: { evt: TimelineEvent }) {
+  const tactic = evt.mitre_tactic?.toLowerCase().replace(/ /g, "-");
+  const meta = tactic ? (TACTIC_META[tactic] ?? DEFAULT_META) : DEFAULT_META;
+
+  return (
+    <div className="mt-3 pt-3 border-t border-gray-700 space-y-3 text-xs">
+      {/* MITRE classification */}
+      <div className="grid grid-cols-2 gap-x-4 gap-y-1.5">
+        <div>
+          <p className="text-gray-500 mb-0.5">Tactic</p>
+          <span className={`px-2 py-0.5 rounded text-xs ${meta.color}`}>{meta.label}</span>
+        </div>
+        <div>
+          <p className="text-gray-500 mb-0.5">Technique</p>
+          <span className="font-mono text-blue-300">{evt.mitre_technique ?? "—"}</span>
+        </div>
+        <div>
+          <p className="text-gray-500 mb-0.5">Source</p>
+          <span className="text-gray-300">{evt.source_system}</span>
+        </div>
+        <div>
+          <p className="text-gray-500 mb-0.5">Event ID</p>
+          <span className="font-mono text-gray-300">{evt.event_id}</span>
+        </div>
+      </div>
+
+      {/* Confidence */}
+      {evt.confidence !== undefined && (
+        <div>
+          <p className="text-gray-500 mb-1">Classification confidence</p>
+          <ConfidenceBar value={evt.confidence} />
+        </div>
+      )}
+
+      {/* Entities */}
+      {evt.entities && Object.keys(evt.entities).length > 0 && (
+        <div>
+          <p className="text-gray-500 mb-1">Entities</p>
+          <div className="grid grid-cols-2 gap-x-4 gap-y-0.5">
+            {Object.entries(evt.entities).map(([k, v]) => (
+              <div key={k} className="flex gap-1.5 min-w-0">
+                <span className="text-gray-500 shrink-0">{k}:</span>
+                <span className="text-gray-300 truncate font-mono">{v}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Tags */}
+      {evt.tags && evt.tags.length > 0 && (
+        <div className="flex flex-wrap gap-1">
+          {evt.tags.map((t) => (
+            <span key={t} className="px-1.5 py-0.5 bg-gray-800 border border-gray-600 rounded font-mono text-gray-300">
+              {t}
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 interface Props {
   incidentId: string;
@@ -17,77 +117,200 @@ interface Props {
 
 export default function Timeline({ incidentId }: Props) {
   const [events, setEvents] = useState<TimelineEvent[]>([]);
-  const [selected, setSelected] = useState<TimelineEvent | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [filter, setFilter] = useState<FilterTab>("all");
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     getTimeline(incidentId)
-      .then(setEvents)
+      .then((data) => {
+        // Sort chronologically
+        const sorted = [...data].sort(
+          (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
+        );
+        setEvents(sorted);
+      })
+      .catch(() => setError("Failed to load timeline events."))
       .finally(() => setLoading(false));
   }, [incidentId]);
 
-  if (loading) return <p className="text-gray-500 text-sm">Loading timeline…</p>;
+  const filtered = events.filter((e) => {
+    if (filter === "attack") return !!e.mitre_tactic;
+    if (filter === "noise") return !e.mitre_tactic;
+    return true;
+  });
+
+  const attackCount = events.filter((e) => !!e.mitre_tactic).length;
+  const noiseCount = events.length - attackCount;
+
+  // Tactic legend entries (unique tactics in display order)
+  const presentTactics = Array.from(
+    new Set(events.filter((e) => e.mitre_tactic).map((e) => e.mitre_tactic!.toLowerCase().replace(/ /g, "-")))
+  );
+
+  if (loading) {
+    return (
+      <div className="space-y-4 animate-pulse">
+        <div className="h-8 w-48 bg-gray-800 rounded" />
+        {[...Array(4)].map((_, i) => (
+          <div key={i} className="h-16 bg-gray-800 rounded" />
+        ))}
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="text-red-400 border border-red-800 rounded p-4 text-sm">{error}</div>
+    );
+  }
 
   return (
-    <div className="space-y-4">
-      <h1 className="text-2xl font-bold text-blue-400">Timeline</h1>
-      <p className="text-xs text-gray-500">Incident: {incidentId}</p>
-
-      <div className="space-y-2">
-        {events.map((evt) => {
-          const tactic = evt.mitre_tactic?.toLowerCase().replace(/ /g, "-") ?? "default";
-          const color = tacticColor[tactic] ?? tacticColor.default;
-          return (
-            <button
-              key={evt.event_id}
-              onClick={() => setSelected(evt === selected ? null : evt)}
-              className={`w-full text-left rounded p-3 border border-gray-700 hover:border-blue-500 ${
-                selected?.event_id === evt.event_id ? "border-blue-500" : ""
-              }`}
-            >
-              <div className="flex items-center gap-3 text-sm">
-                <span className="text-gray-500 w-44 shrink-0">{evt.timestamp}</span>
-                <span className={`px-2 py-0.5 rounded text-xs ${color}`}>
-                  {evt.mitre_tactic ?? evt.event_type}
-                </span>
-                <span className="text-gray-300 truncate">
-                  {evt.description ?? `${evt.source_system} — ${evt.event_type}`}
-                </span>
-                <span
-                  className={`ml-auto text-xs px-1.5 py-0.5 rounded ${
-                    evt.severity === "critical"
-                      ? "bg-red-700"
-                      : evt.severity === "high"
-                      ? "bg-orange-700"
-                      : evt.severity === "medium"
-                      ? "bg-yellow-700"
-                      : "bg-gray-700"
-                  }`}
-                >
-                  {evt.severity}
-                </span>
-              </div>
-
-              {selected?.event_id === evt.event_id && (
-                <div className="mt-3 text-xs text-gray-400 space-y-1 border-t border-gray-700 pt-2">
-                  <p><span className="text-gray-500">event_id:</span> {evt.event_id}</p>
-                  <p><span className="text-gray-500">technique:</span> {evt.mitre_technique ?? "—"}</p>
-                  <p><span className="text-gray-500">confidence:</span> {evt.confidence ?? "—"}</p>
-                  {evt.entities && (
-                    <p><span className="text-gray-500">entities:</span> {JSON.stringify(evt.entities)}</p>
-                  )}
-                  {evt.tags && evt.tags.length > 0 && (
-                    <p><span className="text-gray-500">tags:</span> {evt.tags.join(", ")}</p>
-                  )}
-                </div>
-              )}
-            </button>
-          );
-        })}
+    <div className="space-y-5">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-blue-400">Timeline</h1>
+          <p className="text-xs text-gray-500 mt-0.5">Incident {incidentId}</p>
+        </div>
+        <span className="text-xs text-gray-500">{events.length} events</span>
       </div>
 
-      {events.length === 0 && (
-        <p className="text-gray-500 text-sm">No events found. Upload logs from the Dashboard first.</p>
+      {/* Tactic legend */}
+      {presentTactics.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {presentTactics.map((t) => {
+            const m = TACTIC_META[t] ?? DEFAULT_META;
+            return (
+              <span key={t} className="flex items-center gap-1.5 text-xs text-gray-300">
+                <span className={`w-2 h-2 rounded-full ${m.dot}`} />
+                {m.label}
+              </span>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Filter tabs */}
+      <div className="flex gap-1 border-b border-gray-700 pb-0">
+        {(
+          [
+            { id: "all" as FilterTab, label: `All (${events.length})` },
+            { id: "attack" as FilterTab, label: `Attack chain (${attackCount})` },
+            { id: "noise" as FilterTab, label: `Noise (${noiseCount})` },
+          ] as const
+        ).map(({ id, label }) => (
+          <button
+            key={id}
+            onClick={() => setFilter(id)}
+            className={`px-4 py-2 text-sm border-b-2 transition-colors ${
+              filter === id
+                ? "border-blue-500 text-blue-400"
+                : "border-transparent text-gray-500 hover:text-gray-300"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {/* Timeline list */}
+      {filtered.length === 0 ? (
+        <p className="text-gray-500 text-sm">
+          No events found. Upload logs from the Dashboard first.
+        </p>
+      ) : (
+        <div className="relative">
+          {/* Vertical connector line */}
+          <div className="absolute left-[15px] top-3 bottom-3 w-px bg-gray-700" />
+
+          <div className="space-y-1">
+            {filtered.map((evt, idx) => {
+              const tactic = evt.mitre_tactic?.toLowerCase().replace(/ /g, "-");
+              const meta = tactic ? (TACTIC_META[tactic] ?? DEFAULT_META) : DEFAULT_META;
+              const isSelected = selected === evt.event_id;
+              const { date, time } = formatTimestamp(evt.timestamp);
+              const isLastInChain =
+                tactic &&
+                idx < filtered.length - 1 &&
+                !filtered[idx + 1].mitre_tactic;
+
+              return (
+                <div key={evt.event_id} className="relative pl-9">
+                  {/* Tactic dot on timeline */}
+                  <div
+                    className={`absolute left-2.5 top-4 w-2.5 h-2.5 rounded-full border-2 border-gray-950 ${meta.dot}`}
+                  />
+
+                  {/* Separator after last attack event */}
+                  {isLastInChain && (
+                    <div className="absolute left-2 -bottom-3 text-xs text-gray-600 leading-none">
+                      ···
+                    </div>
+                  )}
+
+                  <button
+                    onClick={() => setSelected(isSelected ? null : evt.event_id)}
+                    className={`w-full text-left rounded-lg border p-3 transition-colors ${
+                      isSelected
+                        ? "border-blue-500 bg-gray-900"
+                        : "border-gray-700 bg-gray-900/50 hover:border-gray-600"
+                    }`}
+                  >
+                    {/* Row */}
+                    <div className="flex items-start gap-3 text-sm">
+                      {/* Timestamp */}
+                      <div className="shrink-0 w-36 text-right">
+                        <p className="text-gray-300 font-mono text-xs leading-tight">{time}</p>
+                        <p className="text-gray-600 text-xs leading-tight">{date}</p>
+                      </div>
+
+                      {/* Tactic badge */}
+                      <span
+                        className={`shrink-0 px-2 py-0.5 rounded text-xs mt-0.5 ${meta.color}`}
+                      >
+                        {meta.label}
+                      </span>
+
+                      {/* Description */}
+                      <span className="text-gray-300 leading-snug flex-1 min-w-0">
+                        {evt.description ?? `${evt.source_system} — ${evt.event_type}`}
+                      </span>
+
+                      {/* Right: severity + confidence */}
+                      <div className="shrink-0 flex flex-col items-end gap-1">
+                        <span
+                          className={`text-xs px-1.5 py-0.5 rounded font-medium ${
+                            SEVERITY_COLOR[evt.severity] ?? SEVERITY_COLOR.low
+                          }`}
+                        >
+                          {evt.severity}
+                        </span>
+                        {evt.confidence !== undefined && (
+                          <span
+                            className={`text-xs font-mono ${
+                              evt.confidence >= 0.8
+                                ? "text-green-400"
+                                : evt.confidence >= 0.5
+                                ? "text-yellow-400"
+                                : "text-gray-500"
+                            }`}
+                          >
+                            {Math.round(evt.confidence * 100)}%
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Expanded detail */}
+                    {isSelected && <EventDetail evt={evt} />}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
       )}
     </div>
   );
