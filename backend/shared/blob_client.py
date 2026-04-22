@@ -1,6 +1,6 @@
 """
-Azure Blob Storage write client for the Ingestion Agent.
-Archives normalized UEM event batches to the raw-logs container.
+Azure Blob Storage client for the Ingestion and Correlation Agents.
+Archives normalized UEM event batches and retrieves them by correlation_id.
 """
 from __future__ import annotations
 import json
@@ -44,3 +44,44 @@ def write_batch(events: list[dict[str, Any]], correlation_id: str) -> str | None
     except Exception as exc:
         logger.warning("Blob write failed (non-fatal): %s", exc)
         return None
+
+
+def read_batch(correlation_id: str) -> list[dict[str, Any]]:
+    """Download and return the UEM event batch for a given correlation_id.
+
+    Searches raw-logs/ for a blob named {correlation_id}.json regardless
+    of the date prefix written by write_batch.
+    Returns [] if Blob Storage is unconfigured or the blob is not found.
+    """
+    if not settings.blob_connection_string:
+        logger.warning("AZURE_BLOB_CONNECTION_STRING not configured — cannot read batch")
+        return []
+
+    try:
+        from azure.storage.blob import BlobServiceClient
+
+        client = BlobServiceClient.from_connection_string(settings.blob_connection_string)
+        container = client.get_container_client(settings.blob_container_raw_logs)
+
+        target_suffix = f"/{correlation_id}.json"
+        blob_item = next(
+            (b for b in container.list_blobs(name_starts_with="raw-logs/")
+             if b.name.endswith(target_suffix)),
+            None,
+        )
+
+        if not blob_item:
+            logger.warning("No blob found for correlation_id=%s", correlation_id)
+            return []
+
+        data = container.get_blob_client(blob_item.name).download_blob().readall()
+        events = json.loads(data)
+        logger.info(
+            "Blob: read %d events for correlation_id=%s from %s",
+            len(events), correlation_id, blob_item.name,
+        )
+        return events
+
+    except Exception as exc:
+        logger.warning("Blob read failed (non-fatal): %s", exc)
+        return []
