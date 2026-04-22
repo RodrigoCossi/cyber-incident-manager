@@ -18,7 +18,8 @@
       "Bash(python -c \"import sys,json; d=json.load\\(sys.stdin\\); [print\\(k,':',v\\) for k,v in d.items\\(\\) if 'url' in k.lower\\(\\) or 'endpoint' in k.lower\\(\\) or 'uri' in k.lower\\(\\) or 'host' in k.lower\\(\\)]\")",
       "Bash(xargs wc *)",
       "Bash(python -m pytest tests/unit/ -v)",
-      "Bash(python -m pytest tests/unit/ --ignore=tests/unit/test_parsers.py -v)"
+      "Bash(python -m pytest tests/unit/ --ignore=tests/unit/test_parsers.py -v)",
+      "Bash(python -m pytest tests/unit/test_time_window.py -v)"
     ]
   }
 }
