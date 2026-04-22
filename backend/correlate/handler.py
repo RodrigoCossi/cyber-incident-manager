@@ -1,18 +1,20 @@
-"""Correlation Agent — HTTP endpoint (S2-A1).
+"""Correlation Agent — HTTP endpoint (S2-A1 + S2-A2).
 
 POST /correlate
   Body:
     correlation_id  string  required  — UUID from the Ingestion Agent
     events          array   optional  — UEM events (skip Blob lookup; useful for testing)
+    window_seconds  number  optional  — override clustering window (default 300 s)
 
   Response 200:
     correlation_id   string
-    incident_id      string   "INC-{first-8-chars-of-UUID-uppercase}"
+    incident_id      string    "INC-{first-8-chars-of-UUID-uppercase}"
     vertices_created integer
     edges_created    integer
-    chains_detected  integer  (0 until S2-A2 is implemented)
-    entity_summary   object   {label: count, ...}
-    status           string   "correlated"
+    chains_detected  integer
+    entity_summary   object    {label: count, ...}
+    chains           array     chain summaries (chain_id, chain_type, confidence, mitre_tags, …)
+    status           string    "correlated"
 """
 from __future__ import annotations
 
@@ -25,6 +27,7 @@ from shared.blob_client import read_batch
 from shared.graph_client import GraphClient
 from .entity_resolution import resolve_entities
 from .graph_builder import build_vertices, build_edges
+from .time_window import cluster_events, detect_chains, apply_chain_edges
 
 app = func.FunctionApp(http_auth_level=func.AuthLevel.FUNCTION)
 logger = logging.getLogger(__name__)
@@ -52,6 +55,7 @@ def correlate(req: func.HttpRequest) -> func.HttpResponse:
         )
 
     incident_id = f"INC-{correlation_id[:8].upper()}"
+    window_seconds: float = float(body.get("window_seconds") or 300)
 
     # --- Fetch events: request body takes priority, else Blob Storage ---
     events: list[dict] = body.get("events") or read_batch(correlation_id)
@@ -77,25 +81,44 @@ def correlate(req: func.HttpRequest) -> func.HttpResponse:
         total_entities, entity_summary,
     )
 
-    # --- S2-A1: Build Cosmos DB Gremlin graph ---
+    # --- S2-A2: Time-window clustering + rule-based chain detection ---
+    clusters = cluster_events(events, window_seconds=window_seconds)
+    chains = detect_chains(clusters)
+    logger.info(
+        "Chain detection: %d clusters → %d rule-based chains",
+        len(clusters), len(chains),
+    )
+
+    # --- S2-A1 + S2-A2: Build Cosmos DB Gremlin graph ---
     graph = GraphClient()
     try:
         vertices_created = build_vertices(entity_map, incident_id, correlation_id, graph)
         edges_created = build_edges(events, entity_map, graph)
+        # Write Chain vertices + PART_OF_CHAIN edges (S2-A2)
+        edges_created += apply_chain_edges(chains, graph, incident_id, correlation_id)
     finally:
         graph.close()
 
-    # TODO: S2-A2 — Time-window clustering, rule-based chain detection
     # TODO: S2-A3 — LLM chain-reasoning call via AI Foundry for ambiguous clusters
-    chains_detected = 0
 
     response = {
         "correlation_id": correlation_id,
         "incident_id": incident_id,
         "vertices_created": vertices_created,
         "edges_created": edges_created,
-        "chains_detected": chains_detected,
+        "chains_detected": len(chains),
         "entity_summary": entity_summary,
+        "chains": [
+            {
+                "chain_id": c.chain_id,
+                "chain_type": c.chain_type,
+                "confidence": c.confidence,
+                "rationale": c.rationale,
+                "mitre_tags": c.mitre_tags,
+                "event_ids": c.event_ids,
+            }
+            for c in chains
+        ],
         "status": "correlated",
     }
 
