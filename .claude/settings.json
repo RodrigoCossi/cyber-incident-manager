@@ -17,7 +17,8 @@
       "Bash(python -c \"import json,sys; d=json.load\\(sys.stdin\\); print\\(f'{len\\(d\\)} sigma rules loaded'\\); print\\(json.dumps\\(d[0] if d else {}, indent=2\\)\\)\")",
       "Bash(python3 -c \"import azure.search.documents; print\\(azure.search.documents.__version__\\)\")",
       "Bash(python -c \"import azure.search.documents; print\\(azure.search.documents.__version__\\)\")",
-      "Bash(python -c \"from azure.search.documents.indexes.models import VectorSearch, HnswAlgorithmConfiguration, VectorSearchProfile, SearchIndex, SearchField, SearchFieldDataType, VectorizedQuery; print\\('all imports OK'\\)\")"
+      "Bash(python -c \"from azure.search.documents.indexes.models import VectorSearch, HnswAlgorithmConfiguration, VectorSearchProfile, SearchIndex, SearchField, SearchFieldDataType, VectorizedQuery; print\\('all imports OK'\\)\")",
+      "Bash(python tests/eval/mitre_accuracy.py)"
     ]
   }
 }
