@@ -151,6 +151,53 @@ class GraphClient:
         results = self._submit(query)
         return [dict(r) for r in results]
 
+    def store_classification(self, incident_id: str, result: dict[str, Any]) -> None:
+        """Upsert a Classification vertex with the full result JSON.
+
+        Stores the MITRE classification output so downstream agents (Narrative Builder,
+        IR Assistant, Orchestrator) can retrieve it without re-running the LLM pipeline.
+        """
+        import json
+        vertex_id = f"classification-{incident_id}"
+        result_json = json.dumps(result, default=str)
+        self.upsert_vertex("Classification", {
+            "id": vertex_id,
+            "incident_id": incident_id,
+            "overall_confidence": str(result.get("overall_confidence", 0.0)),
+            "classification_timestamp": str(result.get("classification_timestamp", "")),
+            "steps_count": str(len(result.get("steps", []))),
+            "result_json": result_json,
+        })
+        logger.info(
+            "Stored classification for %s (%d steps, confidence=%.2f)",
+            incident_id,
+            len(result.get("steps", [])),
+            result.get("overall_confidence", 0.0),
+        )
+
+    def get_classification(self, incident_id: str) -> dict[str, Any] | None:
+        """Retrieve the stored Classification result for an incident.
+
+        Returns the full MitreClassificationOutput dict, or None if not found.
+        Used by the Narrative Builder (S2-B2), IR Assistant (S3-B1), and GET handler.
+        """
+        import json
+        vertex_id = f"classification-{incident_id}"
+        eid = _esc(vertex_id)
+        query = f"g.V('{eid}').elementMap()"
+        results = self._submit(query)
+        if not results:
+            return None
+        vertex = dict(results[0])
+        raw_json = str(vertex.get("result_json", ""))
+        if not raw_json:
+            return None
+        try:
+            return json.loads(raw_json)
+        except (json.JSONDecodeError, ValueError) as exc:
+            logger.warning("Failed to decode classification JSON for %s: %s", incident_id, exc)
+            return None
+
     def close(self) -> None:
         """Close the Gremlin WebSocket connection."""
         if self._client is not None:
