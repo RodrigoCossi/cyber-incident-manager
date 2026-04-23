@@ -227,8 +227,27 @@ paths:
     post:
       operationId: classifyIncident
       summary: Run Threat Analysis Agent (MITRE classification) on an incident
+      description: >
+        Runs MITRE ATT&CK classification on the incident's correlated event chain.
+        If the request body omits 'events', events are loaded from Blob Storage via
+        the graph's correlation_id (S2-B1 Cosmos DB fallback). Results are stored as
+        a Classification vertex in the graph for downstream agents to retrieve.
       parameters:
         - $ref: "#/components/parameters/IncidentId"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                events:
+                  type: array
+                  description: >
+                    UEM events to classify. If omitted, events are loaded from Blob
+                    Storage using the correlation_id stored in the incident graph.
+                  items:
+                    type: object
       responses:
         "200":
           description: MITRE classification output
@@ -240,6 +259,25 @@ paths:
           $ref: "#/components/responses/NotFound"
         "500":
           $ref: "#/components/responses/InternalError"
+    get:
+      operationId: getClassification
+      summary: Retrieve stored MITRE classification result for an incident
+      description: >
+        Returns the MITRE classification result previously stored by a POST call.
+        Used by the Narrative Builder (S2-B2), IR Assistant (S3-B1), and the
+        Orchestrator (S2-B3) to retrieve classification output without re-running
+        the LLM pipeline.
+      parameters:
+        - $ref: "#/components/parameters/IncidentId"
+      responses:
+        "200":
+          description: Stored MITRE classification output
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MitreClassificationOutput"
+        "404":
+          $ref: "#/components/responses/NotFound"
 
   /incidents/{id}/narrative:
     get:
