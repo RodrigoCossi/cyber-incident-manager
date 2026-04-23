@@ -149,6 +149,15 @@ export async function patchContainmentAction(
   );
 }
 
+// --- Classification ---
+
+export async function getClassification(incidentId: string): Promise<MitreClassificationOutput> {
+  return withMockFallback(`/incidents/${incidentId}/classify`, async () => {
+    const mod = await import("../../mock/classification.json");
+    return mod.default as unknown as MitreClassificationOutput;
+  });
+}
+
 // --- Report ---
 
 export function getReportUrl(incidentId: string): string {
@@ -217,4 +226,29 @@ export interface ContainmentAction {
   estimated_impact: string;
   rollback_procedure: string;
   status: "pending" | "approved" | "rejected";
+}
+
+export interface ClassificationStep {
+  step_id: number;
+  tactic: string;
+  technique_id: string;
+  technique_name: string;
+  confidence: number;
+  evidence_event_ids: string[];
+  missing_evidence: string[];
+  rationale: string;
+}
+
+export interface SigmaRuleMatch {
+  rule_id: string;
+  title: string;
+  matched_event_ids: string[];
+}
+
+export interface MitreClassificationOutput {
+  incident_id: string;
+  classification_timestamp: string;
+  overall_confidence: number;
+  steps: ClassificationStep[];
+  sigma_rule_matches: SigmaRuleMatch[];
 }
