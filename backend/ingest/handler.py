@@ -7,11 +7,11 @@ from shared.adx_client import write_events as adx_write_events
 from shared.blob_client import write_batch as blob_write_batch
 from ingest.parsers import parse_event
 
-app = func.FunctionApp(http_auth_level=func.AuthLevel.FUNCTION)
+bp = func.Blueprint()
 
 
-@app.function_name("ingest")
-@app.route(route="ingest", methods=["POST"])
+@bp.function_name("ingest")
+@bp.route(route="ingest", methods=["POST"])
 def ingest(req: func.HttpRequest) -> func.HttpResponse:
     """POST /ingest — Accept raw log batch, validate, normalize to UEM, write to ADX + Blob."""
     try:

@@ -3,11 +3,11 @@ import json
 import logging
 import azure.functions as func
 
-app = func.FunctionApp(http_auth_level=func.AuthLevel.FUNCTION)
+bp = func.Blueprint()
 
 
-@app.function_name("ir_assistant")
-@app.route(route="incidents/{id}/chat", methods=["POST"])
+@bp.function_name("ir_assistant")
+@bp.route(route="incidents/{id}/chat", methods=["POST"])
 def ir_assistant(req: func.HttpRequest) -> func.HttpResponse:
     """POST /incidents/{id}/chat — Send a natural-language question to the IR Assistant."""
     incident_id = req.route_params.get("id")
