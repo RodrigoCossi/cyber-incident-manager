@@ -1,6 +1,6 @@
-// TODO: S2-C2 / S3-C2 - Build IR Assistant Chat UI
-import { useState, useRef, useEffect } from "react";
-import { sendChatMessage, ChatResponse } from "../../api/client";
+import { useState, useRef, useEffect, KeyboardEvent } from "react";
+import ReactMarkdown from "react-markdown";
+import { sendChatMessage, ConversationTurn, ChatResponse } from "../../api/client";
 
 interface Message {
   role: "user" | "assistant";
@@ -20,23 +20,42 @@ const SAMPLE_QUESTIONS = [
   "What evidence is missing for the exfiltration step?",
 ];
 
+const CONFIDENCE_LABEL: Record<string, { label: string; color: string }> = {
+  high:   { label: "Confirmed",  color: "text-green-400" },
+  medium: { label: "Likely",     color: "text-amber-400" },
+  low:    { label: "Possible",   color: "text-red-400"   },
+};
+
+function confidenceTier(score: number) {
+  if (score >= 0.8) return CONFIDENCE_LABEL.high;
+  if (score >= 0.5) return CONFIDENCE_LABEL.medium;
+  return CONFIDENCE_LABEL.low;
+}
+
 export default function IrChat({ incidentId }: Props) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+  }, [messages, loading]);
+
+  function buildHistory(): ConversationTurn[] {
+    return messages.map((m) => ({ role: m.role, content: m.text }));
+  }
 
   async function send(text: string) {
-    if (!text.trim() || loading) return;
+    const trimmed = text.trim();
+    if (!trimmed || loading) return;
     setInput("");
-    setMessages((m) => [...m, { role: "user", text }]);
+    const history = buildHistory();
+    setMessages((m) => [...m, { role: "user", text: trimmed }]);
     setLoading(true);
     try {
-      const res = await sendChatMessage(incidentId, text);
+      const res = await sendChatMessage(incidentId, trimmed, history);
       setMessages((m) => [
         ...m,
         {
@@ -49,24 +68,33 @@ export default function IrChat({ incidentId }: Props) {
     } catch {
       setMessages((m) => [
         ...m,
-        { role: "assistant", text: "Error: could not reach IR Assistant." },
+        { role: "assistant", text: "**Error:** Could not reach the IR Assistant. Check that the backend is running." },
       ]);
     } finally {
       setLoading(false);
+      setTimeout(() => textareaRef.current?.focus(), 0);
+    }
+  }
+
+  function handleKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      send(input);
     }
   }
 
   return (
-    <div className="flex flex-col h-[70vh] max-w-2xl space-y-3">
-      <h1 className="text-2xl font-bold text-blue-400">IR Assistant</h1>
+    <div className="flex flex-col h-[calc(100vh-8rem)] max-w-3xl mx-auto">
+      <h1 className="text-2xl font-bold text-blue-400 mb-3">IR Assistant</h1>
 
-      {/* Sample questions */}
-      <div className="flex flex-wrap gap-2">
+      {/* Sample question chips */}
+      <div className="flex flex-wrap gap-2 mb-3">
         {SAMPLE_QUESTIONS.map((q) => (
           <button
             key={q}
             onClick={() => send(q)}
-            className="text-xs px-2 py-1 bg-gray-800 border border-gray-700 rounded hover:border-blue-500 text-gray-400"
+            disabled={loading}
+            className="text-xs px-2 py-1 bg-gray-800 border border-gray-700 rounded hover:border-blue-500 hover:text-gray-200 text-gray-400 disabled:opacity-40 transition-colors"
           >
             {q}
           </button>
@@ -74,71 +102,140 @@ export default function IrChat({ incidentId }: Props) {
       </div>
 
       {/* Message history */}
-      <div className="flex-1 overflow-y-auto border border-gray-700 rounded p-3 space-y-3 text-sm">
+      <div className="flex-1 overflow-y-auto border border-gray-700 rounded-lg p-4 space-y-4 text-sm bg-gray-900">
         {messages.length === 0 && (
-          <p className="text-gray-600 text-center mt-8">
-            Ask a question about the incident above.
-          </p>
+          <div className="flex flex-col items-center justify-center h-full text-gray-600 space-y-2">
+            <svg className="w-10 h-10 opacity-30" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5}
+                d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
+            </svg>
+            <p className="text-sm">Ask a question about the incident above</p>
+            <p className="text-xs">Shift+Enter for a new line · Enter to send</p>
+          </div>
         )}
+
         {messages.map((m, i) => (
           <div
             key={i}
             className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}
           >
+            {m.role === "assistant" && (
+              <div className="flex-shrink-0 w-7 h-7 rounded-full bg-blue-700 flex items-center justify-center text-xs font-bold mr-2 mt-0.5">
+                IR
+              </div>
+            )}
+
             <div
-              className={`max-w-[80%] rounded p-2 whitespace-pre-wrap ${
+              className={`max-w-[85%] rounded-lg px-3 py-2 ${
                 m.role === "user"
                   ? "bg-blue-800 text-white"
                   : "bg-gray-800 text-gray-200"
               }`}
             >
-              {m.text}
+              {m.role === "user" ? (
+                <p className="whitespace-pre-wrap">{m.text}</p>
+              ) : (
+                <div className="prose-sm prose-invert leading-relaxed">
+                  <ReactMarkdown
+                    components={{
+                      p: ({ children }) => (
+                        <p className="mb-2 last:mb-0">{children}</p>
+                      ),
+                      ul: ({ children }) => (
+                        <ul className="list-disc list-inside mb-2 space-y-1">{children}</ul>
+                      ),
+                      ol: ({ children }) => (
+                        <ol className="list-decimal list-inside mb-2 space-y-1">{children}</ol>
+                      ),
+                      li: ({ children }) => (
+                        <li className="text-gray-200">{children}</li>
+                      ),
+                      strong: ({ children }) => (
+                        <strong className="font-semibold text-white">{children}</strong>
+                      ),
+                      em: ({ children }) => (
+                        <em className="text-gray-300 not-italic">{children}</em>
+                      ),
+                      code: ({ children }) => (
+                        <code className="bg-gray-700 px-1 py-0.5 rounded text-xs font-mono text-blue-300">
+                          {children}
+                        </code>
+                      ),
+                      h1: ({ children }) => (
+                        <h1 className="text-base font-bold text-white mb-2">{children}</h1>
+                      ),
+                      h2: ({ children }) => (
+                        <h2 className="text-sm font-bold text-white mb-1">{children}</h2>
+                      ),
+                      h3: ({ children }) => (
+                        <h3 className="text-sm font-semibold text-gray-100 mb-1">{children}</h3>
+                      ),
+                    }}
+                  >
+                    {m.text}
+                  </ReactMarkdown>
+                </div>
+              )}
+
+              {/* Citations */}
               {m.citations && m.citations.length > 0 && (
-                <div className="mt-1 text-xs text-gray-400 border-t border-gray-700 pt-1 space-y-0.5">
+                <div className="mt-2 pt-2 border-t border-gray-700 space-y-1">
+                  <p className="text-xs text-gray-500 uppercase tracking-wide font-semibold">Evidence</p>
                   {m.citations.map((c) => (
-                    <p key={c.event_id}>
-                      <span className="text-blue-400">[{c.event_id}]</span> {c.description}
+                    <p key={c.event_id} className="text-xs text-gray-400">
+                      <span className="text-blue-400 font-mono">[{c.event_id}]</span>{" "}
+                      {c.description}
                     </p>
                   ))}
                 </div>
               )}
+
+              {/* Confidence badge */}
               {m.confidence !== undefined && (
-                <p className="text-xs text-gray-500 mt-1">
-                  Confidence: {Math.round(m.confidence * 100)}%
+                <p className={`text-xs mt-1.5 ${confidenceTier(m.confidence).color}`}>
+                  {confidenceTier(m.confidence).label} · {Math.round(m.confidence * 100)}%
                 </p>
               )}
             </div>
           </div>
         ))}
+
+        {/* Typing indicator */}
         {loading && (
-          <div className="flex justify-start">
-            <div className="bg-gray-800 rounded p-2 text-gray-400 text-sm animate-pulse">
-              Thinking…
+          <div className="flex justify-start items-center gap-2">
+            <div className="flex-shrink-0 w-7 h-7 rounded-full bg-blue-700 flex items-center justify-center text-xs font-bold">
+              IR
+            </div>
+            <div className="bg-gray-800 rounded-lg px-3 py-2 flex items-center gap-1">
+              <span className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce [animation-delay:-0.3s]" />
+              <span className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce [animation-delay:-0.15s]" />
+              <span className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce" />
             </div>
           </div>
         )}
+
         <div ref={bottomRef} />
       </div>
 
-      {/* Input */}
-      <form
-        onSubmit={(e) => { e.preventDefault(); send(input); }}
-        className="flex gap-2"
-      >
-        <input
+      {/* Input area */}
+      <div className="mt-3 flex gap-2 items-end">
+        <textarea
+          ref={textareaRef}
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="Ask about the incident…"
-          className="flex-1 bg-gray-900 border border-gray-700 rounded px-3 py-2 text-sm text-gray-200 focus:border-blue-500 outline-none"
+          onKeyDown={handleKeyDown}
+          placeholder="Ask about the incident… (Enter to send, Shift+Enter for new line)"
+          rows={2}
+          className="flex-1 resize-none bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-sm text-gray-200 focus:border-blue-500 outline-none placeholder-gray-600 leading-relaxed"
         />
         <button
-          type="submit"
-          disabled={loading}
-          className="px-4 py-2 bg-blue-700 rounded text-sm hover:bg-blue-600 disabled:opacity-50"
+          onClick={() => send(input)}
+          disabled={loading || !input.trim()}
+          className="px-4 py-2 bg-blue-700 rounded-lg text-sm font-medium hover:bg-blue-600 disabled:opacity-40 disabled:cursor-not-allowed transition-colors self-end"
         >
           Send
         </button>
-      </form>
+      </div>
     </div>
   );
 }
