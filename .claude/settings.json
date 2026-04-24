@@ -18,7 +18,14 @@
       "Bash(python3 -c \"import azure.search.documents; print\\(azure.search.documents.__version__\\)\")",
       "Bash(python -c \"import azure.search.documents; print\\(azure.search.documents.__version__\\)\")",
       "Bash(python -c \"from azure.search.documents.indexes.models import VectorSearch, HnswAlgorithmConfiguration, VectorSearchProfile, SearchIndex, SearchField, SearchFieldDataType, VectorizedQuery; print\\('all imports OK'\\)\")",
-      "Bash(python tests/eval/mitre_accuracy.py)"
+      "Bash(python tests/eval/mitre_accuracy.py)",
+      "Bash(start npm *)",
+      "Bash(curl -s http://localhost:5173)",
+      "Read(//c/Users/rcossi/AppData/Local/Temp/**)",
+      "Bash(curl -s http://localhost:5173/)",
+      "Bash(powershell -Command \"netstat -an | findstr ':7071'\")",
+      "PowerShell(Stop-Process -Name \"node\" -ErrorAction SilentlyContinue)",
+      "Read(//tmp/**)"
     ]
   }
 }
