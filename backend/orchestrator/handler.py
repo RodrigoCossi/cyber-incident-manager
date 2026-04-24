@@ -26,12 +26,12 @@ import azure.functions as func
 
 from .pipeline import run_full_pipeline
 
-app = func.FunctionApp(http_auth_level=func.AuthLevel.FUNCTION)
+bp = func.Blueprint()
 logger = logging.getLogger(__name__)
 
 
-@app.function_name("orchestrate")
-@app.route(route="orchestrate", methods=["POST"])
+@bp.function_name("orchestrate")
+@bp.route(route="orchestrate", methods=["POST"])
 def orchestrate(req: func.HttpRequest) -> func.HttpResponse:
     """POST /orchestrate — Run the full agent pipeline for a log batch."""
     try:

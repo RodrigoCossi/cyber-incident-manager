@@ -25,7 +25,7 @@ from typing import Any
 import azure.functions as func
 import jsonschema
 
-app = func.FunctionApp(http_auth_level=func.AuthLevel.FUNCTION)
+bp = func.Blueprint()
 
 logger = logging.getLogger(__name__)
 
@@ -324,8 +324,8 @@ def classify_events(
 
 # ── HTTP handlers ──────────────────────────────────────────────────────────────
 
-@app.function_name("threat_analysis")
-@app.route(route="incidents/{id}/classify", methods=["POST"])
+@bp.function_name("threat_analysis")
+@bp.route(route="incidents/{id}/classify", methods=["POST"])
 def threat_analysis(req: func.HttpRequest) -> func.HttpResponse:
     """POST /incidents/{id}/classify — Run MITRE ATT&CK classification on event chain.
 
@@ -390,8 +390,8 @@ def threat_analysis(req: func.HttpRequest) -> func.HttpResponse:
         )
 
 
-@app.function_name("threat_analysis_get")
-@app.route(route="incidents/{id}/classify", methods=["GET"])
+@bp.function_name("threat_analysis_get")
+@bp.route(route="incidents/{id}/classify", methods=["GET"])
 def threat_analysis_get(req: func.HttpRequest) -> func.HttpResponse:
     """GET /incidents/{id}/classify — Retrieve stored MITRE classification result.
 

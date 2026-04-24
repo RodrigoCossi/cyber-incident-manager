@@ -3,11 +3,11 @@ import json
 import logging
 import azure.functions as func
 
-app = func.FunctionApp(http_auth_level=func.AuthLevel.FUNCTION)
+bp = func.Blueprint()
 
 
-@app.function_name("narrative")
-@app.route(route="incidents/{id}/narrative", methods=["GET"])
+@bp.function_name("narrative")
+@bp.route(route="incidents/{id}/narrative", methods=["GET"])
 def narrative(req: func.HttpRequest) -> func.HttpResponse:
     """GET /incidents/{id}/narrative — Return auto-generated attacker narrative for an incident."""
     incident_id = req.route_params.get("id")
