@@ -1,15 +1,39 @@
-# TODO: S2-B3 - Build Orchestrator/Supervisor: sequential pipeline ingest→correlate→classify→narrate
+"""Orchestrator/Supervisor Agent — S2-B3.
+
+POST /orchestrate
+  Body:
+    correlation_id   string  required  — UUID from a prior /ingest call
+    window_seconds   number  optional  — clustering window override (default 300 s)
+
+  Response 202:
+    correlation_id   string
+    incident_id      string    set once correlation completes
+    pipeline_status  object    {ingest, correlate, classify, narrate} each "idle|running|done|error"
+    timing_ms        object    {correlate, classify, narrate, total} in milliseconds
+    chains_detected  integer
+    events_processed integer
+    status           string    "completed" | "failed"
+
+  Response 400:  missing / invalid body
+  Response 500:  pipeline step failed after all retries
+"""
+from __future__ import annotations
+
 import json
 import logging
+
 import azure.functions as func
 
+from .pipeline import run_full_pipeline
+
 app = func.FunctionApp(http_auth_level=func.AuthLevel.FUNCTION)
+logger = logging.getLogger(__name__)
 
 
 @app.function_name("orchestrate")
 @app.route(route="orchestrate", methods=["POST"])
 def orchestrate(req: func.HttpRequest) -> func.HttpResponse:
-    """POST /orchestrate — Trigger the full agent pipeline for a log batch."""
+    """POST /orchestrate — Run the full agent pipeline for a log batch."""
     try:
         body = req.get_json()
     except ValueError:
@@ -27,26 +51,43 @@ def orchestrate(req: func.HttpRequest) -> func.HttpResponse:
             mimetype="application/json",
         )
 
-    # TODO: S2-B3 — Step 1: trigger correlate function
-    # TODO: S2-B3 — Step 2: trigger threat_analysis function
-    # TODO: S2-B3 — Step 3: trigger narrative function
-    # TODO: S2-B3 — Implement retry logic and status tracking per step
+    window_seconds: float = float(body.get("window_seconds") or 300)
 
-    response = {
-        "correlation_id": correlation_id,
-        "pipeline_status": {
-            "ingest": "completed",
-            "correlate": "pending",
-            "classify": "pending",
-            "narrate": "pending",
-        },
-        "incident_id": None,
-        "status": "not_implemented",
-    }
+    logger.info("Orchestrator started for correlation_id=%s", correlation_id)
 
-    logging.info("Orchestrator stub called for correlation_id=%s", correlation_id)
-    return func.HttpResponse(
-        json.dumps(response),
-        status_code=501,
-        mimetype="application/json",
-    )
+    try:
+        result = run_full_pipeline(correlation_id, window_seconds=window_seconds)
+        logger.info(
+            "Orchestrator completed: incident=%s total_ms=%d",
+            result.get("incident_id"),
+            result.get("timing_ms", {}).get("total", 0),
+        )
+        return func.HttpResponse(
+            json.dumps(result),
+            status_code=202,
+            mimetype="application/json",
+        )
+    except ValueError as exc:
+        # No events found — ingest must run first
+        logger.warning("Orchestrator: no events for correlation_id=%s: %s", correlation_id, exc)
+        return func.HttpResponse(
+            json.dumps({"error": str(exc)}),
+            status_code=404,
+            mimetype="application/json",
+        )
+    except RuntimeError as exc:
+        # Pipeline step failed after retries
+        logger.error("Orchestrator pipeline failed for correlation_id=%s: %s", correlation_id, exc)
+        return func.HttpResponse(
+            json.dumps({"error": str(exc), "status": "failed", "correlation_id": correlation_id}),
+            status_code=500,
+            mimetype="application/json",
+        )
+    except Exception as exc:
+        logger.exception("Orchestrator unexpected error for correlation_id=%s", correlation_id)
+        return func.HttpResponse(
+            json.dumps({"error": str(exc), "status": "failed", "correlation_id": correlation_id}),
+            status_code=500,
+            mimetype="application/json",
+        )
+
