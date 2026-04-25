@@ -23,18 +23,20 @@ def ingest(req: func.HttpRequest) -> func.HttpResponse:
             mimetype="application/json",
         )
 
-    if not isinstance(body, list):
+    if not isinstance(body, dict) or not isinstance(body.get("events"), list):
         return func.HttpResponse(
-            json.dumps({"error": "Expected a JSON array of raw log events"}),
+            json.dumps({"error": "Request body must be a JSON object with 'source_system' and 'events' fields"}),
             status_code=400,
             mimetype="application/json",
         )
+
+    raw_events: list = body["events"]
 
     # --- S1-A4: Apply source-specific parsers to map raw logs to UEM schema ---
     normalized: list[dict] = []
     parse_errors: list[dict] = []
 
-    for i, raw_event in enumerate(body):
+    for i, raw_event in enumerate(raw_events):
         try:
             if not isinstance(raw_event, dict):
                 raise ValueError(f"Event at index {i} is not a JSON object (got {type(raw_event).__name__})")
@@ -61,7 +63,7 @@ def ingest(req: func.HttpRequest) -> func.HttpResponse:
     total_rejected = len(parse_errors) + len(validation_errors)
     response = {
         "correlation_id": correlation_id,
-        "events_received": len(body),
+        "events_received": len(raw_events),
         "events_normalized": len(accepted_events),
         "rejected": total_rejected,
         "parse_errors": parse_errors,

@@ -25,7 +25,8 @@
       "Bash(python -m pytest tests/unit --ignore=tests/unit/test_parsers.py -v --tb=short)",
       "Bash(python -m pytest tests/unit/test_narrative.py -v)",
       "Bash(python -m pytest tests/unit/ -v --tb=short)",
-      "Bash(python -m pytest tests/unit/ -v --ignore=tests/unit/test_parsers.py --tb=short)"
+      "Bash(python -m pytest tests/unit/ -v --ignore=tests/unit/test_parsers.py --tb=short)",
+      "Bash(python -m pytest tests/integration/test_pipeline_e2e.py -v --tb=short)"
     ]
   }
 }
