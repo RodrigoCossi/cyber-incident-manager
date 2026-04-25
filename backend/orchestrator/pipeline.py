@@ -10,6 +10,9 @@ Sequential supervisor that drives the full incident-analysis pipeline:
 Steps 3 and 4 call external LLMs and are wrapped with exponential-backoff retry
 (max 2 retries → 3 total attempts). Step 2 is deterministic and not retried.
 
+After every stage transition, _persist_status() writes the current PipelineStatusMap
+to Cosmos DB so that GET /ingest/status/{correlationId} returns live progress.
+
 All public functions accept injectable dependencies (clients, graph) so tests
 can mock them without live Azure resources.
 
@@ -71,6 +74,37 @@ def _with_retry(
     raise RuntimeError(
         f"Step '{step_name}' failed after {max_retries + 1} attempt(s): {last_exc}"
     ) from last_exc
+
+
+# ---------------------------------------------------------------------------
+# Status persistence
+# ---------------------------------------------------------------------------
+
+def _persist_status(
+    correlation_id: str,
+    status_map: dict[str, str],
+    *,
+    _graph: Any = None,
+) -> None:
+    """Write the current PipelineStatusMap to Cosmos DB (non-fatal).
+
+    Injectable _graph for unit testing without live Azure resources.
+    """
+    try:
+        if _graph is not None:
+            _graph.store_pipeline_status(correlation_id, status_map)
+            return
+        from shared.graph_client import GraphClient
+        graph = GraphClient()
+        try:
+            graph.store_pipeline_status(correlation_id, status_map)
+        finally:
+            graph.close()
+    except Exception as exc:
+        logger.warning(
+            "Failed to persist pipeline status for %s (non-fatal): %s",
+            correlation_id, exc,
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -271,26 +305,33 @@ def run_full_pipeline(
     incident_id: str | None = None
     pipeline_start = time.monotonic()
 
+    # Publish initial state so the status endpoint returns something immediately.
+    _persist_status(correlation_id, pipeline_status)
+
     # --- Step 1: Load events ---
     if events is None:
         events = load_events(correlation_id)  # raises ValueError if empty
 
     # --- Step 2: Correlate ---
     pipeline_status["correlate"] = "running"
+    _persist_status(correlation_id, pipeline_status)
     t0 = time.monotonic()
     try:
         correlate_result = run_correlate(correlation_id, events, window_seconds=window_seconds)
         incident_id = correlate_result["incident_id"]
         timing_ms["correlate"] = int((time.monotonic() - t0) * 1000)
         pipeline_status["correlate"] = "done"
+        _persist_status(correlation_id, pipeline_status)
     except Exception as exc:
         pipeline_status["correlate"] = "error"
         timing_ms["correlate"] = int((time.monotonic() - t0) * 1000)
         timing_ms["total"] = int((time.monotonic() - pipeline_start) * 1000)
+        _persist_status(correlation_id, pipeline_status)
         raise RuntimeError(f"Correlate step failed: {exc}") from exc
 
     # --- Step 3: Classify (with retry) ---
     pipeline_status["classify"] = "running"
+    _persist_status(correlation_id, pipeline_status)
     t0 = time.monotonic()
     try:
         classification = _with_retry(
@@ -299,14 +340,17 @@ def run_full_pipeline(
         )
         timing_ms["classify"] = int((time.monotonic() - t0) * 1000)
         pipeline_status["classify"] = "done"
+        _persist_status(correlation_id, pipeline_status)
     except RuntimeError as exc:
         pipeline_status["classify"] = "error"
         timing_ms["classify"] = int((time.monotonic() - t0) * 1000)
         timing_ms["total"] = int((time.monotonic() - pipeline_start) * 1000)
+        _persist_status(correlation_id, pipeline_status)
         raise RuntimeError(f"Classify step failed: {exc}") from exc
 
     # --- Step 4: Narrate (with retry) ---
     pipeline_status["narrate"] = "running"
+    _persist_status(correlation_id, pipeline_status)
     t0 = time.monotonic()
     try:
         _with_retry(
@@ -315,10 +359,12 @@ def run_full_pipeline(
         )
         timing_ms["narrate"] = int((time.monotonic() - t0) * 1000)
         pipeline_status["narrate"] = "done"
+        _persist_status(correlation_id, pipeline_status)
     except RuntimeError as exc:
         pipeline_status["narrate"] = "error"
         timing_ms["narrate"] = int((time.monotonic() - t0) * 1000)
         timing_ms["total"] = int((time.monotonic() - pipeline_start) * 1000)
+        _persist_status(correlation_id, pipeline_status)
         raise RuntimeError(f"Narrate step failed: {exc}") from exc
 
     timing_ms["total"] = int((time.monotonic() - pipeline_start) * 1000)

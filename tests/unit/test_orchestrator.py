@@ -9,6 +9,7 @@ import pytest
 
 from backend.orchestrator.pipeline import (
     _with_retry,
+    _persist_status,
     load_events,
     run_correlate,
     run_classify,
@@ -341,8 +342,113 @@ class TestRunFullPipeline:
         with patch("backend.orchestrator.pipeline.load_events", m["mock_load"]), \
              patch("backend.orchestrator.pipeline.run_correlate", m["mock_correlate"]), \
              patch("backend.orchestrator.pipeline.run_classify", m["mock_classify"]), \
-             patch("backend.orchestrator.pipeline.run_narrate", m["mock_narrate"]):
+             patch("backend.orchestrator.pipeline.run_narrate", m["mock_narrate"]), \
+             patch("backend.orchestrator.pipeline._persist_status"):
             result = run_full_pipeline(_CORRELATION_ID)
         for key in ("correlate", "classify", "narrate", "total"):
             assert key in result["timing_ms"], f"Missing timing key: {key}"
             assert isinstance(result["timing_ms"][key], int)
+
+
+# ---------------------------------------------------------------------------
+# _persist_status
+# ---------------------------------------------------------------------------
+
+class TestPersistStatus:
+
+    def test_calls_graph_store(self):
+        mock_graph = MagicMock()
+        status = {"ingest": "done", "correlate": "running", "classify": "idle", "narrate": "idle"}
+        _persist_status(_CORRELATION_ID, status, _graph=mock_graph)
+        mock_graph.store_pipeline_status.assert_called_once_with(_CORRELATION_ID, status)
+
+    def test_non_fatal_on_graph_failure(self):
+        mock_graph = MagicMock()
+        mock_graph.store_pipeline_status.side_effect = Exception("Cosmos DB unavailable")
+        status = {"ingest": "done", "correlate": "idle", "classify": "idle", "narrate": "idle"}
+        _persist_status(_CORRELATION_ID, status, _graph=mock_graph)  # must not raise
+
+
+# ---------------------------------------------------------------------------
+# run_full_pipeline — status persistence calls
+# ---------------------------------------------------------------------------
+
+class TestRunFullPipelineStatusPersistence:
+
+    def _make_mocks(self):
+        return {
+            "mock_load": MagicMock(return_value=[_UEM_EVENT]),
+            "mock_correlate": MagicMock(return_value={
+                "incident_id": _INCIDENT_ID,
+                "vertices_created": 5,
+                "edges_created": 3,
+                "chains_detected": 1,
+                "llm_chains_detected": 0,
+                "entity_summary": {},
+                "events_processed": 1,
+            }),
+            "mock_classify": MagicMock(return_value=_CLASSIFICATION),
+            "mock_narrate": MagicMock(return_value=_NARRATIVE),
+        }
+
+    def test_persist_called_seven_times_on_success(self):
+        """initial + (running+done) × 3 stages = 7 calls on a clean run."""
+        m = self._make_mocks()
+        with patch("backend.orchestrator.pipeline.load_events", m["mock_load"]), \
+             patch("backend.orchestrator.pipeline.run_correlate", m["mock_correlate"]), \
+             patch("backend.orchestrator.pipeline.run_classify", m["mock_classify"]), \
+             patch("backend.orchestrator.pipeline.run_narrate", m["mock_narrate"]), \
+             patch("backend.orchestrator.pipeline._persist_status") as mock_persist:
+            run_full_pipeline(_CORRELATION_ID)
+        assert mock_persist.call_count == 7
+
+    def test_persist_records_error_on_correlate_failure(self):
+        m = self._make_mocks()
+        m["mock_correlate"].side_effect = RuntimeError("Gremlin down")
+        captured: list[dict] = []
+
+        def capture(cid, status_map, **_):
+            captured.append(dict(status_map))
+
+        with patch("backend.orchestrator.pipeline.load_events", m["mock_load"]), \
+             patch("backend.orchestrator.pipeline.run_correlate", m["mock_correlate"]), \
+             patch("backend.orchestrator.pipeline._persist_status", side_effect=capture):
+            with pytest.raises(RuntimeError):
+                run_full_pipeline(_CORRELATION_ID)
+
+        # Last persisted state must show correlate=error
+        assert captured[-1]["correlate"] == "error"
+
+    def test_persist_records_error_on_classify_failure(self):
+        m = self._make_mocks()
+        m["mock_classify"].side_effect = RuntimeError("OpenAI down")
+        captured: list[dict] = []
+
+        def capture(cid, status_map, **_):
+            captured.append(dict(status_map))
+
+        with patch("backend.orchestrator.pipeline.load_events", m["mock_load"]), \
+             patch("backend.orchestrator.pipeline.run_correlate", m["mock_correlate"]), \
+             patch("backend.orchestrator.pipeline.run_classify", m["mock_classify"]), \
+             patch("backend.orchestrator.pipeline._persist_status", side_effect=capture):
+            with pytest.raises(RuntimeError):
+                run_full_pipeline(_CORRELATION_ID)
+
+        assert captured[-1]["classify"] == "error"
+
+    def test_final_persisted_status_all_done_on_success(self):
+        m = self._make_mocks()
+        captured: list[dict] = []
+
+        def capture(cid, status_map, **_):
+            captured.append(dict(status_map))
+
+        with patch("backend.orchestrator.pipeline.load_events", m["mock_load"]), \
+             patch("backend.orchestrator.pipeline.run_correlate", m["mock_correlate"]), \
+             patch("backend.orchestrator.pipeline.run_classify", m["mock_classify"]), \
+             patch("backend.orchestrator.pipeline.run_narrate", m["mock_narrate"]), \
+             patch("backend.orchestrator.pipeline._persist_status", side_effect=capture):
+            run_full_pipeline(_CORRELATION_ID)
+
+        final = captured[-1]
+        assert final == {"ingest": "done", "correlate": "done", "classify": "done", "narrate": "done"}
