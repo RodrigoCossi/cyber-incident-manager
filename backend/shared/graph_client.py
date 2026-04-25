@@ -272,6 +272,18 @@ class GraphClient:
             logger.warning("Failed to decode pipeline status JSON for %s: %s", correlation_id, exc)
             return None
 
+    def get_correlation_id(self, incident_id: str) -> str | None:
+        """Return the correlation_id stored on any vertex tagged with incident_id.
+
+        Used by the timeline handler to map incident_id → correlation_id so it
+        can load raw UEM events from Blob Storage via read_batch(correlation_id).
+        Returns None if no vertex with that incident_id is found.
+        """
+        eid = _esc(incident_id)
+        query = f"g.V().has('incident_id','{eid}').values('correlation_id').limit(1)"
+        results = self._submit(query)
+        return str(results[0]) if results else None
+
     def close(self) -> None:
         """Close the Gremlin WebSocket connection."""
         if self._client is not None:
