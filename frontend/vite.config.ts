@@ -7,7 +7,13 @@ export default defineConfig({
     port: 5173,
     proxy: {
       "/ingest": "http://localhost:7071",
-      "/incidents": "http://localhost:7071",
+      "/incidents": {
+        target: "http://localhost:7071",
+        // Serve index.html for browser navigation requests so React Router handles the route
+        bypass: (req) => {
+          if (req.headers.accept?.includes("text/html")) return "/index.html";
+        },
+      },
       "/orchestrate": "http://localhost:7071",
     },
   },

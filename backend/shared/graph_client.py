@@ -198,6 +198,42 @@ class GraphClient:
             logger.warning("Failed to decode classification JSON for %s: %s", incident_id, exc)
             return None
 
+    def store_narrative(self, incident_id: str, narrative: dict[str, Any]) -> None:
+        """Upsert a Narrative vertex with the full generated report JSON.
+
+        Caches the result so repeated GET calls return instantly without re-invoking the LLM.
+        """
+        import json
+        vertex_id = f"narrative-{incident_id}"
+        self.upsert_vertex("Narrative", {
+            "id": vertex_id,
+            "incident_id": incident_id,
+            "generated_at": str(narrative.get("generated_at", "")),
+            "result_json": json.dumps(narrative, default=str),
+        })
+        logger.info("Stored narrative for %s", incident_id)
+
+    def get_narrative(self, incident_id: str) -> dict[str, Any] | None:
+        """Retrieve the cached Narrative for an incident.
+
+        Returns the full NarrativeResponse dict, or None if not yet generated.
+        """
+        import json
+        eid = _esc(f"narrative-{incident_id}")
+        query = f"g.V('{eid}').elementMap()"
+        results = self._submit(query)
+        if not results:
+            return None
+        vertex = dict(results[0])
+        raw_json = str(vertex.get("result_json", ""))
+        if not raw_json:
+            return None
+        try:
+            return json.loads(raw_json)
+        except (json.JSONDecodeError, ValueError) as exc:
+            logger.warning("Failed to decode narrative JSON for %s: %s", incident_id, exc)
+            return None
+
     def store_pipeline_status(self, correlation_id: str, status_map: dict[str, str]) -> None:
         """Upsert a PipelineStatus vertex keyed on correlation_id.
 

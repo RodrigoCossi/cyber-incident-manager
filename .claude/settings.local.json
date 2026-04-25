@@ -22,7 +22,10 @@
       "Bash(python -m pytest tests/unit/test_time_window.py -v)",
       "Bash(python -m pytest tests/unit/test_threat_analysis.py -v)",
       "Bash(python -m pytest tests/unit -v --tb=short)",
-      "Bash(python -m pytest tests/unit --ignore=tests/unit/test_parsers.py -v --tb=short)"
+      "Bash(python -m pytest tests/unit --ignore=tests/unit/test_parsers.py -v --tb=short)",
+      "Bash(python -m pytest tests/unit/test_narrative.py -v)",
+      "Bash(python -m pytest tests/unit/ -v --tb=short)",
+      "Bash(python -m pytest tests/unit/ -v --ignore=tests/unit/test_parsers.py --tb=short)"
     ]
   }
 }
