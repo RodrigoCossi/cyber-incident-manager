@@ -7,11 +7,11 @@ from shared.adx_client import write_events as adx_write_events
 from shared.blob_client import write_batch as blob_write_batch
 from ingest.parsers import parse_event
 
-app = func.FunctionApp(http_auth_level=func.AuthLevel.FUNCTION)
+bp = func.Blueprint()
 
 
-@app.function_name("ingest")
-@app.route(route="ingest", methods=["POST"])
+@bp.function_name("ingest")
+@bp.route(route="ingest", methods=["POST"])
 def ingest(req: func.HttpRequest) -> func.HttpResponse:
     """POST /ingest — Accept raw log batch, validate, normalize to UEM, write to ADX + Blob."""
     try:
@@ -77,5 +77,38 @@ def ingest(req: func.HttpRequest) -> func.HttpResponse:
     return func.HttpResponse(
         json.dumps(response),
         status_code=202,
+        mimetype="application/json",
+    )
+
+
+@bp.function_name("ingest_status")
+@bp.route(route="ingest/status/{correlationId}", methods=["GET"])
+def ingest_status(req: func.HttpRequest) -> func.HttpResponse:
+    """GET /ingest/status/{correlationId} — Poll pipeline processing status.
+
+    Returns the current PipelineStatusMap for the given correlation_id.
+    The frontend polls this at 1.5 s intervals until all stages reach
+    "done" or any stage reaches "error".
+    """
+    correlation_id = req.route_params.get("correlationId")
+
+    from shared.graph_client import GraphClient
+    graph = GraphClient()
+    try:
+        status = graph.get_pipeline_status(correlation_id)
+    finally:
+        graph.close()
+
+    if status is None:
+        return func.HttpResponse(
+            json.dumps({"error": f"No pipeline status found for correlationId={correlation_id!r}. "
+                        "The pipeline may not have started yet."}),
+            status_code=404,
+            mimetype="application/json",
+        )
+
+    return func.HttpResponse(
+        json.dumps(status),
+        status_code=200,
         mimetype="application/json",
     )

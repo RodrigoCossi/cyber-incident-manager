@@ -3,11 +3,11 @@ import json
 import logging
 import azure.functions as func
 
-app = func.FunctionApp(http_auth_level=func.AuthLevel.FUNCTION)
+bp = func.Blueprint()
 
 
-@app.function_name("containment_get")
-@app.route(route="incidents/{id}/containment", methods=["GET"])
+@bp.function_name("containment_get")
+@bp.route(route="incidents/{id}/containment", methods=["GET"])
 def containment_get(req: func.HttpRequest) -> func.HttpResponse:
     """GET /incidents/{id}/containment — Retrieve the generated containment plan."""
     incident_id = req.route_params.get("id")
@@ -31,8 +31,8 @@ def containment_get(req: func.HttpRequest) -> func.HttpResponse:
     )
 
 
-@app.function_name("containment_patch")
-@app.route(route="incidents/{id}/containment", methods=["PATCH"])
+@bp.function_name("containment_patch")
+@bp.route(route="incidents/{id}/containment", methods=["PATCH"])
 def containment_patch(req: func.HttpRequest) -> func.HttpResponse:
     """PATCH /incidents/{id}/containment — Approve or reject a containment action."""
     incident_id = req.route_params.get("id")
