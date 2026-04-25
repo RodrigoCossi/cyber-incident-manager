@@ -10,6 +10,10 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
     ...init,
   });
   if (!res.ok) throw new Error(`API error ${res.status}: ${path}`);
+  const contentType = res.headers.get("Content-Type") ?? "";
+  if (!contentType.includes("application/json")) {
+    throw new Error(`Non-JSON response (${contentType}) from ${path}`);
+  }
   return res.json() as Promise<T>;
 }
 
