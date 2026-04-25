@@ -85,6 +85,34 @@ export async function getPipelineStatus(correlationId: string): Promise<Pipeline
   return withMockFallback(`/ingest/status/${correlationId}`, () => _mockPipelineStatus(correlationId));
 }
 
+// --- Orchestrate ---
+
+export interface OrchestrateResponse {
+  correlation_id: string;
+  incident_id: string;
+  pipeline_status: PipelineStatusMap;
+  timing_ms: Record<string, number>;
+  chains_detected: number;
+  events_processed: number;
+  status: string;
+}
+
+export async function orchestrate(correlationId: string): Promise<OrchestrateResponse> {
+  return withMockFallback(
+    "/orchestrate",
+    () => ({
+      correlation_id: correlationId,
+      incident_id: "INC-" + correlationId.substring(0, 8).toUpperCase(),
+      pipeline_status: { ingest: "done", correlate: "done", classify: "done", narrate: "done" },
+      timing_ms: {},
+      chains_detected: 5,
+      events_processed: 20,
+      status: "completed",
+    }),
+    { method: "POST", body: JSON.stringify({ correlation_id: correlationId }) }
+  );
+}
+
 // --- Timeline ---
 
 export async function getTimeline(incidentId: string): Promise<TimelineEvent[]> {

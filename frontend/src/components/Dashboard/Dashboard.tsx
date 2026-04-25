@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { ingestLogs } from "../../api/client";
+import { ingestLogs, orchestrate } from "../../api/client";
 import { usePipelineStatus, INITIAL_STATUS } from "../../hooks/usePipelineStatus";
 import demoEvents from "../../mock/demo-events.json";
 
@@ -26,7 +26,11 @@ const STEP_ICON: Record<string, string> = {
   error: "✗",
 };
 
-export default function Dashboard() {
+interface DashboardProps {
+  onIncidentReady: (incidentId: string) => void;
+}
+
+export default function Dashboard({ onIncidentReady }: DashboardProps) {
   const [correlationId, setCorrelationId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -41,6 +45,15 @@ export default function Dashboard() {
     try {
       const result = await ingestLogs({ source_system: sourceSystem, events });
       setCorrelationId(result.correlation_id);
+
+      // Derive incident_id immediately (deterministic) so nav links update without waiting for pipeline.
+      const incidentId = "INC-" + result.correlation_id.substring(0, 8).toUpperCase();
+      onIncidentReady(incidentId);
+
+      // Fire-and-forget: start the analysis pipeline. Status polling handles progress display.
+      orchestrate(result.correlation_id).catch((err) => {
+        console.warn("orchestrate call failed (pipeline may still run server-side):", err);
+      });
     } catch (err) {
       setError(String(err));
     } finally {
