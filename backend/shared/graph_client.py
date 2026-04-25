@@ -234,6 +234,44 @@ class GraphClient:
             logger.warning("Failed to decode narrative JSON for %s: %s", incident_id, exc)
             return None
 
+    def store_pipeline_status(self, correlation_id: str, status_map: dict[str, str]) -> None:
+        """Upsert a PipelineStatus vertex keyed on correlation_id.
+
+        Called by the Orchestrator after each stage transition so the
+        GET /ingest/status/{correlationId} endpoint can return live progress.
+        """
+        import json
+        vertex_id = f"pipeline-status-{correlation_id}"
+        self.upsert_vertex("PipelineStatus", {
+            "id": vertex_id,
+            "correlation_id": correlation_id,
+            "status_json": json.dumps(status_map),
+        })
+        logger.info("Stored pipeline status for %s: %s", correlation_id, status_map)
+
+    def get_pipeline_status(self, correlation_id: str) -> dict[str, str] | None:
+        """Retrieve the current pipeline status for a correlation_id.
+
+        Returns a PipelineStatusMap dict, or None if no status record exists yet.
+        Used by GET /ingest/status/{correlationId}.
+        """
+        import json
+        vertex_id = f"pipeline-status-{correlation_id}"
+        eid = _esc(vertex_id)
+        query = f"g.V('{eid}').elementMap()"
+        results = self._submit(query)
+        if not results:
+            return None
+        vertex = dict(results[0])
+        raw_json = str(vertex.get("status_json", ""))
+        if not raw_json:
+            return None
+        try:
+            return json.loads(raw_json)
+        except (json.JSONDecodeError, ValueError) as exc:
+            logger.warning("Failed to decode pipeline status JSON for %s: %s", correlation_id, exc)
+            return None
+
     def close(self) -> None:
         """Close the Gremlin WebSocket connection."""
         if self._client is not None:

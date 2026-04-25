@@ -32,12 +32,12 @@ from .entity_resolution import resolve_entities
 from .graph_builder import build_vertices, build_edges
 from .time_window import cluster_events, detect_chains, apply_chain_edges
 
-app = func.FunctionApp(http_auth_level=func.AuthLevel.FUNCTION)
+bp = func.Blueprint()
 logger = logging.getLogger(__name__)
 
 
-@app.function_name("correlate")
-@app.route(route="correlate", methods=["POST"])
+@bp.function_name("correlate")
+@bp.route(route="correlate", methods=["POST"])
 def correlate(req: func.HttpRequest) -> func.HttpResponse:
     """POST /correlate — Entity resolution, graph building, and chain detection."""
     try:

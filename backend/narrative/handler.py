@@ -21,7 +21,7 @@ from typing import Any
 
 import azure.functions as func
 
-app = func.FunctionApp(http_auth_level=func.AuthLevel.FUNCTION)
+bp = func.Blueprint()
 
 logger = logging.getLogger(__name__)
 
@@ -108,8 +108,8 @@ def generate_narrative(
 
 # ── HTTP handler ───────────────────────────────────────────────────────────────
 
-@app.function_name("narrative")
-@app.route(route="incidents/{id}/narrative", methods=["GET"])
+@bp.function_name("narrative")
+@bp.route(route="incidents/{id}/narrative", methods=["GET"])
 def narrative(req: func.HttpRequest) -> func.HttpResponse:
     """GET /incidents/{id}/narrative — Return auto-generated attacker narrative."""
     incident_id = req.route_params.get("id", "unknown")
