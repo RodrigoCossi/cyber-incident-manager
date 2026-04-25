@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Routes, Route, NavLink } from "react-router-dom";
 import Dashboard from "./components/Dashboard/Dashboard";
 import Timeline from "./components/Timeline/Timeline";
@@ -6,18 +7,20 @@ import IrChat from "./components/IrChat/IrChat";
 import ContainmentPanel from "./components/ContainmentPanel/ContainmentPanel";
 import ReportDownload from "./components/ReportDownload/ReportDownload";
 
-const DEMO_INCIDENT_ID = "INC-DEMO-001";
-
-const navItems = [
-  { path: "/", label: "Dashboard" },
-  { path: `/incidents/${DEMO_INCIDENT_ID}/timeline`, label: "Timeline" },
-  { path: `/incidents/${DEMO_INCIDENT_ID}/heatmap`, label: "MITRE Heatmap" },
-  { path: `/incidents/${DEMO_INCIDENT_ID}/chat`, label: "IR Assistant" },
-  { path: `/incidents/${DEMO_INCIDENT_ID}/containment`, label: "Containment" },
-  { path: `/incidents/${DEMO_INCIDENT_ID}/report`, label: "Report" },
-];
+const FALLBACK_INCIDENT_ID = "INC-DEMO-001";
 
 export default function App() {
+  const [activeIncidentId, setActiveIncidentId] = useState(FALLBACK_INCIDENT_ID);
+
+  const navItems = [
+    { path: "/", label: "Dashboard" },
+    { path: `/incidents/${activeIncidentId}/timeline`, label: "Timeline" },
+    { path: `/incidents/${activeIncidentId}/heatmap`, label: "MITRE Heatmap" },
+    { path: `/incidents/${activeIncidentId}/chat`, label: "IR Assistant" },
+    { path: `/incidents/${activeIncidentId}/containment`, label: "Containment" },
+    { path: `/incidents/${activeIncidentId}/report`, label: "Report" },
+  ];
+
   return (
     <div className="min-h-screen bg-gray-950 text-gray-100 font-mono">
       <nav className="bg-gray-900 border-b border-gray-700 px-6 py-3 flex gap-6 text-sm">
@@ -38,12 +41,12 @@ export default function App() {
 
       <main className="p-6">
         <Routes>
-          <Route path="/" element={<Dashboard />} />
-          <Route path="/incidents/:id/timeline" element={<Timeline incidentId={DEMO_INCIDENT_ID} />} />
-          <Route path="/incidents/:id/heatmap" element={<MitreHeatmap incidentId={DEMO_INCIDENT_ID} />} />
-          <Route path="/incidents/:id/chat" element={<IrChat incidentId={DEMO_INCIDENT_ID} />} />
-          <Route path="/incidents/:id/containment" element={<ContainmentPanel incidentId={DEMO_INCIDENT_ID} />} />
-          <Route path="/incidents/:id/report" element={<ReportDownload incidentId={DEMO_INCIDENT_ID} />} />
+          <Route path="/" element={<Dashboard onIncidentReady={setActiveIncidentId} />} />
+          <Route path="/incidents/:id/timeline" element={<Timeline incidentId={activeIncidentId} />} />
+          <Route path="/incidents/:id/heatmap" element={<MitreHeatmap incidentId={activeIncidentId} />} />
+          <Route path="/incidents/:id/chat" element={<IrChat incidentId={activeIncidentId} />} />
+          <Route path="/incidents/:id/containment" element={<ContainmentPanel incidentId={activeIncidentId} />} />
+          <Route path="/incidents/:id/report" element={<ReportDownload incidentId={activeIncidentId} />} />
         </Routes>
       </main>
     </div>
