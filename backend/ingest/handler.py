@@ -61,7 +61,8 @@ def ingest(req: func.HttpRequest) -> func.HttpResponse:
     total_rejected = len(parse_errors) + len(validation_errors)
     response = {
         "correlation_id": correlation_id,
-        "accepted": len(accepted_events),
+        "events_received": len(body),
+        "events_normalized": len(accepted_events),
         "rejected": total_rejected,
         "parse_errors": parse_errors,
         "validation_errors": validation_errors,

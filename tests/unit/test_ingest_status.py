@@ -43,7 +43,7 @@ class TestIngestStatusEndpoint:
         mock_graph = MagicMock()
         mock_graph.get_pipeline_status.return_value = _STATUS_ALL_DONE
 
-        with patch("backend.ingest.handler.GraphClient", return_value=mock_graph):
+        with patch("shared.graph_client.GraphClient", return_value=mock_graph):
             response = ingest_status(_make_request(_CORRELATION_ID))
 
         assert response.status_code == 200
@@ -54,7 +54,7 @@ class TestIngestStatusEndpoint:
         mock_graph = MagicMock()
         mock_graph.get_pipeline_status.return_value = None
 
-        with patch("backend.ingest.handler.GraphClient", return_value=mock_graph):
+        with patch("shared.graph_client.GraphClient", return_value=mock_graph):
             response = ingest_status(_make_request(_CORRELATION_ID))
 
         assert response.status_code == 404
@@ -65,7 +65,7 @@ class TestIngestStatusEndpoint:
         mock_graph = MagicMock()
         mock_graph.get_pipeline_status.return_value = _STATUS_IN_PROGRESS
 
-        with patch("backend.ingest.handler.GraphClient", return_value=mock_graph):
+        with patch("shared.graph_client.GraphClient", return_value=mock_graph):
             response = ingest_status(_make_request(_CORRELATION_ID))
 
         assert response.status_code == 200
@@ -77,7 +77,7 @@ class TestIngestStatusEndpoint:
         mock_graph = MagicMock()
         mock_graph.get_pipeline_status.return_value = _STATUS_ALL_DONE
 
-        with patch("backend.ingest.handler.GraphClient", return_value=mock_graph):
+        with patch("shared.graph_client.GraphClient", return_value=mock_graph):
             ingest_status(_make_request(_CORRELATION_ID))
 
         mock_graph.close.assert_called_once()
@@ -86,7 +86,7 @@ class TestIngestStatusEndpoint:
         mock_graph = MagicMock()
         mock_graph.get_pipeline_status.side_effect = Exception("Cosmos DB timeout")
 
-        with patch("backend.ingest.handler.GraphClient", return_value=mock_graph):
+        with patch("shared.graph_client.GraphClient", return_value=mock_graph):
             with pytest.raises(Exception, match="Cosmos DB timeout"):
                 ingest_status(_make_request(_CORRELATION_ID))
 
