@@ -4,8 +4,8 @@
   "overall_confidence": 0.91,
   "steps": [
     {
-      "step_number": 1,
-      "tactic": "Initial Access",
+      "step_id": 1,
+      "tactic": "initial-access",
       "technique_id": "T1078.004",
       "technique_name": "Valid Accounts: Cloud Accounts",
       "confidence": 0.91,
@@ -14,8 +14,8 @@
       "missing_evidence": []
     },
     {
-      "step_number": 2,
-      "tactic": "Execution",
+      "step_id": 2,
+      "tactic": "execution",
       "technique_id": "T1059.001",
       "technique_name": "Command and Scripting Interpreter: PowerShell",
       "confidence": 0.95,
@@ -24,8 +24,8 @@
       "missing_evidence": []
     },
     {
-      "step_number": 3,
-      "tactic": "Credential Access",
+      "step_id": 3,
+      "tactic": "credential-access",
       "technique_id": "T1003.001",
       "technique_name": "OS Credential Dumping: LSASS Memory",
       "confidence": 0.98,
@@ -34,8 +34,8 @@
       "missing_evidence": []
     },
     {
-      "step_number": 4,
-      "tactic": "Lateral Movement",
+      "step_id": 4,
+      "tactic": "lateral-movement",
       "technique_id": "T1021.001",
       "technique_name": "Remote Services: Remote Desktop Protocol",
       "confidence": 0.87,
@@ -44,8 +44,8 @@
       "missing_evidence": ["Network capture confirming RDP session data transfer"]
     },
     {
-      "step_number": 5,
-      "tactic": "Exfiltration",
+      "step_id": 5,
+      "tactic": "exfiltration",
       "technique_id": "T1041",
       "technique_name": "Exfiltration Over C2 Channel",
       "confidence": 0.82,
@@ -54,18 +54,16 @@
       "missing_evidence": ["DNS resolution logs for cdn-delivery-fast.net", "Content inspection of transferred data"]
     }
   ],
-  "sigma_matches": [
+  "sigma_rule_matches": [
     {
       "rule_id": "sigma-lsass-procdump",
       "title": "LSASS Dump via ProcDump",
-      "mitre_techniques": ["T1003.001"],
-      "confidence": 0.98
+      "matched_event_ids": ["550e8400-e29b-41d4-a716-446655440003"]
     },
     {
       "rule_id": "sigma-powershell-encoded",
       "title": "Suspicious PowerShell Encoded Command",
-      "mitre_techniques": ["T1059.001"],
-      "confidence": 0.92
+      "matched_event_ids": ["550e8400-e29b-41d4-a716-446655440002"]
     }
   ]
 }

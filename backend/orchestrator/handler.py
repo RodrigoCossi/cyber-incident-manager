@@ -2,8 +2,9 @@
 
 POST /orchestrate
   Body:
-    correlation_id   string  required  — UUID from a prior /ingest call
-    window_seconds   number  optional  — clustering window override (default 300 s)
+    correlation_id   string        required  — UUID from a prior /ingest call
+    window_seconds   number        optional  — clustering window override (default 300 s)
+    events           array[object] optional  — pre-loaded UEM events; skips Blob Storage load
 
   Response 202:
     correlation_id   string
@@ -52,11 +53,12 @@ def orchestrate(req: func.HttpRequest) -> func.HttpResponse:
         )
 
     window_seconds: float = float(body.get("window_seconds") or 300)
+    events = body.get("events") or None  # optional pre-loaded UEM events list
 
     logger.info("Orchestrator started for correlation_id=%s", correlation_id)
 
     try:
-        result = run_full_pipeline(correlation_id, window_seconds=window_seconds)
+        result = run_full_pipeline(correlation_id, events=events, window_seconds=window_seconds)
         logger.info(
             "Orchestrator completed: incident=%s total_ms=%d",
             result.get("incident_id"),
