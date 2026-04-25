@@ -6,7 +6,7 @@
     {
       "timestamp": "2026-04-14T08:12:33Z",
       "description": "RDP login from external IP using compromised service account svc-backup",
-      "tactic": "Initial Access",
+      "tactic": "initial-access",
       "technique_id": "T1078.004",
       "technique_name": "Valid Accounts: Cloud Accounts",
       "confidence": 0.91
@@ -14,7 +14,7 @@
     {
       "timestamp": "2026-04-14T08:14:10Z",
       "description": "PowerShell with Base64-encoded payload launched from explorer.exe",
-      "tactic": "Execution",
+      "tactic": "execution",
       "technique_id": "T1059.001",
       "technique_name": "Command and Scripting Interpreter: PowerShell",
       "confidence": 0.95
@@ -22,7 +22,7 @@
     {
       "timestamp": "2026-04-14T08:17:45Z",
       "description": "procdump.exe accessed LSASS — credential dump confirmed by Defender alert",
-      "tactic": "Credential Access",
+      "tactic": "credential-access",
       "technique_id": "T1003.001",
       "technique_name": "OS Credential Dumping: LSASS Memory",
       "confidence": 0.98
@@ -30,7 +30,7 @@
     {
       "timestamp": "2026-04-14T08:22:18Z",
       "description": "RDP pivot from WS-042 to SRV-DB-01 using domain admin credentials",
-      "tactic": "Lateral Movement",
+      "tactic": "lateral-movement",
       "technique_id": "T1021.001",
       "technique_name": "Remote Services: Remote Desktop Protocol",
       "confidence": 0.87
@@ -38,7 +38,7 @@
     {
       "timestamp": "2026-04-14T08:35:02Z",
       "description": "847 MB outbound HTTPS exfiltration to cdn-delivery-fast.net from SRV-DB-01",
-      "tactic": "Exfiltration",
+      "tactic": "exfiltration",
       "technique_id": "T1041",
       "technique_name": "Exfiltration Over C2 Channel",
       "confidence": 0.82

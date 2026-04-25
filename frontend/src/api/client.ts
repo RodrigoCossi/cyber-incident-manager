@@ -105,22 +105,126 @@ export async function getNarrative(incidentId: string): Promise<NarrativeRespons
 
 // --- IR Assistant chat ---
 
+export interface ConversationTurn {
+  role: "user" | "assistant";
+  content: string;
+}
+
+function _mockChatResponse(message: string): ChatResponse {
+  const q = message.toLowerCase();
+
+  if (q.includes("account") || q.includes("compromise") || q.includes("credential")) {
+    return {
+      incident_id: "INC-DEMO-001",
+      message,
+      answer:
+        "**Two accounts were compromised during this incident:**\n\n" +
+        "- **svc-backup** (service account) — Used for the initial RDP login from external IP `203.0.113.47` [EVT-0001]. This account had excessive privileges inconsistent with a backup service role.\n" +
+        "- **admin-ws042** (local administrator) — Credentials dumped from LSASS memory on `WS-042` [EVT-0023], subsequently used for lateral movement to `SRV-DB-01` [EVT-0031].\n\n" +
+        "Confidence: **confirmed** for svc-backup (0.91), **likely** for admin-ws042 (0.76).",
+      citations: [
+        { event_id: "EVT-0001", description: "RDP authentication from 203.0.113.47 using svc-backup" },
+        { event_id: "EVT-0023", description: "procdump.exe accessed LSASS process memory on WS-042" },
+        { event_id: "EVT-0031", description: "RDP login to SRV-DB-01 using admin-ws042 credentials" },
+      ],
+      confidence: 0.88,
+    };
+  }
+
+  if (
+    q.includes("attack path") ||
+    q.includes("kill chain") ||
+    (q.includes("initial access") && q.includes("exfil"))
+  ) {
+    return {
+      incident_id: "INC-DEMO-001",
+      message,
+      answer:
+        "**Full attack path (MITRE ATT&CK chain):**\n\n" +
+        "1. **Initial Access** — `svc-backup` authenticated via RDP from `203.0.113.47` [EVT-0001] — *T1078: Valid Accounts* (0.91)\n" +
+        "2. **Execution** — `powershell.exe` spawned by `explorer.exe` with encoded command [EVT-0008] — *T1059.001: PowerShell* (0.87)\n" +
+        "3. **Credential Access** — `procdump.exe` dumped LSASS memory on `WS-042` [EVT-0023] — *T1003.001: LSASS Memory* (0.95)\n" +
+        "4. **Lateral Movement** — RDP pivot from `WS-042` to `SRV-DB-01` using dumped creds [EVT-0031] — *T1021.001: Remote Desktop Protocol* (0.82)\n" +
+        "5. **Exfiltration** — 847 MB HTTPS transfer to `cdn-delivery-fast.net` [EVT-0047] — *T1041: Exfiltration Over C2 Channel* (0.73)\n\n" +
+        "Total chain duration: **47 minutes** (14:23 – 15:10 UTC).",
+      citations: [
+        { event_id: "EVT-0001", description: "Initial RDP login from external IP" },
+        { event_id: "EVT-0008", description: "Encoded PowerShell execution" },
+        { event_id: "EVT-0023", description: "LSASS memory dump via procdump" },
+        { event_id: "EVT-0031", description: "Lateral movement via RDP to SRV-DB-01" },
+        { event_id: "EVT-0047", description: "847 MB HTTPS exfiltration to suspicious domain" },
+      ],
+      confidence: 0.85,
+    };
+  }
+
+  if (q.includes("t1059") || q.includes("powershell") || q.includes("why was event") || q.includes("classified as")) {
+    return {
+      incident_id: "INC-DEMO-001",
+      message,
+      answer:
+        "**Classification rationale for T1059.001 (PowerShell):**\n\n" +
+        "Event [EVT-0008] was classified as T1059.001 based on three indicators:\n\n" +
+        "- `powershell.exe` was spawned by `explorer.exe` — an unusual parent process; legitimate PowerShell typically originates from `cmd.exe` or task scheduler\n" +
+        "- The command line contained a Base64-encoded payload (`-EncodedCommand JABjAG...`) consistent with obfuscation to evade logging\n" +
+        "- Sigma rule `SIGMA-PS-ENCODED-CMD` (*Suspicious PowerShell Encoded Command*) matched on process command-line telemetry\n\n" +
+        "**MITRE ATT&CK alignment:** Adversaries encode commands to bypass script block logging and evade signature-based detection.",
+      citations: [
+        { event_id: "EVT-0008", description: "powershell.exe -EncodedCommand JABjAG... spawned by explorer.exe" },
+        { event_id: "EVT-0009", description: "Sigma rule SIGMA-PS-ENCODED-CMD matched" },
+      ],
+      confidence: 0.87,
+    };
+  }
+
+  if (q.includes("evidence") || q.includes("missing") || q.includes("exfil")) {
+    return {
+      incident_id: "INC-DEMO-001",
+      message,
+      answer:
+        "**Missing evidence for the exfiltration step (T1041 — confidence: 0.73):**\n\n" +
+        "The classification is **likely** rather than confirmed because:\n\n" +
+        "- **No DLP alert** — No Data Loss Prevention event was triggered; the type and sensitivity of exfiltrated data is unknown\n" +
+        "- **No internal DNS log** — The domain `cdn-delivery-fast.net` resolved externally; we have the firewall flow [EVT-0047] but no internal resolver query to confirm origin\n" +
+        "- **No file staging activity** — There is a 12-minute gap between the LSASS dump [EVT-0023] and the outbound transfer [EVT-0047]; file access logs on `SRV-DB-01` are not available\n\n" +
+        "**To raise confidence**, collect: Windows file audit logs from `SRV-DB-01`, proxy/DNS logs for `cdn-delivery-fast.net`, and Defender for Endpoint DLP telemetry.",
+      citations: [
+        { event_id: "EVT-0047", description: "847 MB HTTPS transfer to cdn-delivery-fast.net" },
+        { event_id: "EVT-0023", description: "LSASS dump on SRV-DB-01 (precedes exfil by 12 min)" },
+      ],
+      confidence: 0.73,
+    };
+  }
+
+  return {
+    incident_id: "INC-DEMO-001",
+    message,
+    answer:
+      "Based on the incident graph, this incident involved a **5-stage attack chain** spanning 47 minutes, affecting hosts `WS-042` and `SRV-DB-01` via the compromised service account `svc-backup`.\n\n" +
+      "Try asking:\n" +
+      "- *What accounts were compromised?*\n" +
+      "- *Show the attack path from initial access to exfiltration*\n" +
+      "- *Why was event X classified as T1059.001?*\n" +
+      "- *What evidence is missing for the exfiltration step?*",
+    citations: [],
+    confidence: 0.6,
+  };
+}
+
 export async function sendChatMessage(
   incidentId: string,
-  message: string
+  message: string,
+  conversationHistory: ConversationTurn[] = []
 ): Promise<ChatResponse> {
   return withMockFallback(
     `/incidents/${incidentId}/chat`,
-    () => ({
-      incident_id: incidentId,
-      message,
-      answer: "Mock answer: This is a stub response from the IR Assistant.",
-      citations: [],
-      confidence: 0.5,
-    }),
+    () => _mockChatResponse(message),
     {
       method: "POST",
-      body: JSON.stringify({ message }),
+      body: JSON.stringify({
+        message,
+        conversation_history: conversationHistory.slice(-10),
+      }),
     }
   );
 }
@@ -147,6 +251,15 @@ export async function patchContainmentAction(
       body: JSON.stringify({ action_id: actionId, decision }),
     }
   );
+}
+
+// --- Classification ---
+
+export async function getClassification(incidentId: string): Promise<MitreClassificationOutput> {
+  return withMockFallback(`/incidents/${incidentId}/classify`, async () => {
+    const mod = await import("../../mock/classification.json");
+    return mod.default as unknown as MitreClassificationOutput;
+  });
 }
 
 // --- Report ---
@@ -217,4 +330,29 @@ export interface ContainmentAction {
   estimated_impact: string;
   rollback_procedure: string;
   status: "pending" | "approved" | "rejected";
+}
+
+export interface ClassificationStep {
+  step_id: number;
+  tactic: string;
+  technique_id: string;
+  technique_name: string;
+  confidence: number;
+  evidence_event_ids: string[];
+  missing_evidence: string[];
+  rationale: string;
+}
+
+export interface SigmaRuleMatch {
+  rule_id: string;
+  title: string;
+  matched_event_ids: string[];
+}
+
+export interface MitreClassificationOutput {
+  incident_id: string;
+  classification_timestamp: string;
+  overall_confidence: number;
+  steps: ClassificationStep[];
+  sigma_rule_matches: SigmaRuleMatch[];
 }
