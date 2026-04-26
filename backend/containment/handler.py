@@ -17,7 +17,7 @@ PATCH flow:
   2. Find action by action_id → 404 if not found.
   3. Update status, approved_by, approved_at.
   4. Persist updated plan via store_containment().
-  5. Return the updated action.
+  5. Return a decision payload with incident_id, action_id, decision, approved_by, and approved_at.
 """
 from __future__ import annotations
 

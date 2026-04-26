@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """S3-A1: Manual end-to-end live pipeline test.
 
-Runs against a locally-running Azure Functions app (localhost:7071 by default).
+Runs against a locally-running Azure Functions app (localhost:7071/api by default).
 No mocks — exercises the real HTTP endpoints and Azure resources.
 
 Prerequisites
@@ -13,7 +13,7 @@ Prerequisites
 Usage
 -----
     python tests/integration/run_live_e2e.py
-    python tests/integration/run_live_e2e.py --base-url http://localhost:7071
+    python tests/integration/run_live_e2e.py --base-url http://localhost:7071/api
 
 Exit codes
 ----------
@@ -133,7 +133,7 @@ def run(base_url: str) -> int:
 
     # ── Step 1: Ingest ──────────────────────────────────────────────────────────
 
-    print("[1/6] POST /ingest ...")
+    print("[1/7] POST /ingest ...")
     status_code, ingest_body = _post_json(
         f"{base_url}/ingest",
         {"source_system": "Manual", "events": events},
@@ -161,7 +161,7 @@ def run(base_url: str) -> int:
 
     # ── Step 2: Orchestrate ─────────────────────────────────────────────────────
 
-    print("[2/6] POST /orchestrate ...")
+    print("[2/7] POST /orchestrate ...")
     status_code, orch_body = _post_json(
         f"{base_url}/orchestrate",
         {"correlation_id": correlation_id},
@@ -175,7 +175,7 @@ def run(base_url: str) -> int:
 
     # ── Step 3: Poll pipeline status ────────────────────────────────────────────
 
-    print("[3/6] Polling /ingest/status/{correlationId} ...")
+    print("[3/7] Polling /ingest/status/{correlationId} ...")
     deadline = time.monotonic() + _PIPELINE_TIMEOUT_S
     pipeline_status: dict[str, str] = {}
     pipeline_done = False

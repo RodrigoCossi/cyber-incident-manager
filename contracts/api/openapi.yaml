@@ -348,8 +348,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ContainmentPlan"
-        "404":
-          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "500":
+          $ref: "#/components/responses/InternalError"
 
     patch:
       operationId: updateContainmentAction
@@ -394,6 +396,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "404":
           $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
 
   /incidents/{id}/report:
     get:
@@ -440,6 +444,12 @@ components:
             $ref: "#/components/schemas/ErrorResponse"
     InternalError:
       description: Unexpected server error
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    UnprocessableEntity:
+      description: Prerequisite not met — a required upstream step has not been completed
       content:
         application/json:
           schema:
