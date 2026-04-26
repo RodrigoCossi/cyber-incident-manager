@@ -383,6 +383,13 @@ paths:
                   decision:
                     type: string
                     enum: [approved, rejected]
+                  incident_id:
+                    type: string
+                  approved_by:
+                    type: string
+                  approved_at:
+                    type: string
+                    format: date-time
         "400":
           $ref: "#/components/responses/BadRequest"
         "404":

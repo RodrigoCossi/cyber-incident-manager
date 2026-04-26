@@ -7,6 +7,7 @@ mock data without live Azure resources.
 """
 from __future__ import annotations
 
+import json
 import logging
 from typing import Any
 
@@ -304,7 +305,6 @@ class GraphClient:
         Caches the result so repeated GET calls return instantly without re-invoking the LLM.
         Action approval decisions are persisted by update_containment_action().
         """
-        import json
         vertex_id = f"containment-{incident_id}"
         self.upsert_vertex("ContainmentPlan", {
             "id": vertex_id,
@@ -319,7 +319,6 @@ class GraphClient:
 
         Returns the full containment plan dict, or None if not yet generated.
         """
-        import json
         eid = _esc(f"containment-{incident_id}")
         query = f"g.V('{eid}').values('result_json')"
         results = self._submit(query)
@@ -342,7 +341,7 @@ class GraphClient:
         approved_by: str = "analyst",
         approved_at: str = "",
     ) -> dict[str, Any] | None:
-        """Update the approval_status of a single containment action in the stored plan.
+        """Update the status of a single containment action in the stored plan.
 
         Loads the full plan, mutates the matching action, re-stores the plan, and returns
         the updated action dict. Returns None if the plan or action_id is not found.
@@ -352,7 +351,7 @@ class GraphClient:
             return None
         for action in plan.get("actions", []):
             if action.get("action_id") == action_id:
-                action["approval_status"] = decision
+                action["status"] = decision
                 action["approved_by"] = approved_by
                 action["approved_at"] = approved_at
                 self.store_containment(incident_id, plan)
