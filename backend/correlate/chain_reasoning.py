@@ -107,7 +107,8 @@ def _extract_anchor_vids(cluster: EventCluster) -> tuple[str, str]:
         if host:
             return f"host-{host.strip().lower().split('.')[0]}"
         if user:
-            return f"user-{user.strip().lower().split('@')[0].split('\\\\')[-1]}"
+            local_part = user.strip().lower().split('@')[0].split('\\')[-1]
+            return f"user-{local_part}"
         if ip:
             return f"ip-{ip.strip()}"
         return f"event-{evt.get('event_id', str(uuid.uuid4()))}"
