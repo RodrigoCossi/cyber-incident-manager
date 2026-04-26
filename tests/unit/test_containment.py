@@ -1,0 +1,246 @@
+"""Unit tests for S3-A3: Containment Planner Agent."""
+import json
+from unittest.mock import MagicMock, patch
+
+import pytest
+
+from backend.containment.handler import (
+    _build_user_message,
+    _validate_containment_plan,
+)
+
+# ---------------------------------------------------------------------------
+# Fixtures
+# ---------------------------------------------------------------------------
+
+_CLASSIFICATION = {
+    "incident_id": "INC-TEST01",
+    "classification_timestamp": "2026-04-26T10:00:00Z",
+    "overall_confidence": 0.90,
+    "steps": [
+        {
+            "step_id": 1,
+            "tactic": "initial-access",
+            "technique_id": "T1078",
+            "technique_name": "Valid Accounts",
+            "confidence": 0.91,
+            "evidence_event_ids": ["evt-001"],
+            "missing_evidence": [],
+            "rationale": "Service account used from external IP.",
+        },
+        {
+            "step_id": 2,
+            "tactic": "credential-access",
+            "technique_id": "T1003.001",
+            "technique_name": "LSASS Memory",
+            "confidence": 0.95,
+            "evidence_event_ids": ["evt-003"],
+            "missing_evidence": [],
+            "rationale": "procdump.exe accessed LSASS.",
+        },
+    ],
+    "sigma_rule_matches": [],
+}
+
+_VALID_PLAN = {
+    "incident_id": "INC-TEST01",
+    "generated_at": "2026-04-26T10:01:00Z",
+    "actions": [
+        {
+            "action_id": "act-001",
+            "type": "isolate_host",
+            "priority": "critical",
+            "target": "WS-042",
+            "rationale": "Initial access point [evt-001]. Must isolate before further spread.",
+            "estimated_impact": "WS-042 will be offline; notify user.",
+            "rollback": "Remove isolation policy after forensic image taken.",
+            "approval_status": "pending",
+        },
+        {
+            "action_id": "act-002",
+            "type": "reset_credentials",
+            "priority": "critical",
+            "target": "svc-backup",
+            "rationale": "Compromised account used for initial access [evt-001].",
+            "estimated_impact": "Backup jobs will fail until credentials are rotated.",
+            "rollback": "Re-configure backup service with new credentials.",
+            "approval_status": "pending",
+        },
+    ],
+}
+
+
+# ---------------------------------------------------------------------------
+# _build_user_message
+# ---------------------------------------------------------------------------
+
+class TestBuildUserMessage:
+    def test_contains_incident_id(self):
+        msg = _build_user_message("INC-ABC", _CLASSIFICATION)
+        payload = json.loads(msg)
+        assert payload["incident_id"] == "INC-ABC"
+
+    def test_contains_classification(self):
+        msg = _build_user_message("INC-ABC", _CLASSIFICATION)
+        payload = json.loads(msg)
+        assert "classification" in payload
+        assert payload["classification"]["overall_confidence"] == 0.90
+
+    def test_output_is_valid_json(self):
+        msg = _build_user_message("INC-X", _CLASSIFICATION)
+        parsed = json.loads(msg)
+        assert isinstance(parsed, dict)
+
+    def test_empty_classification_allowed(self):
+        msg = _build_user_message("INC-Y", {})
+        payload = json.loads(msg)
+        assert payload["classification"] == {}
+
+
+# ---------------------------------------------------------------------------
+# _validate_containment_plan — valid cases
+# ---------------------------------------------------------------------------
+
+class TestValidateContainmentPlanValid:
+    def test_valid_plan_does_not_raise(self):
+        _validate_containment_plan(_VALID_PLAN)  # must not raise
+
+    def test_all_action_types_accepted(self):
+        for atype in ("isolate_host", "block_ip", "reset_credentials",
+                      "revoke_sessions", "adjust_conditional_access"):
+            plan = {
+                "actions": [{
+                    "action_id": "act-001",
+                    "type": atype,
+                    "priority": "high",
+                    "target": "test",
+                    "rationale": "reason",
+                    "estimated_impact": "impact",
+                    "rollback": "rollback",
+                }]
+            }
+            _validate_containment_plan(plan)  # must not raise
+
+    def test_all_priority_levels_accepted(self):
+        for priority in ("critical", "high", "medium"):
+            plan = {
+                "actions": [{
+                    "action_id": "act-001",
+                    "type": "block_ip",
+                    "priority": priority,
+                    "target": "1.2.3.4",
+                    "rationale": "reason",
+                    "estimated_impact": "impact",
+                    "rollback": "rollback",
+                }]
+            }
+            _validate_containment_plan(plan)  # must not raise
+
+
+# ---------------------------------------------------------------------------
+# _validate_containment_plan — invalid cases
+# ---------------------------------------------------------------------------
+
+class TestValidateContainmentPlanInvalid:
+    def test_missing_actions_key(self):
+        with pytest.raises(ValueError, match="actions"):
+            _validate_containment_plan({})
+
+    def test_actions_not_list(self):
+        with pytest.raises(ValueError, match="array"):
+            _validate_containment_plan({"actions": "should-be-list"})
+
+    def test_empty_actions_list(self):
+        with pytest.raises(ValueError, match="at least one"):
+            _validate_containment_plan({"actions": []})
+
+    def test_action_missing_required_field(self):
+        action = {k: v for k, v in _VALID_PLAN["actions"][0].items() if k != "rationale"}
+        with pytest.raises(ValueError, match="rationale"):
+            _validate_containment_plan({"actions": [action]})
+
+    def test_invalid_action_type(self):
+        action = {**_VALID_PLAN["actions"][0], "type": "delete_everything"}
+        with pytest.raises(ValueError, match="invalid type"):
+            _validate_containment_plan({"actions": [action]})
+
+    def test_invalid_priority(self):
+        action = {**_VALID_PLAN["actions"][0], "priority": "low"}
+        with pytest.raises(ValueError, match="invalid priority"):
+            _validate_containment_plan({"actions": [action]})
+
+
+# ---------------------------------------------------------------------------
+# graph_client helpers — store / get / update_containment_action
+# ---------------------------------------------------------------------------
+
+class TestGraphClientContainmentMethods:
+    def _make_graph(self, submit_results=None):
+        """Return a GraphClient with _submit mocked."""
+        from backend.shared.graph_client import GraphClient
+        graph = GraphClient.__new__(GraphClient)
+        graph._client = None
+        graph._submit = MagicMock(return_value=submit_results or [])
+        graph.upsert_vertex = MagicMock()
+        return graph
+
+    def test_get_containment_returns_none_when_missing(self):
+        from backend.shared.graph_client import GraphClient
+        graph = self._make_graph(submit_results=[])
+        result = graph.get_containment("INC-X")
+        assert result is None
+
+    def test_get_containment_decodes_stored_json(self):
+        from backend.shared.graph_client import GraphClient
+        stored = {"incident_id": "INC-X", "actions": [], "generated_at": "2026-01-01T00:00:00Z"}
+        vertex = {"result_json": json.dumps(stored)}
+        graph = self._make_graph(submit_results=[vertex])
+        result = graph.get_containment("INC-X")
+        assert result == stored
+
+    def test_store_containment_calls_upsert_vertex(self):
+        from backend.shared.graph_client import GraphClient
+        graph = self._make_graph()
+        graph.store_containment("INC-X", _VALID_PLAN)
+        graph.upsert_vertex.assert_called_once()
+        call_args = graph.upsert_vertex.call_args[0]
+        assert call_args[0] == "ContainmentPlan"
+        props = call_args[1]
+        assert props["id"] == "containment-INC-X"
+        assert props["incident_id"] == "INC-X"
+
+    def test_update_containment_action_approve(self):
+        from backend.shared.graph_client import GraphClient
+        import copy
+        plan = copy.deepcopy(_VALID_PLAN)
+        graph = self._make_graph()
+        # Mock get_containment to return the plan
+        graph.get_containment = MagicMock(return_value=copy.deepcopy(plan))
+        graph.store_containment = MagicMock()
+
+        updated = graph.update_containment_action("INC-TEST01", "act-001", "approved",
+                                                    approved_by="analyst", approved_at="2026-04-26T12:00:00Z")
+        assert updated is not None
+        assert updated["action_id"] == "act-001"
+        assert updated["approval_status"] == "approved"
+        assert updated["approved_by"] == "analyst"
+        graph.store_containment.assert_called_once()
+
+    def test_update_containment_action_missing_action_id(self):
+        from backend.shared.graph_client import GraphClient
+        import copy
+        graph = self._make_graph()
+        graph.get_containment = MagicMock(return_value=copy.deepcopy(_VALID_PLAN))
+        graph.store_containment = MagicMock()
+
+        result = graph.update_containment_action("INC-TEST01", "act-999", "approved")
+        assert result is None
+        graph.store_containment.assert_not_called()
+
+    def test_update_containment_action_no_plan(self):
+        from backend.shared.graph_client import GraphClient
+        graph = self._make_graph()
+        graph.get_containment = MagicMock(return_value=None)
+
+        result = graph.update_containment_action("INC-TEST01", "act-001", "approved")
+        assert result is None
