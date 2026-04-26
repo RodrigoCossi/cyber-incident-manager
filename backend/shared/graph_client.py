@@ -173,7 +173,7 @@ class GraphClient:
         Used by the Threat Analysis Agent (S2-B1) and IR Assistant (S3-B1).
         """
         eid = _esc(incident_id)
-        query = f"g.V().has('incident_id','{eid}').valueMap()"
+        query = f"g.V().has('incident_id','{eid}').valueMap(true)"
         results = self._submit(query)
         return [{k: (_unwrap(v) if isinstance(v, (list, tuple)) else v)
                  for k, v in dict(r).items()}
