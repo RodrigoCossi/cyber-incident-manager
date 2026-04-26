@@ -186,7 +186,6 @@ class GraphClient:
         Stores the MITRE classification output so downstream agents (Narrative Builder,
         IR Assistant, Orchestrator) can retrieve it without re-running the LLM pipeline.
         """
-        import json
         vertex_id = f"classification-{incident_id}"
         result_json = json.dumps(result, default=str)
         self.upsert_vertex("Classification", {
@@ -210,7 +209,6 @@ class GraphClient:
         Returns the full MitreClassificationOutput dict, or None if not found.
         Used by the Narrative Builder (S2-B2), IR Assistant (S3-B1), and GET handler.
         """
-        import json
         vertex_id = f"classification-{incident_id}"
         eid = _esc(vertex_id)
         query = f"g.V('{eid}').values('result_json')"
@@ -231,7 +229,6 @@ class GraphClient:
 
         Caches the result so repeated GET calls return instantly without re-invoking the LLM.
         """
-        import json
         vertex_id = f"narrative-{incident_id}"
         self.upsert_vertex("Narrative", {
             "id": vertex_id,
@@ -246,7 +243,6 @@ class GraphClient:
 
         Returns the full NarrativeResponse dict, or None if not yet generated.
         """
-        import json
         eid = _esc(f"narrative-{incident_id}")
         query = f"g.V('{eid}').values('result_json')"
         results = self._submit(query)
@@ -267,7 +263,6 @@ class GraphClient:
         Called by the Orchestrator after each stage transition so the
         GET /ingest/status/{correlationId} endpoint can return live progress.
         """
-        import json
         vertex_id = f"pipeline-status-{correlation_id}"
         self.upsert_vertex("PipelineStatus", {
             "id": vertex_id,
@@ -282,7 +277,6 @@ class GraphClient:
         Returns a PipelineStatusMap dict, or None if no status record exists yet.
         Used by GET /ingest/status/{correlationId}.
         """
-        import json
         vertex_id = f"pipeline-status-{correlation_id}"
         eid = _esc(vertex_id)
         query = f"g.V('{eid}').values('status_json')"
@@ -377,5 +371,5 @@ class GraphClient:
             try:
                 self._client.close()
             except Exception:
-                pass
+                logger.warning("GraphClient.close() failed", exc_info=True)
             self._client = None

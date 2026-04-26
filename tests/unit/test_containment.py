@@ -178,6 +178,13 @@ class TestValidateContainmentPlanInvalid:
         with pytest.raises(ValueError, match="between 3 and 7"):
             _validate_containment_plan({"actions": _VALID_PLAN["actions"][:2]})
 
+    def test_exactly_3_actions_accepted(self):
+        _validate_containment_plan({"actions": _VALID_PLAN["actions"]})  # must not raise
+
+    def test_exactly_7_actions_accepted(self):
+        seven = (_VALID_PLAN["actions"] * 3)[:7]
+        _validate_containment_plan({"actions": seven})  # must not raise
+
     def test_too_many_actions(self):
         with pytest.raises(ValueError, match="between 3 and 7"):
             _validate_containment_plan({"actions": _VALID_PLAN["actions"] * 3})  # 9 actions
