@@ -95,8 +95,12 @@ class GraphClient:
     def upsert_vertex(self, label: str, properties: dict[str, Any]) -> dict[str, Any]:
         """Create or update a graph vertex.
 
-        Uses the fold/coalesce pattern for idempotent upsert keyed on the
-        vertex 'id' property. Sets 'pk' equal to 'id' (Cosmos DB partition key).
+        Cosmos DB Gremlin does not allow updating 'id' or 'pk' on existing vertices
+        (partition key is readonly after creation).  We therefore split the upsert into
+        two steps:
+          1. Create the vertex only if it doesn't exist (fold/coalesce addV).
+          2. Append .property() updates for all mutable fields on the existing vertex.
+
         All property values are cast to str for Gremlin string-query compatibility.
         """
         vertex_id = properties.get("id")
@@ -106,21 +110,24 @@ class GraphClient:
         eid = _esc(vertex_id)
         elabel = _esc(label)
 
-        # Upsert base: create if absent, otherwise return existing
-        query = (
+        # Step 1 — Create vertex (id + pk) if it doesn't already exist
+        create_query = (
             f"g.V('{eid}').fold().coalesce("
             f"unfold(),"
             f"addV('{elabel}').property('id','{eid}').property('pk','{eid}')"
             f")"
         )
+        self._submit(create_query)
 
-        # Append a .property() clause for every additional field
-        for key, value in properties.items():
-            if key in ("id", "pk") or value is None:
-                continue
-            query += f".property('{_esc(key)}','{_esc(value)}')"
+        # Step 2 — Update mutable properties on the existing vertex
+        mutable = {k: v for k, v in properties.items()
+                   if k not in ("id", "pk") and v is not None}
+        if mutable:
+            update_query = f"g.V('{eid}')"
+            for key, value in mutable.items():
+                update_query += f".property('{_esc(key)}','{_esc(value)}')"
+            self._submit(update_query)
 
-        self._submit(query)
         return {"id": vertex_id, "label": label, **properties}
 
     def upsert_edge(
