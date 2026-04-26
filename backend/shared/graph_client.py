@@ -298,6 +298,68 @@ class GraphClient:
             return None
 
 
+    def store_containment(self, incident_id: str, plan: dict[str, Any]) -> None:
+        """Upsert a ContainmentPlan vertex with the full generated plan JSON.
+
+        Caches the result so repeated GET calls return instantly without re-invoking the LLM.
+        Action approval decisions are persisted by update_containment_action().
+        """
+        import json
+        vertex_id = f"containment-{incident_id}"
+        self.upsert_vertex("ContainmentPlan", {
+            "id": vertex_id,
+            "incident_id": incident_id,
+            "generated_at": str(plan.get("generated_at", "")),
+            "result_json": json.dumps(plan, default=str),
+        })
+        logger.info("Stored containment plan for %s (%d actions)", incident_id, len(plan.get("actions", [])))
+
+    def get_containment(self, incident_id: str) -> dict[str, Any] | None:
+        """Retrieve the cached ContainmentPlan for an incident.
+
+        Returns the full containment plan dict, or None if not yet generated.
+        """
+        import json
+        eid = _esc(f"containment-{incident_id}")
+        query = f"g.V('{eid}').elementMap()"
+        results = self._submit(query)
+        if not results:
+            return None
+        vertex = dict(results[0])
+        raw_json = str(vertex.get("result_json", ""))
+        if not raw_json:
+            return None
+        try:
+            return json.loads(raw_json)
+        except (json.JSONDecodeError, ValueError) as exc:
+            logger.warning("Failed to decode containment JSON for %s: %s", incident_id, exc)
+            return None
+
+    def update_containment_action(
+        self,
+        incident_id: str,
+        action_id: str,
+        decision: str,
+        approved_by: str = "analyst",
+        approved_at: str = "",
+    ) -> dict[str, Any] | None:
+        """Update the approval_status of a single containment action in the stored plan.
+
+        Loads the full plan, mutates the matching action, re-stores the plan, and returns
+        the updated action dict. Returns None if the plan or action_id is not found.
+        """
+        plan = self.get_containment(incident_id)
+        if plan is None:
+            return None
+        for action in plan.get("actions", []):
+            if action.get("action_id") == action_id:
+                action["approval_status"] = decision
+                action["approved_by"] = approved_by
+                action["approved_at"] = approved_at
+                self.store_containment(incident_id, plan)
+                return action
+        return None
+
 
     def get_correlation_id(self, incident_id: str) -> str | None:
         """Return the correlation_id stored on any vertex tagged with incident_id.
