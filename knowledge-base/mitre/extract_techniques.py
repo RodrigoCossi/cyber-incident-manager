@@ -90,8 +90,12 @@ def extract(stix_path: Path = STIX_FILE, out_path: Path = OUT_FILE) -> list[dict
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(techniques, indent=2, ensure_ascii=False), encoding="utf-8")
     print(f"[ok] extracted {len(techniques)} techniques -> {out_path}")
-    priority_found = [t["technique_id"] for t in techniques if t["technique_id"] in PRIORITY_IDS]
-    print(f"[info] priority techniques present: {priority_found}")
+    priority_found = {t["technique_id"] for t in techniques if t["technique_id"] in PRIORITY_IDS}
+    print(f"[info] priority techniques present: {sorted(priority_found)}")
+    missing = PRIORITY_IDS - priority_found
+    if missing:
+        print(f"[error] missing priority techniques: {sorted(missing)}", file=sys.stderr)
+        sys.exit(1)
     return techniques
 
 

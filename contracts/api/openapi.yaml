@@ -84,6 +84,22 @@ paths:
                     type: string
                     nullable: true
                     description: Azure Blob URL of the archived raw batch
+                  validation_errors:
+                    type: array
+                    description: UEM schema violations on normalised events
+                    items:
+                      type: object
+                      properties:
+                        index:
+                          type: integer
+                        error:
+                          type: string
+                  adx_events_queued:
+                    type: integer
+                    description: Number of normalised events written to ADX
+                  status:
+                    type: string
+                    description: Always "ingested" on success
         "400":
           $ref: "#/components/responses/BadRequest"
         "500":
