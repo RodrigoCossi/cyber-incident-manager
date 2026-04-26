@@ -170,6 +170,7 @@ def containment_patch(req: func.HttpRequest) -> func.HttpResponse:
 
     action_id = body.get("action_id")
     decision = body.get("decision")
+    approved_by = str(body.get("approved_by") or "analyst")
 
     if not action_id or decision not in ("approved", "rejected"):
         return func.HttpResponse(
@@ -195,7 +196,7 @@ def containment_patch(req: func.HttpRequest) -> func.HttpResponse:
             incident_id=incident_id,
             action_id=action_id,
             decision=decision,
-            approved_by="analyst",
+            approved_by=approved_by,
             approved_at=approved_at,
         )
     except Exception as exc:
@@ -224,6 +225,7 @@ def containment_patch(req: func.HttpRequest) -> func.HttpResponse:
             "incident_id": incident_id,
             "action_id": action_id,
             "decision": decision,
+            "approved_by": approved_by,
             "approved_at": approved_at,
         }),
         status_code=200,
