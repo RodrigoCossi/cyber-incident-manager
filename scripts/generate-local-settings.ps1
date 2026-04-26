@@ -43,10 +43,11 @@ $adxName      = "cyberincidentadx$Env"
 
 # Pull secrets from Key Vault
 Write-Host "  Key Vault: $kvName" -ForegroundColor Gray
-$openAiKey    = Invoke-Az keyvault secret show --vault-name $kvName --name "AZURE-OPENAI-KEY" --query "value" -o tsv
-$cosmosKey    = Invoke-Az keyvault secret show --vault-name $kvName --name "COSMOS-KEY" --query "value" -o tsv
-$searchKey    = Invoke-Az keyvault secret show --vault-name $kvName --name "AZURE-SEARCH-KEY" --query "value" -o tsv
-$blobConnStr  = Invoke-Az keyvault secret show --vault-name $kvName --name "AZURE-BLOB-CONNECTION-STRING" --query "value" -o tsv
+$openAiKey       = Invoke-Az keyvault secret show --vault-name $kvName --name "AZURE-OPENAI-KEY" --query "value" -o tsv
+$cosmosKey       = Invoke-Az keyvault secret show --vault-name $kvName --name "COSMOS-KEY" --query "value" -o tsv
+$searchKey       = Invoke-Az keyvault secret show --vault-name $kvName --name "AZURE-SEARCH-KEY" --query "value" -o tsv
+$blobConnStr     = Invoke-Az keyvault secret show --vault-name $kvName --name "AZURE-BLOB-CONNECTION-STRING" --query "value" -o tsv
+$swaDeployToken  = Invoke-Az keyvault secret show --vault-name $kvName --name "SWA-DEPLOYMENT-TOKEN" --query "value" -o tsv
 
 # Pull endpoints from resources
 Write-Host "  Fetching resource endpoints..." -ForegroundColor Gray
@@ -109,6 +110,8 @@ $settings = @{
         AZURE_BLOB_CONNECTION_STRING      = $blobConnStr
         BLOB_CONTAINER_RAW_LOGS           = "raw-logs"
         BLOB_CONTAINER_REPORTS            = "ir-reports"
+
+        SWA_DEPLOYMENT_TOKEN              = $swaDeployToken
 
         KEY_VAULT_URI                     = $kvUri
     }
