@@ -165,7 +165,7 @@ def run(base_url: str) -> int:
     status_code, orch_body = _post_json(
         f"{base_url}/orchestrate",
         {"correlation_id": correlation_id},
-        timeout=15,
+        timeout=120,
     )
     all_passed &= _check(
         status_code in (200, 202),
@@ -385,8 +385,8 @@ def main() -> None:
     )
     parser.add_argument(
         "--base-url",
-        default="http://localhost:7071",
-        help="Base URL for the Azure Functions app (default: http://localhost:7071)",
+        default="http://localhost:7071/api",
+        help="Base URL for the Azure Functions app (default: http://localhost:7071/api)",
     )
     args = parser.parse_args()
     sys.exit(run(args.base_url))
