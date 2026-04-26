@@ -173,9 +173,11 @@ class GraphClient:
         Used by the Threat Analysis Agent (S2-B1) and IR Assistant (S3-B1).
         """
         eid = _esc(incident_id)
-        query = f"g.V().has('incident_id','{eid}').valueMap(true)"
+        query = f"g.V().has('incident_id','{eid}').valueMap()"
         results = self._submit(query)
-        return [{k: _unwrap(v) for k, v in dict(r).items()} for r in results]
+        return [{k: (_unwrap(v) if isinstance(v, (list, tuple)) else v)
+                 for k, v in dict(r).items()}
+                for r in results]
 
     def store_classification(self, incident_id: str, result: dict[str, Any]) -> None:
         """Upsert a Classification vertex with the full result JSON.
@@ -210,12 +212,11 @@ class GraphClient:
         import json
         vertex_id = f"classification-{incident_id}"
         eid = _esc(vertex_id)
-        query = f"g.V('{eid}').valueMap(true)"
+        query = f"g.V('{eid}').values('result_json')"
         results = self._submit(query)
         if not results:
             return None
-        vertex = dict(results[0])
-        raw_json = str(_unwrap(vertex.get("result_json", "")))
+        raw_json = str(results[0])
         if not raw_json:
             return None
         try:
@@ -246,12 +247,11 @@ class GraphClient:
         """
         import json
         eid = _esc(f"narrative-{incident_id}")
-        query = f"g.V('{eid}').valueMap(true)"
+        query = f"g.V('{eid}').values('result_json')"
         results = self._submit(query)
         if not results:
             return None
-        vertex = dict(results[0])
-        raw_json = str(_unwrap(vertex.get("result_json", "")))
+        raw_json = str(results[0])
         if not raw_json:
             return None
         try:
@@ -284,12 +284,11 @@ class GraphClient:
         import json
         vertex_id = f"pipeline-status-{correlation_id}"
         eid = _esc(vertex_id)
-        query = f"g.V('{eid}').valueMap(true)"
+        query = f"g.V('{eid}').values('status_json')"
         results = self._submit(query)
         if not results:
             return None
-        vertex = dict(results[0])
-        raw_json = str(_unwrap(vertex.get("status_json", "")))
+        raw_json = str(results[0])
         if not raw_json:
             return None
         try:
@@ -297,6 +296,7 @@ class GraphClient:
         except (json.JSONDecodeError, ValueError) as exc:
             logger.warning("Failed to decode pipeline status JSON for %s: %s", correlation_id, exc)
             return None
+
 
 
     def get_correlation_id(self, incident_id: str) -> str | None:
