@@ -20,6 +20,19 @@ def _esc(value: Any) -> str:
     return str(value).replace("\\", "\\\\").replace("'", "\\'")
 
 
+def _unwrap(val: Any) -> Any:
+    """Unwrap single-item lists returned by Gremlin valueMap(true).
+
+    Cosmos DB Gremlin returns each property value wrapped in a list even when
+    there is only one value.  elementMap() (TinkerPop 3.4+) skips the wrapping
+    but is not yet supported by every Cosmos DB tier.  valueMap(true) is fully
+    supported — this helper normalises both representations to a plain scalar.
+    """
+    if isinstance(val, (list, tuple)) and len(val) == 1:
+        return val[0]
+    return val
+
+
 class GraphClient:
     """Thin wrapper around the Cosmos DB Gremlin endpoint.
 
@@ -82,9 +95,12 @@ class GraphClient:
     def upsert_vertex(self, label: str, properties: dict[str, Any]) -> dict[str, Any]:
         """Create or update a graph vertex.
 
-        Uses the fold/coalesce pattern for idempotent upsert keyed on the
-        vertex 'id' property. Sets 'pk' equal to 'id' (Cosmos DB partition key).
-        All property values are cast to str for Gremlin string-query compatibility.
+        Cosmos DB Gremlin partition key for this container is '/incident_id'.
+        Rules:
+        - The partition key ('incident_id') must be set during addV and cannot be changed.
+        - We use a two-step upsert:
+            1. Create the vertex (with id + partition key) only when absent.
+            2. Update all mutable (non-partition-key) properties on the existing vertex.
         """
         vertex_id = properties.get("id")
         if not vertex_id:
@@ -93,21 +109,31 @@ class GraphClient:
         eid = _esc(vertex_id)
         elabel = _esc(label)
 
-        # Upsert base: create if absent, otherwise return existing
-        query = (
+        # The partition key property is 'incident_id'; fall back to vertex id when absent.
+        partition_val = _esc(str(properties.get("incident_id") or vertex_id))
+
+        # Step 1 — Create vertex (with id + partition key) only if absent.
+        # Do NOT chain extra .property() here — the coalesce unfold() branch would also
+        # execute them, causing "partition key is readonly" errors on existing vertices.
+        create_query = (
             f"g.V('{eid}').fold().coalesce("
             f"unfold(),"
-            f"addV('{elabel}').property('id','{eid}').property('pk','{eid}')"
+            f"addV('{elabel}').property('id','{eid}').property('incident_id','{partition_val}')"
             f")"
         )
+        self._submit(create_query)
 
-        # Append a .property() clause for every additional field
-        for key, value in properties.items():
-            if key in ("id", "pk") or value is None:
-                continue
-            query += f".property('{_esc(key)}','{_esc(value)}')"
+        # Step 2 — Update every mutable property on the now-existing vertex.
+        # 'id' and 'incident_id' (partition key) are immutable after creation.
+        readonly = {"id", "incident_id"}
+        mutable = {k: v for k, v in properties.items()
+                   if k not in readonly and v is not None}
+        if mutable:
+            update_query = f"g.V('{eid}')"
+            for key, value in mutable.items():
+                update_query += f".property('{_esc(key)}','{_esc(value)}')"
+            self._submit(update_query)
 
-        self._submit(query)
         return {"id": vertex_id, "label": label, **properties}
 
     def upsert_edge(
@@ -142,14 +168,16 @@ class GraphClient:
         }
 
     def get_incident_chain(self, incident_id: str) -> list[dict[str, Any]]:
-        """Return all vertices tagged with incident_id as elementMap dicts.
+        """Return all vertices tagged with incident_id as property dicts.
 
         Used by the Threat Analysis Agent (S2-B1) and IR Assistant (S3-B1).
         """
         eid = _esc(incident_id)
-        query = f"g.V().has('incident_id','{eid}').elementMap()"
+        query = f"g.V().has('incident_id','{eid}').valueMap(true)"
         results = self._submit(query)
-        return [dict(r) for r in results]
+        return [{k: (_unwrap(v) if isinstance(v, (list, tuple)) else v)
+                 for k, v in dict(r).items()}
+                for r in results]
 
     def store_classification(self, incident_id: str, result: dict[str, Any]) -> None:
         """Upsert a Classification vertex with the full result JSON.
@@ -184,12 +212,11 @@ class GraphClient:
         import json
         vertex_id = f"classification-{incident_id}"
         eid = _esc(vertex_id)
-        query = f"g.V('{eid}').elementMap()"
+        query = f"g.V('{eid}').values('result_json')"
         results = self._submit(query)
         if not results:
             return None
-        vertex = dict(results[0])
-        raw_json = str(vertex.get("result_json", ""))
+        raw_json = str(results[0])
         if not raw_json:
             return None
         try:
@@ -220,12 +247,11 @@ class GraphClient:
         """
         import json
         eid = _esc(f"narrative-{incident_id}")
-        query = f"g.V('{eid}').elementMap()"
+        query = f"g.V('{eid}').values('result_json')"
         results = self._submit(query)
         if not results:
             return None
-        vertex = dict(results[0])
-        raw_json = str(vertex.get("result_json", ""))
+        raw_json = str(results[0])
         if not raw_json:
             return None
         try:
@@ -258,12 +284,11 @@ class GraphClient:
         import json
         vertex_id = f"pipeline-status-{correlation_id}"
         eid = _esc(vertex_id)
-        query = f"g.V('{eid}').elementMap()"
+        query = f"g.V('{eid}').values('status_json')"
         results = self._submit(query)
         if not results:
             return None
-        vertex = dict(results[0])
-        raw_json = str(vertex.get("status_json", ""))
+        raw_json = str(results[0])
         if not raw_json:
             return None
         try:
@@ -271,6 +296,8 @@ class GraphClient:
         except (json.JSONDecodeError, ValueError) as exc:
             logger.warning("Failed to decode pipeline status JSON for %s: %s", correlation_id, exc)
             return None
+
+
 
     def get_correlation_id(self, incident_id: str) -> str | None:
         """Return the correlation_id stored on any vertex tagged with incident_id.
