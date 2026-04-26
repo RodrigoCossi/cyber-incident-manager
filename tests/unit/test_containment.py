@@ -66,8 +66,22 @@ _VALID_PLAN = {
             "rollback_procedure": "Re-configure backup service with new credentials.",
             "status": "pending",
         },
+        {
+            "action_id": "act-003",
+            "action_type": "block_ip",
+            "priority": "high",
+            "target": "185.220.101.0/24",
+            "rationale": "C2 egress observed in [evt-003]. Block at perimeter.",
+            "estimated_impact": "Outbound traffic to that range dropped.",
+            "rollback_procedure": "Remove firewall rule once IOC confirmed stale.",
+            "status": "pending",
+        },
     ],
 }
+
+# Minimal 3-action list re-used in per-action validation tests so the bounds
+# check passes before the per-action check is reached.
+_PAD_ACTIONS = _VALID_PLAN["actions"][1:]  # 2 known-good actions
 
 
 # ---------------------------------------------------------------------------
@@ -109,30 +123,36 @@ class TestValidateContainmentPlanValid:
         for atype in ("isolate_host", "block_ip", "reset_credentials",
                       "revoke_sessions", "adjust_conditional_access"):
             plan = {
-                "actions": [{
-                    "action_id": "act-001",
-                    "action_type": atype,
-                    "priority": "high",
-                    "target": "test",
-                    "rationale": "reason",
-                    "estimated_impact": "impact",
-                    "rollback_procedure": "rollback",
-                }]
+                "actions": [
+                    {
+                        "action_id": "act-001",
+                        "action_type": atype,
+                        "priority": "high",
+                        "target": "test",
+                        "rationale": "reason",
+                        "estimated_impact": "impact",
+                        "rollback_procedure": "rollback",
+                    },
+                    *_PAD_ACTIONS,
+                ]
             }
             _validate_containment_plan(plan)  # must not raise
 
     def test_all_priority_levels_accepted(self):
         for priority in ("critical", "high", "medium"):
             plan = {
-                "actions": [{
-                    "action_id": "act-001",
-                    "action_type": "block_ip",
-                    "priority": priority,
-                    "target": "1.2.3.4",
-                    "rationale": "reason",
-                    "estimated_impact": "impact",
-                    "rollback_procedure": "rollback",
-                }]
+                "actions": [
+                    {
+                        "action_id": "act-001",
+                        "action_type": "block_ip",
+                        "priority": priority,
+                        "target": "1.2.3.4",
+                        "rationale": "reason",
+                        "estimated_impact": "impact",
+                        "rollback_procedure": "rollback",
+                    },
+                    *_PAD_ACTIONS,
+                ]
             }
             _validate_containment_plan(plan)  # must not raise
 
@@ -151,23 +171,31 @@ class TestValidateContainmentPlanInvalid:
             _validate_containment_plan({"actions": "should-be-list"})
 
     def test_empty_actions_list(self):
-        with pytest.raises(ValueError, match="at least one"):
+        with pytest.raises(ValueError, match="between 3 and 7"):
             _validate_containment_plan({"actions": []})
 
+    def test_too_few_actions(self):
+        with pytest.raises(ValueError, match="between 3 and 7"):
+            _validate_containment_plan({"actions": _VALID_PLAN["actions"][:2]})
+
+    def test_too_many_actions(self):
+        with pytest.raises(ValueError, match="between 3 and 7"):
+            _validate_containment_plan({"actions": _VALID_PLAN["actions"] * 3})  # 9 actions
+
     def test_action_missing_required_field(self):
-        action = {k: v for k, v in _VALID_PLAN["actions"][0].items() if k != "rationale"}
+        bad = {k: v for k, v in _VALID_PLAN["actions"][0].items() if k != "rationale"}
         with pytest.raises(ValueError, match="rationale"):
-            _validate_containment_plan({"actions": [action]})
+            _validate_containment_plan({"actions": [bad, *_PAD_ACTIONS]})
 
     def test_invalid_action_type(self):
-        action = {**_VALID_PLAN["actions"][0], "action_type": "delete_everything"}
+        bad = {**_VALID_PLAN["actions"][0], "action_type": "delete_everything"}
         with pytest.raises(ValueError, match="invalid action_type"):
-            _validate_containment_plan({"actions": [action]})
+            _validate_containment_plan({"actions": [bad, *_PAD_ACTIONS]})
 
     def test_invalid_priority(self):
-        action = {**_VALID_PLAN["actions"][0], "priority": "low"}
+        bad = {**_VALID_PLAN["actions"][0], "priority": "low"}
         with pytest.raises(ValueError, match="invalid priority"):
-            _validate_containment_plan({"actions": [action]})
+            _validate_containment_plan({"actions": [bad, *_PAD_ACTIONS]})
 
 
 # ---------------------------------------------------------------------------
@@ -272,7 +300,7 @@ class TestContainmentGetHandler:
 
     def test_get_returns_cached_plan(self):
         from backend.containment.handler import containment_get
-        req = _make_get_request("INC-001")
+        req = _make_get_request("INC-TEST01")
         mock_graph = MagicMock()
         mock_graph.get_containment.return_value = _VALID_PLAN
 

@@ -312,7 +312,7 @@ def run(base_url: str) -> int:
 
         valid_types = {"isolate_host", "block_ip", "reset_credentials", "revoke_sessions", "adjust_conditional_access"}
         valid_priorities = {"critical", "high", "medium"}
-        action_types = {a.get("type") for a in actions}
+        action_types = {a.get("action_type") for a in actions}
         action_priorities = {a.get("priority") for a in actions}
         all_passed &= _check(
             action_types <= valid_types,
@@ -354,7 +354,7 @@ def run(base_url: str) -> int:
                 updated_actions = containment2.get("actions", [])
                 updated = next((a for a in updated_actions if a.get("action_id") == action_id), None)
                 all_passed &= _check(
-                    updated is not None and updated.get("approval_status") == "approved",
+                    updated is not None and updated.get("status") == "approved",
                     f"Cached plan reflects approved status for action {action_id}"
                 )
         else:
