@@ -50,13 +50,18 @@ def _build_user_message(incident_id: str, classification: dict[str, Any]) -> str
 
 def _validate_containment_plan(result: dict[str, Any]) -> None:
     """Raise ValueError if the GPT-4o output does not match the containment plan schema."""
+    if not isinstance(result, dict):
+        raise ValueError(f"Containment response must be a JSON object, got {type(result).__name__}")
     if "actions" not in result:
         raise ValueError("Containment response missing required field: 'actions'")
-    if not isinstance(result["actions"], list):
+    actions = result["actions"]
+    if not isinstance(actions, list):
         raise ValueError("'actions' must be a JSON array")
-    if not result["actions"]:
-        raise ValueError("Containment plan must have at least one action")
-    for i, action in enumerate(result["actions"]):
+    if not 3 <= len(actions) <= 7:
+        raise ValueError(f"Containment plan must contain between 3 and 7 actions (got {len(actions)})")
+    for i, action in enumerate(actions):
+        if not isinstance(action, dict):
+            raise ValueError(f"Action[{i}] must be a JSON object, got {type(action).__name__}")
         missing = [f for f in _REQUIRED_ACTION_FIELDS if f not in action]
         if missing:
             raise ValueError(f"Action[{i}] missing required fields: {missing}")
@@ -83,6 +88,7 @@ def containment_get(req: func.HttpRequest) -> func.HttpResponse:
     from shared.graph_client import GraphClient
     from shared.openai_client import OpenAIClient
 
+    graph = None
     try:
         graph = GraphClient()
 
@@ -145,10 +151,11 @@ def containment_get(req: func.HttpRequest) -> func.HttpResponse:
             mimetype="application/json",
         )
     finally:
-        try:
-            graph.close()
-        except Exception:
-            pass
+        if graph is not None:
+            try:
+                graph.close()
+            except Exception:
+                pass
 
     return func.HttpResponse(
         json.dumps(result),
@@ -199,6 +206,7 @@ def containment_patch(req: func.HttpRequest) -> func.HttpResponse:
 
     from shared.graph_client import GraphClient
 
+    graph = None
     try:
         graph = GraphClient()
         plan = graph.get_containment(incident_id)
@@ -225,10 +233,11 @@ def containment_patch(req: func.HttpRequest) -> func.HttpResponse:
             mimetype="application/json",
         )
     finally:
-        try:
-            graph.close()
-        except Exception:
-            pass
+        if graph is not None:
+            try:
+                graph.close()
+            except Exception:
+                pass
 
     if updated_action is None:
         return func.HttpResponse(
