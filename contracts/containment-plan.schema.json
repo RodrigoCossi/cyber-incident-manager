@@ -12,10 +12,10 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["action_id", "type", "priority", "target", "rationale", "estimated_impact", "rollback"],
+        "required": ["action_id", "action_type", "priority", "target", "rationale", "estimated_impact", "rollback_procedure", "status"],
         "properties": {
           "action_id": { "type": "string" },
-          "type": {
+          "action_type": {
             "type": "string",
             "enum": ["isolate_host", "block_ip", "reset_credentials", "revoke_sessions", "adjust_conditional_access"]
           },
@@ -26,8 +26,8 @@
           "target": { "type": "string", "description": "Hostname, IP, username, or policy name" },
           "rationale": { "type": "string", "description": "Links to specific attack step or event_id" },
           "estimated_impact": { "type": "string" },
-          "rollback": { "type": "string" },
-          "approval_status": {
+          "rollback_procedure": { "type": "string" },
+          "status": {
             "type": "string",
             "enum": ["pending", "approved", "rejected"],
             "default": "pending"

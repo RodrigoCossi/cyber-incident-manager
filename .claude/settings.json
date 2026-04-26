@@ -25,7 +25,8 @@
       "Bash(curl -s http://localhost:5173/)",
       "Bash(powershell -Command \"netstat -an | findstr ':7071'\")",
       "PowerShell(Stop-Process -Name \"node\" -ErrorAction SilentlyContinue)",
-      "Read(//tmp/**)"
+      "Read(//tmp/**)",
+      "Bash(python -m pytest tests/unit/test_containment.py -v)"
     ]
   }
 }
