@@ -29,8 +29,12 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_WINDOW_SECONDS: float = 300.0  # 5-minute default (configurable)
+DEFAULT_WINDOW_SECONDS: float = 300.0    # 5-minute default (configurable)
 _LOGIN_PROCESS_GAP_SECONDS: float = 30.0
+
+# Tuning constants (S3-A2)
+EXFIL_BYTES_THRESHOLD: int = 1_000_000   # 1 MB — large outbound transfer heuristic
+GRAPH_CHAIN_THRESHOLD: float = 0.6       # min confidence to write PART_OF_CHAIN edge
 
 
 # ---------------------------------------------------------------------------
@@ -348,8 +352,6 @@ def _rule_exfiltration(cluster: EventCluster) -> Chain | None:
     Heuristic: any network_connection with bytes_sent > 1 000 000 to a
     non-RFC-1918 destination is flagged as potential data exfiltration.
     """
-    _BYTES_THRESHOLD = 1_000_000  # 1 MB
-
     for evt in cluster.events:
         if evt.get("event_type") != "network_connection":
             continue
@@ -358,7 +360,7 @@ def _rule_exfiltration(cluster: EventCluster) -> Chain | None:
         ip_dst = (ents.get("ip_destination") or "").strip()
         bytes_sent = int(raw.get("bytes_sent") or raw.get("BytesSent") or 0)
 
-        if ip_dst and not _is_private_ip(ip_dst) and bytes_sent > _BYTES_THRESHOLD:
+        if ip_dst and not _is_private_ip(ip_dst) and bytes_sent > EXFIL_BYTES_THRESHOLD:
             host = ents.get("host") or "unknown"
             mb = bytes_sent / 1_048_576
             return Chain(
@@ -454,6 +456,13 @@ def apply_chain_edges(
             })
         except Exception as exc:
             logger.warning("Chain vertex upsert failed %s: %s", chain_vid, exc)
+
+        if chain.confidence < GRAPH_CHAIN_THRESHOLD:
+            logger.debug(
+                "Chain %s skipped for PART_OF_CHAIN (confidence=%.2f < %.2f threshold)",
+                chain.chain_id, chain.confidence, GRAPH_CHAIN_THRESHOLD,
+            )
+            continue
 
         try:
             graph.upsert_edge(
