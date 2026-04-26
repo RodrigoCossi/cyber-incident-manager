@@ -104,7 +104,7 @@ export default function MitreHeatmap({ incidentId }: Props) {
         const sigmaByTechnique = new Map<string, SigmaRuleMatch[]>();
         for (const rule of (classification.sigma_rule_matches ?? [])) {
           for (const [techId, step] of stepByTechnique.entries()) {
-            if (rule.matched_event_ids.some((id) => step.evidence_event_ids.includes(id))) {
+            if (rule.matched_event_ids.some((id) => step.evidence_event_ids?.includes(id))) {
               if (!sigmaByTechnique.has(techId)) sigmaByTechnique.set(techId, []);
               sigmaByTechnique.get(techId)!.push(rule);
             }
