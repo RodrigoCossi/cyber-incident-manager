@@ -95,13 +95,12 @@ class GraphClient:
     def upsert_vertex(self, label: str, properties: dict[str, Any]) -> dict[str, Any]:
         """Create or update a graph vertex.
 
-        Cosmos DB Gremlin does not allow updating 'id' or 'pk' on existing vertices
-        (partition key is readonly after creation).  We therefore split the upsert into
-        two steps:
-          1. Create the vertex only if it doesn't exist (fold/coalesce addV).
-          2. Append .property() updates for all mutable fields on the existing vertex.
-
-        All property values are cast to str for Gremlin string-query compatibility.
+        Cosmos DB Gremlin partition key for this container is '/incident_id'.
+        Rules:
+        - The partition key ('incident_id') must be set during addV and cannot be changed.
+        - We use a two-step upsert:
+            1. Create the vertex (with id + partition key) only when absent.
+            2. Update all mutable (non-partition-key) properties on the existing vertex.
         """
         vertex_id = properties.get("id")
         if not vertex_id:
@@ -110,18 +109,25 @@ class GraphClient:
         eid = _esc(vertex_id)
         elabel = _esc(label)
 
-        # Step 1 — Create vertex (id + pk) if it doesn't already exist
+        # The partition key property is 'incident_id'; fall back to vertex id when absent.
+        partition_val = _esc(str(properties.get("incident_id") or vertex_id))
+
+        # Step 1 — Create vertex (with id + partition key) only if absent.
+        # Do NOT chain extra .property() here — the coalesce unfold() branch would also
+        # execute them, causing "partition key is readonly" errors on existing vertices.
         create_query = (
             f"g.V('{eid}').fold().coalesce("
             f"unfold(),"
-            f"addV('{elabel}').property('id','{eid}').property('pk','{eid}')"
+            f"addV('{elabel}').property('id','{eid}').property('incident_id','{partition_val}')"
             f")"
         )
         self._submit(create_query)
 
-        # Step 2 — Update mutable properties on the existing vertex
+        # Step 2 — Update every mutable property on the now-existing vertex.
+        # 'id' and 'incident_id' (partition key) are immutable after creation.
+        readonly = {"id", "incident_id"}
         mutable = {k: v for k, v in properties.items()
-                   if k not in ("id", "pk") and v is not None}
+                   if k not in readonly and v is not None}
         if mutable:
             update_query = f"g.V('{eid}')"
             for key, value in mutable.items():
