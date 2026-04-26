@@ -128,7 +128,7 @@ def _extract_anchor_vids(cluster: EventCluster) -> tuple[str, str]:
 def _reason_cluster(cluster: EventCluster, client: Any) -> Chain | None:
     """Ask GPT-4o to analyse one ambiguous cluster.
 
-    Returns a Chain if an attack chain is detected with confidence ≥ 0.3,
+    Returns a Chain if an attack chain is detected with confidence ≥ 0.4,
     or None if the cluster is benign / inconclusive.
     """
     user_message = _build_user_message(cluster)
@@ -234,7 +234,7 @@ def reason_ambiguous_clusters(
 
     Returns:
         List of Chain objects where GPT-4o detected an attack chain
-        with confidence ≥ 0.3.
+        with confidence ≥ 0.4.
     """
     if not clusters:
         return []
