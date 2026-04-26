@@ -15,7 +15,7 @@ GET flow:
 PATCH flow:
   1. Load existing ContainmentPlan from graph → 404 if not found.
   2. Find action by action_id → 404 if not found.
-  3. Update approval_status, approved_by, approved_at.
+  3. Update status, approved_by, approved_at.
   4. Persist updated plan via store_containment().
   5. Return the updated action.
 """
@@ -38,7 +38,7 @@ _SYSTEM_PROMPT: str = (_PROMPTS_DIR / "containment_system.txt").read_text(encodi
 
 _ALLOWED_TYPES = {"isolate_host", "block_ip", "reset_credentials", "revoke_sessions", "adjust_conditional_access"}
 _ALLOWED_PRIORITIES = {"critical", "high", "medium"}
-_REQUIRED_ACTION_FIELDS = ("action_id", "type", "priority", "target", "rationale", "estimated_impact", "rollback")
+_REQUIRED_ACTION_FIELDS = ("action_id", "action_type", "priority", "target", "rationale", "estimated_impact", "rollback_procedure")
 
 
 # ── Pure helpers (importable by tests without Azure) ──────────────────────────
@@ -60,8 +60,8 @@ def _validate_containment_plan(result: dict[str, Any]) -> None:
         missing = [f for f in _REQUIRED_ACTION_FIELDS if f not in action]
         if missing:
             raise ValueError(f"Action[{i}] missing required fields: {missing}")
-        if action["type"] not in _ALLOWED_TYPES:
-            raise ValueError(f"Action[{i}] has invalid type: '{action['type']}'")
+        if action["action_type"] not in _ALLOWED_TYPES:
+            raise ValueError(f"Action[{i}] has invalid action_type: '{action['action_type']}'")
         if action["priority"] not in _ALLOWED_PRIORITIES:
             raise ValueError(f"Action[{i}] has invalid priority: '{action['priority']}'")
 
@@ -73,6 +73,12 @@ def _validate_containment_plan(result: dict[str, Any]) -> None:
 def containment_get(req: func.HttpRequest) -> func.HttpResponse:
     """GET /incidents/{id}/containment — Retrieve the generated containment plan."""
     incident_id = req.route_params.get("id")
+    if not incident_id:
+        return func.HttpResponse(
+            json.dumps({"error": "incident id is required"}),
+            status_code=400,
+            mimetype="application/json",
+        )
 
     from shared.graph_client import GraphClient
     from shared.openai_client import OpenAIClient
@@ -117,9 +123,9 @@ def containment_get(req: func.HttpRequest) -> func.HttpResponse:
         if not result.get("generated_at"):
             result["generated_at"] = datetime.now(timezone.utc).isoformat()
 
-        # 6. Set default approval_status on any action missing it
+        # 6. Set default status on any action missing it
         for action in result["actions"]:
-            action.setdefault("approval_status", "pending")
+            action.setdefault("status", "pending")
 
         # 7. Cache — reuse the already-open graph connection
         graph.store_containment(incident_id, result)
@@ -156,6 +162,12 @@ def containment_get(req: func.HttpRequest) -> func.HttpResponse:
 def containment_patch(req: func.HttpRequest) -> func.HttpResponse:
     """PATCH /incidents/{id}/containment — Approve or reject a containment action."""
     incident_id = req.route_params.get("id")
+    if not incident_id:
+        return func.HttpResponse(
+            json.dumps({"error": "incident id is required"}),
+            status_code=400,
+            mimetype="application/json",
+        )
 
     try:
         body = req.get_json()
@@ -170,6 +182,13 @@ def containment_patch(req: func.HttpRequest) -> func.HttpResponse:
     decision = body.get("decision")
     # approved_by is optional — defaults to "analyst" when omitted or blank
     approved_by = str(body.get("approved_by") or "analyst").strip() or "analyst"
+
+    if len(approved_by) > 256:
+        return func.HttpResponse(
+            json.dumps({"error": "approved_by must be 256 characters or fewer"}),
+            status_code=400,
+            mimetype="application/json",
+        )
 
     if not action_id or decision not in ("approved", "rejected"):
         return func.HttpResponse(

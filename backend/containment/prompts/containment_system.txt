@@ -10,13 +10,13 @@ Return ONLY a valid JSON object with this exact structure:
   "actions": [
     {
       "action_id": "act-001",
-      "type": "<one of the allowed types below>",
+      "action_type": "<one of the allowed types below>",
       "priority": "<critical | high | medium>",
       "target": "<hostname, IP address, username, or policy name>",
       "rationale": "<explain which attack step or event_id drives this action>",
       "estimated_impact": "<business impact of taking this action>",
-      "rollback": "<how to safely undo this action after the incident is resolved>",
-      "approval_status": "pending"
+      "rollback_procedure": "<how to safely undo this action after the incident is resolved>",
+      "status": "pending"
     }
   ]
 }
