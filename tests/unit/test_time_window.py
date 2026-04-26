@@ -513,3 +513,89 @@ class TestDetectChainsGeneral:
         assert "lsass_credential_dump" in types
         assert "rdp_lateral_movement" in types
         assert "data_exfiltration" in types
+
+
+# ---------------------------------------------------------------------------
+# apply_chain_edges — GRAPH_CHAIN_THRESHOLD (S3-A2)
+# ---------------------------------------------------------------------------
+
+class TestApplyChainEdgesThreshold:
+    """apply_chain_edges() must write Chain vertices for all chains, but only write
+    PART_OF_CHAIN edges for chains that meet GRAPH_CHAIN_THRESHOLD (0.6).
+    """
+
+    from unittest.mock import MagicMock
+
+    def _make_chain(self, confidence: float) -> "Chain":
+        return Chain(
+            chain_id="test-chain-id",
+            chain_type="lsass_credential_dump",
+            event_ids=["evt-1"],
+            confidence=confidence,
+            rationale="test rationale",
+            mitre_tags=["T1003.001"],
+            anchor_from="host-ws-042",
+            anchor_to="user-svc_backup",
+        )
+
+    def _mock_graph(self):
+        from unittest.mock import MagicMock
+        return MagicMock()
+
+    def test_graph_chain_threshold_constant_is_0_6(self):
+        from backend.correlate.time_window import GRAPH_CHAIN_THRESHOLD
+        assert GRAPH_CHAIN_THRESHOLD == 0.6
+
+    def test_high_confidence_chain_gets_part_of_chain_edge(self):
+        from backend.correlate.time_window import apply_chain_edges, GRAPH_CHAIN_THRESHOLD
+        graph = self._mock_graph()
+        chain = self._make_chain(confidence=0.9)
+        assert chain.confidence >= GRAPH_CHAIN_THRESHOLD
+
+        count = apply_chain_edges([chain], graph, "INC-TEST", "corr-id")
+
+        graph.upsert_edge.assert_called_once()
+        assert count == 1
+
+    def test_low_confidence_chain_skips_part_of_chain_edge(self):
+        from backend.correlate.time_window import apply_chain_edges
+        graph = self._mock_graph()
+        chain = self._make_chain(confidence=0.5)
+
+        count = apply_chain_edges([chain], graph, "INC-TEST", "corr-id")
+
+        graph.upsert_edge.assert_not_called()
+        assert count == 0
+
+    def test_chain_vertex_always_written_regardless_of_confidence(self):
+        from backend.correlate.time_window import apply_chain_edges
+        graph = self._mock_graph()
+        chain = self._make_chain(confidence=0.5)
+
+        apply_chain_edges([chain], graph, "INC-TEST", "corr-id")
+
+        graph.upsert_vertex.assert_called_once()
+
+    def test_exfil_confidence_0_9_passes_threshold(self):
+        """data_exfiltration chains (confidence=0.9) must still get PART_OF_CHAIN edges."""
+        from backend.correlate.time_window import apply_chain_edges
+        graph = self._mock_graph()
+        chain = Chain(
+            chain_id="exfil-id",
+            chain_type="data_exfiltration",
+            event_ids=["net-1"],
+            confidence=0.9,
+            rationale="50 MB to external IP",
+            mitre_tags=["T1041"],
+            anchor_from="host-ws-042",
+            anchor_to="ip-1.2.3.4",
+        )
+
+        count = apply_chain_edges([chain], graph, "INC-TEST", "corr-id")
+
+        graph.upsert_edge.assert_called_once()
+        assert count == 1
+
+    def test_exfil_bytes_threshold_is_module_constant(self):
+        from backend.correlate.time_window import EXFIL_BYTES_THRESHOLD
+        assert EXFIL_BYTES_THRESHOLD == 1_000_000

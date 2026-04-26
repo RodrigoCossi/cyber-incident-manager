@@ -181,19 +181,19 @@ class TestReasonAmbiguousClusters:
         assert result == []
 
     def test_low_confidence_below_threshold_returns_empty(self):
-        """confidence < 0.3 → Chain suppressed even if is_attack_chain=true."""
+        """confidence < 0.4 → Chain suppressed even if is_attack_chain=true."""
         cluster = _make_cluster(_evt(offset=0), _evt(event_type="file_operation", offset=10))
         client = self._mock_client(
-            _llm_response(is_attack_chain=True, confidence=0.2)
+            _llm_response(is_attack_chain=True, confidence=0.3)
         )
         result = reason_ambiguous_clusters([cluster], client=client)
         assert result == []
 
     def test_exactly_at_threshold_included(self):
-        """confidence == 0.3 (the minimum) → Chain included."""
+        """confidence == 0.4 (the minimum) → Chain included."""
         cluster = _make_cluster(_evt(offset=0), _evt(event_type="file_operation", offset=10))
         client = self._mock_client(
-            _llm_response(is_attack_chain=True, confidence=0.3, chain_type="borderline")
+            _llm_response(is_attack_chain=True, confidence=0.4, chain_type="borderline")
         )
         result = reason_ambiguous_clusters([cluster], client=client)
         assert len(result) == 1

@@ -33,7 +33,7 @@ from .time_window import Chain, EventCluster
 
 logger = logging.getLogger(__name__)
 
-_MIN_CONFIDENCE: float = 0.3
+_MIN_CONFIDENCE: float = 0.4
 _MAX_EVENTS_IN_PROMPT: int = 20  # avoid prompt overflows for large clusters
 
 _SYSTEM_PROMPT = """You are a senior cybersecurity incident analyst specialising in threat hunting
@@ -44,13 +44,13 @@ Your task: determine whether the events form a coordinated attack chain (multi-s
 
 Respond with a single JSON object — no prose outside the JSON — with exactly these fields:
   is_attack_chain  boolean   true if the events form a coordinated attack chain
-  confidence       float     0.0–1.0 (how certain you are; ≥0.3 required to raise an alert)
+  confidence       float     0.0–1.0 (how certain you are; ≥0.4 required to raise an alert)
   chain_type       string    short snake_case label (e.g. "initial_access_then_execution")
   rationale        string    ≤500 chars: why you believe this is (or is not) an attack chain
   mitre_tags       array     MITRE ATT&CK technique IDs (e.g. ["T1078", "T1059"])
   event_ids        array     IDs of the events that are part of the chain (subset or all)
 
-Set is_attack_chain to false and confidence < 0.3 for benign or inconclusive activity.
+Set is_attack_chain to false and confidence < 0.4 for benign or inconclusive activity.
 Only include event_ids that actually contribute to the chain."""
 
 
@@ -128,7 +128,7 @@ def _extract_anchor_vids(cluster: EventCluster) -> tuple[str, str]:
 def _reason_cluster(cluster: EventCluster, client: Any) -> Chain | None:
     """Ask GPT-4o to analyse one ambiguous cluster.
 
-    Returns a Chain if an attack chain is detected with confidence ≥ 0.3,
+    Returns a Chain if an attack chain is detected with confidence ≥ 0.4,
     or None if the cluster is benign / inconclusive.
     """
     user_message = _build_user_message(cluster)
@@ -234,7 +234,7 @@ def reason_ambiguous_clusters(
 
     Returns:
         List of Chain objects where GPT-4o detected an attack chain
-        with confidence ≥ 0.3.
+        with confidence ≥ 0.4.
     """
     if not clusters:
         return []
