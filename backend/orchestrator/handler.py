@@ -51,7 +51,14 @@ def orchestrate(req: func.HttpRequest) -> func.HttpResponse:
             mimetype="application/json",
         )
 
-    window_seconds: float = float(body.get("window_seconds") or 300)
+    try:
+        window_seconds: float = float(body.get("window_seconds") or 300)
+    except (ValueError, TypeError):
+        return func.HttpResponse(
+            json.dumps({"error": "window_seconds must be a number"}),
+            status_code=400,
+            mimetype="application/json",
+        )
 
     logger.info("Orchestrator started for correlation_id=%s", correlation_id)
 

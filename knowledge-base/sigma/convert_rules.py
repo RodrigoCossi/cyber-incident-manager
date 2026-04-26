@@ -91,6 +91,7 @@ def convert(rules_dir: Path = RULES_DIR, out_path: Path = OUT_FILE) -> list[dict
     if errors:
         for name, msg in errors:
             print(f"[warn] {name}: {msg}", file=sys.stderr)
+        sys.exit(1)
 
     return documents
 

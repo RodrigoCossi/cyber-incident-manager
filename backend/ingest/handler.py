@@ -25,12 +25,20 @@ def ingest(req: func.HttpRequest) -> func.HttpResponse:
 
     if not isinstance(body, dict) or not isinstance(body.get("events"), list):
         return func.HttpResponse(
-            json.dumps({"error": "Request body must be a JSON object with 'source_system' and 'events' fields"}),
+            json.dumps({"error": "Request body must be a JSON object with an 'events' array"}),
             status_code=400,
             mimetype="application/json",
         )
 
     raw_events: list = body["events"]
+
+    _MAX_EVENTS_PER_BATCH = 10_000
+    if len(raw_events) > _MAX_EVENTS_PER_BATCH:
+        return func.HttpResponse(
+            json.dumps({"error": f"Batch exceeds maximum of {_MAX_EVENTS_PER_BATCH} events"}),
+            status_code=400,
+            mimetype="application/json",
+        )
 
     # --- S1-A4: Apply source-specific parsers to map raw logs to UEM schema ---
     normalized: list[dict] = []
@@ -44,17 +52,15 @@ def ingest(req: func.HttpRequest) -> func.HttpResponse:
         except (ValueError, KeyError, AttributeError) as exc:
             parse_errors.append({
                 "index": i,
-                "event_id": raw_event.get("event_id", "<unknown>"),
+                "event_id": raw_event.get("event_id", "<unknown>") if isinstance(raw_event, dict) else "<unknown>",
                 "error": str(exc),
             })
 
     correlation_id = assign_correlation_id(normalized)
     validation_errors = validate_batch(normalized)
 
-    accepted_events = [
-        e for j, e in enumerate(normalized)
-        if not any(ve["index"] == j for ve in validation_errors)
-    ]
+    rejected_indices = {ve["index"] for ve in validation_errors}
+    accepted_events = [e for j, e in enumerate(normalized) if j not in rejected_indices]
 
     # --- S1-A4: Write normalized events to ADX and Blob Storage ---
     adx_count = adx_write_events(accepted_events) if accepted_events else 0

@@ -5,8 +5,10 @@ import json
 import time
 from unittest.mock import MagicMock, patch, call
 
+import azure.functions as func
 import pytest
 
+from backend.orchestrator.handler import orchestrate
 from backend.orchestrator.pipeline import (
     _with_retry,
     _persist_status,
@@ -452,3 +454,51 @@ class TestRunFullPipelineStatusPersistence:
 
         final = captured[-1]
         assert final == {"ingest": "done", "correlate": "done", "classify": "done", "narrate": "done"}
+
+
+# ---------------------------------------------------------------------------
+# orchestrate HTTP handler — input validation
+# ---------------------------------------------------------------------------
+
+def _make_orchestrate_request(body: dict) -> func.HttpRequest:
+    return func.HttpRequest(
+        method="POST",
+        url="http://localhost/api/orchestrate",
+        params={},
+        headers={"Content-Type": "application/json"},
+        body=json.dumps(body).encode(),
+    )
+
+
+class TestOrchestrateHandler:
+
+    def test_non_numeric_window_seconds_returns_400(self):
+        req = _make_orchestrate_request({"correlation_id": _CORRELATION_ID, "window_seconds": "abc"})
+        response = orchestrate(req)
+        assert response.status_code == 400
+        body = json.loads(response.get_body())
+        assert "window_seconds" in body["error"]
+
+    def test_missing_correlation_id_returns_400(self):
+        req = _make_orchestrate_request({"window_seconds": 300})
+        response = orchestrate(req)
+        assert response.status_code == 400
+        body = json.loads(response.get_body())
+        assert "correlation_id" in body["error"]
+
+    def test_valid_request_calls_pipeline(self):
+        mock_result = {
+            "status": "completed",
+            "incident_id": _INCIDENT_ID,
+            "correlation_id": _CORRELATION_ID,
+            "pipeline_status": {"ingest": "done", "correlate": "done", "classify": "done", "narrate": "done"},
+            "timing_ms": {"correlate": 100, "classify": 200, "narrate": 150, "total": 450},
+            "chains_detected": 1,
+            "events_processed": 1,
+        }
+        req = _make_orchestrate_request({"correlation_id": _CORRELATION_ID})
+        with patch("backend.orchestrator.handler.run_full_pipeline", return_value=mock_result):
+            response = orchestrate(req)
+        assert response.status_code == 202
+        body = json.loads(response.get_body())
+        assert body["status"] == "completed"
