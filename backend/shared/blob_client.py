@@ -65,7 +65,7 @@ def read_batch(correlation_id: str) -> list[dict[str, Any]]:
 
         target_suffix = f"/{correlation_id}.json"
         blob_item = next(
-            (b for b in container.list_blobs(name_starts_with="raw-logs/")
+            (b for b in container.list_blobs()
              if b.name.endswith(target_suffix)),
             None,
         )
