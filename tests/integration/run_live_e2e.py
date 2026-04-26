@@ -100,14 +100,21 @@ def _post_json(url: str, payload: dict, timeout: int = 30) -> tuple[int, Any]:
     except Exception as exc:
         return -1, {"error": str(exc)}
 
+def _patch_json(url: str, payload: dict, timeout: int = 30) -> tuple[int, Any]:
+    try:
+        resp = requests.patch(url, json=payload, timeout=timeout)
+        body = resp.json() if resp.headers.get("Content-Type", "").startswith("application/json") else {}
+        return resp.status_code, body
+    except Exception as exc:
+        return -1, {"error": str(exc)}
 
-# ── Main test runner ───────────────────────────────────────────────────────────
+
 
 def run(base_url: str) -> int:
     """Execute the full end-to-end live test. Returns exit code."""
     divider = "=" * 62
     print(f"\n{divider}")
-    print("S3-A1  Live End-to-End Pipeline Test")
+    print("S3-A1 + S3-A3  Live End-to-End Pipeline Test")
     print(f"Target : {base_url}")
     print(f"Timeout: {_PIPELINE_TIMEOUT_S}s")
     print(f"{divider}\n")
@@ -210,7 +217,7 @@ def run(base_url: str) -> int:
 
     # ── Step 4: Timeline ────────────────────────────────────────────────────────
 
-    print("[4/6] GET /incidents/{id}/timeline ...")
+    print("[4/7] GET /incidents/{id}/timeline ...")
     sc, timeline = _get_json(f"{base_url}/incidents/{incident_id}/timeline")
 
     if isinstance(timeline, list):
@@ -227,7 +234,7 @@ def run(base_url: str) -> int:
 
     # ── Step 5: MITRE Classification ────────────────────────────────────────────
 
-    print("[5/6] GET /incidents/{id}/classify ...")
+    print("[5/7] GET /incidents/{id}/classify ...")
     classification: dict = {}
     for attempt in range(_CLASSIFY_RETRY_ATTEMPTS):
         sc, body = _get_json(f"{base_url}/incidents/{incident_id}/classify")
@@ -267,7 +274,7 @@ def run(base_url: str) -> int:
 
     # ── Step 6: Narrative ────────────────────────────────────────────────────────
 
-    print("[6/6] GET /incidents/{id}/narrative ...")
+    print("[6/7] GET /incidents/{id}/narrative ...")
     sc, narrative = _get_json(f"{base_url}/incidents/{incident_id}/narrative")
 
     if sc == 200 and isinstance(narrative, dict) and narrative:
@@ -287,6 +294,73 @@ def run(base_url: str) -> int:
         print("  [SKIP] Narrative endpoint returned 404 (stub or not yet generated)")
     else:
         all_passed &= _check(False, f"Narrative retrieved (HTTP {sc})")
+    print()
+
+    # ── Step 7: Containment Plan ─────────────────────────────────────────────────
+
+    print("[7/7] Containment plan (GET → approve action → verify) ...")
+    sc, containment = _get_json(f"{base_url}/incidents/{incident_id}/containment")
+
+    if sc == 501:
+        print("  [SKIP] Containment returned 501 — S3-A3 not yet deployed")
+    elif sc == 422:
+        print("  [SKIP] Containment returned 422 — classification not stored yet (orchestrate may have skipped containment)")
+    elif sc == 200 and isinstance(containment, dict):
+        actions = containment.get("actions", [])
+        all_passed &= _check(len(actions) >= 3, f"≥3 containment actions generated (got {len(actions)})")
+        all_passed &= _check("generated_at" in containment, "generated_at timestamp present")
+
+        valid_types = {"isolate_host", "block_ip", "reset_credentials", "revoke_sessions", "adjust_conditional_access"}
+        valid_priorities = {"critical", "high", "medium"}
+        action_types = {a.get("type") for a in actions}
+        action_priorities = {a.get("priority") for a in actions}
+        all_passed &= _check(
+            action_types <= valid_types,
+            "All action types are valid enum values",
+            f"invalid={action_types - valid_types}" if not action_types <= valid_types else ""
+        )
+        all_passed &= _check(
+            action_priorities <= valid_priorities,
+            "All priorities are valid enum values",
+            f"invalid={action_priorities - valid_priorities}" if not action_priorities <= valid_priorities else ""
+        )
+
+        # Approve the first action via PATCH
+        first_action = actions[0] if actions else {}
+        action_id = first_action.get("action_id", "")
+        if action_id:
+            sc_patch, patch_body = _patch_json(
+                f"{base_url}/incidents/{incident_id}/containment",
+                {"action_id": action_id, "decision": "approved", "approved_by": "e2e-test"},
+                timeout=10,
+            )
+            all_passed &= _check(
+                sc_patch == 200,
+                f"PATCH /containment approve returned 200 (got {sc_patch})"
+            )
+            if sc_patch == 200 and isinstance(patch_body, dict):
+                all_passed &= _check(
+                    patch_body.get("decision") == "approved",
+                    "PATCH response confirms decision=approved"
+                )
+                all_passed &= _check(
+                    "approved_at" in patch_body,
+                    "PATCH response includes approved_at timestamp"
+                )
+
+            # Verify cached plan reflects the update
+            sc2, containment2 = _get_json(f"{base_url}/incidents/{incident_id}/containment")
+            if sc2 == 200 and isinstance(containment2, dict):
+                updated_actions = containment2.get("actions", [])
+                updated = next((a for a in updated_actions if a.get("action_id") == action_id), None)
+                all_passed &= _check(
+                    updated is not None and updated.get("approval_status") == "approved",
+                    f"Cached plan reflects approved status for action {action_id}"
+                )
+        else:
+            print("  [WARN] No action_id in first action — skipping PATCH test")
+    else:
+        all_passed &= _check(False, f"Containment returned unexpected HTTP {sc}")
     print()
 
     # ── Summary ──────────────────────────────────────────────────────────────────

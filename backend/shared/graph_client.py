@@ -321,12 +321,12 @@ class GraphClient:
         """
         import json
         eid = _esc(f"containment-{incident_id}")
-        query = f"g.V('{eid}').elementMap()"
+        query = f"g.V('{eid}').valueMap(true)"
         results = self._submit(query)
         if not results:
             return None
         vertex = dict(results[0])
-        raw_json = str(vertex.get("result_json", ""))
+        raw_json = str(_unwrap(vertex.get("result_json", "")))
         if not raw_json:
             return None
         try:
