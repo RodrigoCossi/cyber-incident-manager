@@ -193,8 +193,8 @@ class TestGraphClientContainmentMethods:
     def test_get_containment_decodes_stored_json(self):
         from backend.shared.graph_client import GraphClient
         stored = {"incident_id": "INC-X", "actions": [], "generated_at": "2026-01-01T00:00:00Z"}
-        vertex = {"result_json": json.dumps(stored)}
-        graph = self._make_graph(submit_results=[vertex])
+        # values('result_json') returns the raw JSON string directly (not wrapped in a dict)
+        graph = self._make_graph(submit_results=[json.dumps(stored)])
         result = graph.get_containment("INC-X")
         assert result == stored
 
