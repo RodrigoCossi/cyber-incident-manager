@@ -130,8 +130,14 @@ echo ============================================================
 echo  Full cloud deployment complete.
 echo.
 echo  Backend:   https://cyber-incident-func-dev.azurewebsites.net
-echo  Frontend:  Check Azure Portal for the Static Web App URL
-echo             (Azure Portal -> cyber-incident-swa-dev -> Overview -> URL)
+
+for /f "usebackq" %%U in (`az staticwebapp show --name cyber-incident-swa-dev --resource-group rg-cyber-incident-mvp --query "defaultHostname" -o tsv 2^>nul`) do set SWA_URL=%%U
+
+if defined SWA_URL (
+    echo  Frontend:  https://%SWA_URL%
+) else (
+    echo  Frontend:  Could not retrieve URL - check Azure Portal ^(cyber-incident-swa-dev^)
+)
 echo ============================================================
 echo.
 pause
