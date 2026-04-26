@@ -121,10 +121,8 @@ def containment_get(req: func.HttpRequest) -> func.HttpResponse:
         for action in result["actions"]:
             action.setdefault("approval_status", "pending")
 
-        # 7. Cache
-        graph2 = GraphClient()
-        graph2.store_containment(incident_id, result)
-        graph2.close()
+        # 7. Cache — reuse the already-open graph connection
+        graph.store_containment(incident_id, result)
 
     except (json.JSONDecodeError, ValueError) as exc:
         logger.error("Containment plan validation failed for %s: %s", incident_id, exc)
@@ -170,7 +168,8 @@ def containment_patch(req: func.HttpRequest) -> func.HttpResponse:
 
     action_id = body.get("action_id")
     decision = body.get("decision")
-    approved_by = str(body.get("approved_by") or "analyst")
+    # approved_by is optional — defaults to "analyst" when omitted or blank
+    approved_by = str(body.get("approved_by") or "analyst").strip() or "analyst"
 
     if not action_id or decision not in ("approved", "rejected"):
         return func.HttpResponse(
