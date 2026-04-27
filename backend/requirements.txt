@@ -9,3 +9,4 @@ azure-identity
 openai>=1.40.0
 jsonschema
 gremlinpython>=3.7.0
+reportlab

@@ -1,0 +1,249 @@
+"""Unit tests for S3-B3 PDF Report Generator.
+
+All tests are fully mocked — no Azure services required.
+"""
+from __future__ import annotations
+
+from io import BytesIO
+from unittest.mock import MagicMock, patch
+
+import pytest
+
+# ── Fixtures ──────────────────────────────────────────────────────────────────
+
+NARRATIVE = {
+    "incident_id": "INC-TEST001",
+    "summary": "A credential stuffing attack compromised 3 accounts.",
+    "storyline": "Attacker performed password spray followed by lateral movement.",
+    "recommendations": [
+        "Enable MFA for all privileged accounts.",
+        "Review conditional access policies.",
+        "Rotate compromised credentials immediately.",
+    ],
+}
+
+CLASSIFICATION = {
+    "incident_id": "INC-TEST001",
+    "classification_timestamp": "2026-04-26T10:00:00Z",
+    "overall_confidence": 0.92,
+    "steps": [
+        {
+            "step_id": 1,
+            "tactic": "Credential Access",
+            "technique_id": "T1110.003",
+            "technique_name": "Password Spraying",
+            "confidence": 0.95,
+            "evidence_event_ids": ["evt-001", "evt-002"],
+            "rationale": "Multiple failed logins from single IP.",
+        },
+        {
+            "step_id": 2,
+            "tactic": "Lateral Movement",
+            "technique_id": "T1021.001",
+            "technique_name": "Remote Desktop Protocol",
+            "confidence": 0.88,
+            "evidence_event_ids": ["evt-010"],
+            "rationale": "RDP connection from compromised host.",
+        },
+    ],
+    "sigma_rule_matches": [
+        {"rule_id": "sigma-001", "title": "Password Spray", "matched_event_ids": ["evt-001"]},
+    ],
+}
+
+CONTAINMENT = {
+    "incident_id": "INC-TEST001",
+    "generated_at": "2026-04-26T11:00:00Z",
+    "actions": [
+        {
+            "action_id": "act-001",
+            "type": "reset_credentials",
+            "priority": "critical",
+            "target": "user@example.com",
+            "rationale": "Account compromised via T1110.003.",
+            "estimated_impact": "User locked out for ~15 minutes.",
+            "rollback": "Re-enable account after password reset.",
+            "approval_status": "approved",
+            "approved_by": "bilel.fouadla",
+        },
+        {
+            "action_id": "act-002",
+            "type": "block_ip",
+            "priority": "high",
+            "target": "203.0.113.42",
+            "rationale": "Source IP of spray attack.",
+            "estimated_impact": "Minimal — external IP.",
+            "rollback": "Remove firewall rule.",
+            "approval_status": "pending",
+            "approved_by": None,
+        },
+    ],
+}
+
+
+# ── pdf_builder tests ─────────────────────────────────────────────────────────
+
+class TestBuildPdf:
+    """Tests for report.pdf_builder.build_pdf()."""
+
+    def test_returns_bytes(self):
+        from report.pdf_builder import build_pdf
+        result = build_pdf("INC-TEST001", NARRATIVE, CLASSIFICATION, CONTAINMENT)
+        assert isinstance(result, bytes)
+        assert len(result) > 1000  # PDF should be non-trivial size
+
+    def test_output_is_valid_pdf(self):
+        from report.pdf_builder import build_pdf
+        result = build_pdf("INC-TEST001", NARRATIVE, CLASSIFICATION, CONTAINMENT)
+        assert result[:4] == b"%PDF", "Output must start with PDF magic bytes"
+
+    def test_no_classification_still_generates(self):
+        from report.pdf_builder import build_pdf
+        result = build_pdf("INC-TEST001", NARRATIVE, classification=None, containment=None)
+        assert result[:4] == b"%PDF"
+        assert len(result) > 500
+
+    def test_no_containment_still_generates(self):
+        from report.pdf_builder import build_pdf
+        result = build_pdf("INC-TEST001", NARRATIVE, CLASSIFICATION, containment=None)
+        assert result[:4] == b"%PDF"
+
+    def test_empty_steps_handled(self):
+        from report.pdf_builder import build_pdf
+        classification_no_steps = {**CLASSIFICATION, "steps": []}
+        result = build_pdf("INC-TEST001", NARRATIVE, classification_no_steps, CONTAINMENT)
+        assert result[:4] == b"%PDF"
+
+    def test_empty_actions_handled(self):
+        from report.pdf_builder import build_pdf
+        containment_no_actions = {**CONTAINMENT, "actions": []}
+        result = build_pdf("INC-TEST001", NARRATIVE, CLASSIFICATION, containment_no_actions)
+        assert result[:4] == b"%PDF"
+
+    def test_empty_recommendations_handled(self):
+        from report.pdf_builder import build_pdf
+        narrative_no_recs = {**NARRATIVE, "recommendations": []}
+        result = build_pdf("INC-TEST001", narrative_no_recs, CLASSIFICATION, CONTAINMENT)
+        assert result[:4] == b"%PDF"
+
+    def test_all_priority_colours(self):
+        """All three priority levels should not raise during PDF generation."""
+        from report.pdf_builder import build_pdf
+        containment_all_priorities = {
+            **CONTAINMENT,
+            "actions": [
+                {**CONTAINMENT["actions"][0], "priority": "critical"},
+                {**CONTAINMENT["actions"][0], "action_id": "act-h", "priority": "high"},
+                {**CONTAINMENT["actions"][0], "action_id": "act-m", "priority": "medium"},
+            ],
+        }
+        result = build_pdf("INC-TEST001", NARRATIVE, CLASSIFICATION, containment_all_priorities)
+        assert result[:4] == b"%PDF"
+
+    def test_sigma_matches_included(self):
+        from report.pdf_builder import build_pdf
+        # Should not raise when sigma_rule_matches is present
+        result = build_pdf("INC-TEST001", NARRATIVE, CLASSIFICATION, CONTAINMENT)
+        assert result[:4] == b"%PDF"
+
+    def test_different_incident_ids(self):
+        from report.pdf_builder import build_pdf
+        for iid in ["INC-ABCDEF12", "INC-00000000", "INC-DEMO-001"]:
+            result = build_pdf(iid, NARRATIVE)
+            assert result[:4] == b"%PDF"
+
+
+# ── Handler tests ─────────────────────────────────────────────────────────────
+
+def _make_request(incident_id: str = "INC-TEST001") -> MagicMock:
+    req = MagicMock()
+    req.route_params = {"id": incident_id}
+    return req
+
+
+class TestReportHandler:
+    """Tests for report.handler.report()."""
+
+    @patch("report.handler.upload_report", return_value="https://blob/ir-reports/INC-TEST001/report.pdf")
+    @patch("report.handler.GraphClient")
+    def test_returns_pdf_200(self, MockGraph, mock_upload):
+        from report.handler import report
+        g = MockGraph.return_value
+        g.get_narrative.return_value = NARRATIVE
+        g.get_classification.return_value = CLASSIFICATION
+        g.get_containment.return_value = CONTAINMENT
+
+        resp = report(_make_request())
+
+        assert resp.status_code == 200
+        assert resp.mimetype == "application/pdf"
+        assert resp.get_body()[:4] == b"%PDF"
+
+    @patch("report.handler.upload_report", return_value=None)
+    @patch("report.handler.GraphClient")
+    def test_422_when_narrative_missing(self, MockGraph, mock_upload):
+        from report.handler import report
+        g = MockGraph.return_value
+        g.get_narrative.return_value = None
+
+        resp = report(_make_request())
+
+        assert resp.status_code == 422
+        body = resp.get_body().decode()
+        assert "narrative" in body.lower() or "Narrative" in body
+
+    @patch("report.handler.upload_report", return_value=None)
+    @patch("report.handler.GraphClient")
+    def test_200_even_when_blob_upload_fails(self, MockGraph, mock_upload):
+        """PDF should still be returned if blob upload fails (non-fatal)."""
+        from report.handler import report
+        g = MockGraph.return_value
+        g.get_narrative.return_value = NARRATIVE
+        g.get_classification.return_value = None
+        g.get_containment.return_value = None
+
+        resp = report(_make_request())
+
+        assert resp.status_code == 200
+        assert resp.get_body()[:4] == b"%PDF"
+
+    @patch("report.handler.upload_report", return_value=None)
+    @patch("report.handler.GraphClient")
+    def test_200_with_classification_and_containment_none(self, MockGraph, mock_upload):
+        """Both optional fields being None should still produce a valid PDF."""
+        from report.handler import report
+        g = MockGraph.return_value
+        g.get_narrative.return_value = NARRATIVE
+        g.get_classification.return_value = None
+        g.get_containment.return_value = None
+
+        resp = report(_make_request())
+
+        assert resp.status_code == 200
+        assert resp.get_body()[:4] == b"%PDF"
+
+    @patch("report.handler.upload_report", return_value=None)
+    @patch("report.handler.GraphClient")
+    def test_500_when_graph_client_raises(self, MockGraph, mock_upload):
+        from report.handler import report
+        MockGraph.side_effect = Exception("Cosmos connection error")
+
+        resp = report(_make_request())
+
+        assert resp.status_code == 500
+
+    @patch("report.handler.upload_report", return_value=None)
+    @patch("report.handler.GraphClient")
+    def test_content_disposition_header(self, MockGraph, mock_upload):
+        from report.handler import report
+        g = MockGraph.return_value
+        g.get_narrative.return_value = NARRATIVE
+        g.get_classification.return_value = None
+        g.get_containment.return_value = None
+
+        resp = report(_make_request("INC-TEST001"))
+
+        disposition = resp.headers.get("Content-Disposition", "")
+        assert "attachment" in disposition
+        assert "INC-TEST001" in disposition
+        assert ".pdf" in disposition
