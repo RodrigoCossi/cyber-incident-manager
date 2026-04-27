@@ -267,7 +267,7 @@ Six `.bat` scripts at the repo root cover every common workflow. Double-click or
 | Script | When to run |
 |--------|-------------|
 | `First-Time-Setup.bat` | **Once** after cloning. Also re-run when a new team member joins, or when secrets/Azure login expire. Handles venv, npm install, `az login`, `generate-local-settings.ps1`. |
-| `Build-Knowledge-Base.bat` | **Once** after first-time setup, then again only if MITRE upstream data changes or Sigma rules in `knowledge-base/sigma/rules/` are edited. Downloads STIX → extracts techniques → converts Sigma → uploads to Azure AI Search. |
+| `Deploy-Knowledge-Base.bat` | **Once** after first-time setup, then again only if MITRE upstream data changes or Sigma rules in `knowledge-base/sigma/rules/` are edited. Downloads STIX → extracts techniques → converts Sigma → uploads to Azure AI Search. |
 | `Start-Local.bat` | Anytime you want to run **UI-only with no Azure** (demos, offline, no Key Vault access). Sets `VITE_USE_MOCK=true` automatically. |
 | `Start-Hybrid.bat` | **Daily dev workflow.** Starts `func start` (backend) and `npm run dev` (frontend) in two separate windows. Requires `local.settings.json`. |
 | `Start-Cloud.bat` | When **deploying a release** to the shared Azure environment. Publishes backend to `cyber-incident-func-dev` and builds + deploys frontend to `cyber-incident-swa-dev`. Requires the SWA CLI. |
@@ -277,7 +277,7 @@ Six `.bat` scripts at the repo root cover every common workflow. Double-click or
 
 ```
 1. First-Time-Setup.bat        ← venv + npm + az login + secrets
-2. Build-Knowledge-Base.bat    ← index MITRE + Sigma into AI Search
+2. Deploy-Knowledge-Base.bat   ← index MITRE + Sigma into AI Search
 3. Start-Hybrid.bat            ← open http://localhost:5173
 ```
 

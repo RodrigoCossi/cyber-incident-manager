@@ -130,7 +130,7 @@ echo ============================================================
 echo  First-time setup complete!
 echo.
 echo  Recommended next steps:
-echo    1. Build-Knowledge-Base.bat  (first time, or after data changes)
+echo    1. Deploy-Knowledge-Base.bat  (first time, or after data changes)
 echo       Indexes MITRE ATT&CK + Sigma rules into Azure AI Search.
 echo.
 echo    2. Start-Hybrid.bat
