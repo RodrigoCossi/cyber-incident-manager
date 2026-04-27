@@ -230,7 +230,7 @@ def _mitre_table(classification: dict | None, s: dict) -> list:
             [
                 _cell(r.get("rule_id", ""), s),
                 _cell(r.get("title", ""), s),
-                _cell(", ".join(r.get("matched_event_ids", [])[:3]), s),
+                _cell(", ".join(r.get("matched_event_ids", [])[:3]) + (" …" if len(r.get("matched_event_ids", [])) > 3 else ""), s),
             ]
             for r in sigma
         ]
@@ -263,7 +263,7 @@ def _containment_table(containment: dict | None, s: dict) -> list:
         [
             _cell(a.get("action_id", ""), s),
             _cell(a.get("type", a.get("action_type", "")), s),
-            _cell(a.get("priority", "").upper(), s),
+            _cell((a.get("priority") or "").upper(), s),
             _cell(a.get("target", ""), s),
             _cell(a.get("approval_status", "pending"), s),
             _cell(a.get("approved_by") or "—", s),
@@ -296,7 +296,8 @@ def _recommendations(narrative: dict, s: dict) -> list:
         HRFlowable(width="100%", thickness=1, color=_LIGHT_BLUE, spaceAfter=8),
     ]
     for rec in recs:
-        elements.append(Paragraph(f"• {rec}", s["bullet"]))
+        if rec:
+            elements.append(Paragraph(f"• {rec}", s["bullet"]))
     elements.append(Spacer(1, 0.3 * cm))
     return elements
 
