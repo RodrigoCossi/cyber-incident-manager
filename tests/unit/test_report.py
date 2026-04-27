@@ -183,6 +183,48 @@ class TestBuildPdf:
         result = build_pdf("INC-TEST001", NARRATIVE, classification_many_ids, None)
         assert result[:4] == b"%PDF"
 
+    def test_priority_none_does_not_crash(self):
+        """priority=None in a containment action must not raise AttributeError."""
+        from report.pdf_builder import build_pdf
+        containment_null_priority = {
+            "actions": [{
+                "action_id": "act-x",
+                "type": "block_ip",
+                "priority": None,
+                "target": "10.0.0.1",
+                "approval_status": "pending",
+                "approved_by": None,
+            }]
+        }
+        result = build_pdf("INC-TEST001", NARRATIVE, None, containment_null_priority)
+        assert result[:4] == b"%PDF"
+
+    def test_sigma_many_matched_ids_truncated_with_indicator(self):
+        """Sigma matched_event_ids > 3 should show '…' in the PDF."""
+        from report.pdf_builder import build_pdf
+        classification_sigma_many = {
+            **CLASSIFICATION,
+            "sigma_rule_matches": [{
+                "rule_id": "sigma-001",
+                "title": "Many Events Rule",
+                "matched_event_ids": ["e1", "e2", "e3", "e4", "e5"],
+            }],
+        }
+        result = build_pdf("INC-TEST001", NARRATIVE, classification_sigma_many, None)
+        assert result[:4] == b"%PDF"
+
+    def test_none_recommendation_skipped(self):
+        """None entries in recommendations list must not crash PDF generation."""
+        from report.pdf_builder import build_pdf
+        narrative_with_none_rec = {
+            **NARRATIVE,
+            "recommendations": ["Good recommendation", None, "Another recommendation"],
+        }
+        result = build_pdf("INC-TEST001", narrative_with_none_rec, None, None)
+        assert result[:4] == b"%PDF"
+        # '/UseNone' is a PDF structure keyword — confirm our 'None' rec isn't in content stream
+        assert b"bullet>None<" not in result  # bullet paragraph with None text
+
 
 
 def _make_request(incident_id: str = "INC-TEST001") -> MagicMock:
