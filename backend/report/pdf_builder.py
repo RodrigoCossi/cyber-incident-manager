@@ -162,20 +162,20 @@ def _cover_page(incident_id: str, generated_at: str, s: dict) -> list:
 def _executive_summary(narrative: dict, s: dict) -> list:
     elements = [Paragraph("Executive Summary", s["section_heading"]),
                 HRFlowable(width="100%", thickness=1, color=_LIGHT_BLUE, spaceAfter=8)]
-    summary = narrative.get("summary") or narrative.get("executive_summary", "No summary available.")
-    elements.append(Paragraph(summary, s["body"]))
+    summary = narrative.get("summary") or narrative.get("executive_summary") or "No summary available."
+    elements.append(Paragraph(str(summary), s["body"]))
     elements.append(Spacer(1, 0.3 * cm))
     return elements
 
 
 def _storyline(narrative: dict, s: dict) -> list:
-    text = narrative.get("storyline") or narrative.get("attack_chain_narrative", "")
+    text = narrative.get("storyline") or narrative.get("attack_chain_narrative") or ""
     if not text:
         return []
     return [
         Paragraph("Incident Storyline", s["section_heading"]),
         HRFlowable(width="100%", thickness=1, color=_LIGHT_BLUE, spaceAfter=8),
-        Paragraph(text, s["body"]),
+        Paragraph(str(text), s["body"]),
         Spacer(1, 0.3 * cm),
     ]
 
@@ -214,7 +214,7 @@ def _mitre_table(classification: dict | None, s: dict) -> list:
             _cell(f"{(step.get('confidence') or 0):.0%}", s),
             _cell(", ".join((step.get("evidence_event_ids") or [])[:3]) + (" …" if len(step.get("evidence_event_ids") or []) > 3 else ""), s),
         ]
-        for i, step in enumerate(steps)
+        for i, step in enumerate(steps) if isinstance(step, dict)
     ]
     col_widths = [1.2 * cm, 3 * cm, 2.2 * cm, 4.5 * cm, 1.5 * cm, 4.5 * cm]
     t = Table(rows, colWidths=col_widths, repeatRows=1)
@@ -222,7 +222,7 @@ def _mitre_table(classification: dict | None, s: dict) -> list:
     elements += [t, Spacer(1, 0.4 * cm)]
 
     # Sigma rule matches
-    sigma = classification.get("sigma_rule_matches", [])
+    sigma = classification.get("sigma_rule_matches") or []
     if sigma:
         elements.append(Paragraph("Sigma Rule Matches", s["section_heading"]))
         elements.append(HRFlowable(width="100%", thickness=1, color=_LIGHT_BLUE, spaceAfter=8))
@@ -232,7 +232,7 @@ def _mitre_table(classification: dict | None, s: dict) -> list:
                 _cell(r.get("title", ""), s),
                 _cell(", ".join((r.get("matched_event_ids") or [])[:3]) + (" …" if len(r.get("matched_event_ids") or []) > 3 else ""), s),
             ]
-            for r in sigma
+            for r in sigma if isinstance(r, dict)
         ]
         st = Table(sigma_rows, colWidths=[4 * cm, 8 * cm, 5 * cm], repeatRows=1)
         st.setStyle(_base_table_style(_MID_BLUE))
@@ -250,7 +250,7 @@ def _containment_table(containment: dict | None, s: dict) -> list:
         elements.append(Paragraph("⏳ Containment plan not yet generated.", s["body"]))
         return elements
 
-    actions = containment.get("actions", [])
+    actions = containment.get("actions") or []
     if not actions:
         elements.append(Paragraph("No containment actions defined.", s["body"]))
         return elements
@@ -268,12 +268,14 @@ def _containment_table(containment: dict | None, s: dict) -> list:
             _cell(a.get("approval_status", "pending"), s),
             _cell(a.get("approved_by") or "—", s),
         ]
-        for a in actions
+        for a in actions if isinstance(a, dict)
     ]
 
     style = _base_table_style(_DARK_BLUE)
     # Colour-code priority cells
-    for row_idx, action in enumerate(actions, start=1):
+    for row_idx, action in enumerate(
+        (a for a in actions if isinstance(a, dict)), start=1
+    ):
         priority = action.get("priority", "medium")
         col = _PRIORITY_COLOUR.get(priority, _GREEN)
         style.add("BACKGROUND", (2, row_idx), (2, row_idx), col)
@@ -288,8 +290,8 @@ def _containment_table(containment: dict | None, s: dict) -> list:
 
 
 def _recommendations(narrative: dict, s: dict) -> list:
-    recs = narrative.get("recommendations", [])
-    if not recs:
+    recs = narrative.get("recommendations") or []
+    if not isinstance(recs, list) or not recs:
         return []
     elements = [
         Paragraph("Recommendations", s["section_heading"]),
