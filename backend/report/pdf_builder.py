@@ -212,7 +212,7 @@ def _mitre_table(classification: dict | None, s: dict) -> list:
             _cell(step.get("technique_id", ""), s),
             _cell(step.get("technique_name", ""), s),
             _cell(f"{step.get('confidence', 0):.0%}", s),
-            _cell(", ".join(step.get("evidence_event_ids", [])[:3]), s),
+            _cell(", ".join(step.get("evidence_event_ids", [])[:3]) + (" …" if len(step.get("evidence_event_ids", [])) > 3 else ""), s),
         ]
         for i, step in enumerate(steps)
     ]
@@ -266,7 +266,7 @@ def _containment_table(containment: dict | None, s: dict) -> list:
             _cell(a.get("priority", "").upper(), s),
             _cell(a.get("target", ""), s),
             _cell(a.get("approval_status", "pending"), s),
-            _cell(a.get("approved_by", "—"), s),
+            _cell(a.get("approved_by") or "—", s),
         ]
         for a in actions
     ]
