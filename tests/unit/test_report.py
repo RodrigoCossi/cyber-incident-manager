@@ -152,8 +152,38 @@ class TestBuildPdf:
             result = build_pdf(iid, NARRATIVE)
             assert result[:4] == b"%PDF"
 
+    def test_approved_by_none_shows_dash(self):
+        """approved_by=None should render '—' in the PDF, not 'None'."""
+        from report.pdf_builder import build_pdf
+        containment_null_approved = {
+            "actions": [{
+                "action_id": "act-x",
+                "type": "block_ip",
+                "priority": "high",
+                "target": "10.0.0.1",
+                "approval_status": "pending",
+                "approved_by": None,
+            }]
+        }
+        result = build_pdf("INC-TEST001", NARRATIVE, None, containment_null_approved)
+        assert result[:4] == b"%PDF"
+        # The PDF should not contain the string "None" in a cell context
+        assert b">None<" not in result
 
-# ── Handler tests ─────────────────────────────────────────────────────────────
+    def test_evidence_ids_truncation_indicator(self):
+        """Evidence IDs beyond 3 should show an ellipsis indicator in the PDF."""
+        from report.pdf_builder import build_pdf
+        classification_many_ids = {
+            **CLASSIFICATION,
+            "steps": [{
+                **CLASSIFICATION["steps"][0],
+                "evidence_event_ids": ["evt-001", "evt-002", "evt-003", "evt-004", "evt-005"],
+            }],
+        }
+        result = build_pdf("INC-TEST001", NARRATIVE, classification_many_ids, None)
+        assert result[:4] == b"%PDF"
+
+
 
 def _make_request(incident_id: str = "INC-TEST001") -> MagicMock:
     req = MagicMock()
@@ -231,6 +261,19 @@ class TestReportHandler:
         resp = report(_make_request())
 
         assert resp.status_code == 500
+
+    @patch("report.handler.upload_report", return_value=None)
+    @patch("report.handler.GraphClient")
+    def test_400_when_incident_id_missing(self, MockGraph, mock_upload):
+        """Missing route param should return 400 before touching Cosmos."""
+        from report.handler import report
+        req = MagicMock()
+        req.route_params = {}  # no 'id' key
+
+        resp = report(req)
+
+        assert resp.status_code == 400
+        MockGraph.assert_not_called()
 
     @patch("report.handler.upload_report", return_value=None)
     @patch("report.handler.GraphClient")

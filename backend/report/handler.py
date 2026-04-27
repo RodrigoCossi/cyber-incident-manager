@@ -30,6 +30,12 @@ logger = logging.getLogger(__name__)
 def report(req: func.HttpRequest) -> func.HttpResponse:
     """GET /incidents/{id}/report — Download the PDF IR report for an incident."""
     incident_id = req.route_params.get("id")
+    if not incident_id:
+        return func.HttpResponse(
+            json.dumps({"error": "Missing incident_id in route"}),
+            status_code=400,
+            mimetype="application/json",
+        )
 
     graph = None
     try:
