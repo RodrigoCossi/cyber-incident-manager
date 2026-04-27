@@ -263,6 +263,50 @@ class TestBuildPdf:
         result = build_pdf("INC-TEST001", NARRATIVE, classification_sigma_none, None)
         assert result[:4] == b"%PDF"
 
+    def test_none_item_in_steps_list_skipped(self):
+        """None items inside steps[] must be skipped, not cause AttributeError."""
+        from report.pdf_builder import build_pdf
+        classification_none_step = {**CLASSIFICATION, "steps": [None, CLASSIFICATION["steps"][0]]}
+        result = build_pdf("INC-TEST001", NARRATIVE, classification_none_step, None)
+        assert result[:4] == b"%PDF"
+
+    def test_none_item_in_actions_list_skipped(self):
+        """None items inside actions[] must be skipped, not cause AttributeError."""
+        from report.pdf_builder import build_pdf
+        containment_none_action = {**CONTAINMENT, "actions": [None, CONTAINMENT["actions"][0]]}
+        result = build_pdf("INC-TEST001", NARRATIVE, None, containment_none_action)
+        assert result[:4] == b"%PDF"
+
+    def test_none_item_in_sigma_list_skipped(self):
+        """None items inside sigma_rule_matches[] must be skipped."""
+        from report.pdf_builder import build_pdf
+        classification_none_sigma = {**CLASSIFICATION, "sigma_rule_matches": [None, CLASSIFICATION["sigma_rule_matches"][0]]}
+        result = build_pdf("INC-TEST001", NARRATIVE, classification_none_sigma, None)
+        assert result[:4] == b"%PDF"
+
+    def test_summary_as_non_string_coerced(self):
+        """summary field as int/list must not cause AttributeError in Paragraph."""
+        from report.pdf_builder import build_pdf
+        for bad_summary in [42, ["a", "b"], {"key": "val"}]:
+            narrative_bad = {**NARRATIVE, "summary": bad_summary}
+            result = build_pdf("INC-TEST001", narrative_bad, None, None)
+            assert result[:4] == b"%PDF", f"Failed for summary={bad_summary!r}"
+
+    def test_storyline_as_non_string_coerced(self):
+        """storyline as list must not cause AttributeError in Paragraph."""
+        from report.pdf_builder import build_pdf
+        narrative_list_story = {**NARRATIVE, "storyline": ["step1", "step2"]}
+        result = build_pdf("INC-TEST001", narrative_list_story, None, None)
+        assert result[:4] == b"%PDF"
+
+    def test_recommendations_as_non_list_skipped(self):
+        """recommendations as int/string must not raise TypeError on iteration."""
+        from report.pdf_builder import build_pdf
+        for bad_recs in [42, "Enable MFA"]:
+            narrative_bad = {**NARRATIVE, "recommendations": bad_recs}
+            result = build_pdf("INC-TEST001", narrative_bad, None, None)
+            assert result[:4] == b"%PDF", f"Failed for recommendations={bad_recs!r}"
+
 
 
 def _make_request(incident_id: str = "INC-TEST001") -> MagicMock:
