@@ -215,7 +215,7 @@
     "rule_id": "a1b2c3d4-0095-4e5f-8a9b-000000000095",
     "title": "DCOM Lateral Movement",
     "description": "Detects use of DCOM (Distributed COM) objects to execute commands on remote systems, a stealthy lateral movement technique that leverages built-in Windows functionality.",
-    "detection_logic": "condition: selection\nselection:\n  CommandLine|contains:\n  - ExecuteShellCommand\n  - Document.Application.ShellExecute\n  Image|endswith: \\powershell.exe",
+    "detection_logic": "condition: selection_base and selection_obj and selection_method\nselection_base:\n  Image|endswith: \\powershell.exe\nselection_method:\n  CommandLine|contains:\n  - ExecuteShellCommand\n  - Document.Application.ShellExecute\nselection_obj:\n  CommandLine|contains:\n  - MMC20.Application\n  - ShellBrowserWindow\n  - ShellWindows\n  - '[activator]::CreateInstance'",
     "log_sources": {
       "category": "process_creation",
       "product": "windows",
@@ -311,7 +311,7 @@
     "rule_id": "a1b2c3d4-0072-4e5f-8a9b-000000000072",
     "title": "DLL Side-Loading via Legitimate Application",
     "description": "Detects a signed legitimate application loading an unsigned DLL from the same directory, a technique used to hijack the DLL search order and execute malicious code under a trusted process.",
-    "detection_logic": "condition: selection\nselection:\n  ImageLoaded|contains:\n  - \\OneDrive\\\n  - \\Teams\\\n  - \\Zoom\\\n  - \\Slack\\\n  - \\Adobe\\\n  Signed: 'false'",
+    "detection_logic": "condition: selection\nselection:\n  ImageLoaded|contains:\n  - \\OneDrive\\\n  - \\Teams\\\n  - \\Zoom\\\n  - \\Slack\\\n  - \\Adobe\\\n  Signed: false",
     "log_sources": {
       "category": "image_load",
       "product": "windows",
@@ -587,7 +587,7 @@
     "rule_id": "a1b2c3d4-0088-4e5f-8a9b-000000000088",
     "title": "Sensitive Directory Enumeration",
     "description": "Detects enumeration of sensitive directories (Documents, Desktop, shares, source code) via dir, tree, or PowerShell Get-ChildItem, commonly performed during the collection phase to identify valuable data.",
-    "detection_logic": "condition: selection_dir or selection_ps\nselection_dir:\n  CommandLine|contains:\n  - \\Users\\\n  - \\Documents\\\n  - \\source\\\n  - \\repos\\\n  Image|endswith: \\cmd.exe\nselection_ps:\n  CommandLine|contains:\n  - -Recurse\n  Image|endswith: \\powershell.exe",
+    "detection_logic": "condition: (selection_dir and selection_dir_cmd and selection_dir_path) or (selection_ps\n  and selection_ps_cmd and selection_ps_recurse)\nselection_dir:\n  Image|endswith: \\cmd.exe\nselection_dir_cmd:\n  CommandLine|contains:\n  - dir /s\n  - dir /b\nselection_dir_path:\n  CommandLine|contains:\n  - \\Users\\\n  - \\Documents\\\n  - \\source\\\n  - \\repos\\\nselection_ps:\n  Image|endswith: \\powershell.exe\nselection_ps_cmd:\n  CommandLine|contains:\n  - Get-ChildItem\n  - 'gci '\nselection_ps_recurse:\n  CommandLine|contains:\n  - -Recurse",
     "log_sources": {
       "category": "process_creation",
       "product": "windows",
@@ -634,8 +634,8 @@
   },
   {
     "rule_id": "a1b2c3d4-0084-4e5f-8a9b-000000000084",
-    "title": "Golden Ticket — Kerberos TGT with Unusual Lifetime",
-    "description": "Detects Kerberos authentication events where the TGT lifetime exceeds the domain policy maximum (typically 10 hours), indicative of a forged Golden Ticket created with Mimikatz or similar tools.",
+    "title": "Golden Ticket — Kerberos Service Ticket with RC4 Encryption",
+    "description": "Detects Kerberos service ticket requests (EventID 4769) using RC4 encryption (0x17) with specific ticket options, a common indicator of Golden Ticket usage where an attacker presents a forged TGT to request service tickets.",
     "detection_logic": "condition: selection\nselection:\n  EventID: 4769\n  TicketEncryptionType: '0x17'\n  TicketOptions: '0x40800010'",
     "log_sources": {
       "category": "",
@@ -717,7 +717,7 @@
     "rule_id": "a1b2c3d4-0097-4e5f-8a9b-000000000097",
     "title": "Lateral Tool Transfer via SMB or Admin Shares",
     "description": "Detects copying of executable files to remote admin shares (ADMIN$, C$), a common technique to transfer attack tools to compromised hosts during lateral movement.",
-    "detection_logic": "condition: selection\nselection:\n  CommandLine|contains:\n  - \\\\\\\\.*\\\\ADMIN$\n  - \\\\\\\\.*\\\\C$\n  - \\\\\\\\.*\\\\IPC$\n  Image|endswith:\n  - \\cmd.exe\n  - \\powershell.exe",
+    "detection_logic": "condition: selection_base and selection_unc\nselection_base:\n  CommandLine|contains:\n  - 'copy '\n  - 'xcopy '\n  - 'robocopy '\n  Image|endswith:\n  - \\cmd.exe\n  - \\powershell.exe\nselection_unc:\n  CommandLine|contains:\n  - \\ADMIN$\n  - \\C$\n  - \\IPC$",
     "log_sources": {
       "category": "process_creation",
       "product": "windows",
@@ -765,7 +765,7 @@
     "rule_id": "a1b2c3d4-0086-4e5f-8a9b-000000000086",
     "title": "LSA Secrets Dump via reg.exe",
     "description": "Detects use of reg.exe to save the SECURITY and SYSTEM registry hives, which together allow offline extraction of LSA secrets including service account credentials.",
-    "detection_logic": "condition: selection\nselection:\n  CommandLine|contains:\n  - hklm\\security\n  - hklm\\system\n  - hklm\\sam\n  Image|endswith: \\reg.exe",
+    "detection_logic": "condition: selection_base and selection_hive\nselection_base:\n  CommandLine|contains: save\n  Image|endswith: \\reg.exe\nselection_hive:\n  CommandLine|contains:\n  - hklm\\security\n  - hklm\\system\n  - hklm\\sam",
     "log_sources": {
       "category": "process_creation",
       "product": "windows",
@@ -1140,7 +1140,7 @@
     "rule_id": "a1b2c3d4-0054-4e5f-8a9b-000000000054",
     "title": "PowerShell Remoting Lateral Movement",
     "description": "Detects PowerShell remoting (WinRM) being used to connect to remote hosts via Enter-PSSession or Invoke-Command, which can be leveraged for lateral movement.",
-    "detection_logic": "condition: selection\nselection:\n  CommandLine|contains:\n  - -ComputerName\n  - -cn\n  Image|endswith: \\powershell.exe",
+    "detection_logic": "condition: selection_image and selection_cmdlet and selection_target\nselection_cmdlet:\n  CommandLine|contains:\n  - Enter-PSSession\n  - New-PSSession\n  - Invoke-Command\nselection_image:\n  Image|endswith: \\powershell.exe\nselection_target:\n  CommandLine|contains:\n  - -ComputerName\n  - -cn",
     "log_sources": {
       "category": "process_creation",
       "product": "windows",
@@ -1255,7 +1255,7 @@
     "rule_id": "a1b2c3d4-0115-4e5f-8a9b-000000000115",
     "title": "Registry Query for System Information",
     "description": "Detects reg.exe queries targeting system configuration keys to gather OS version, installed software, or security settings — a common discovery technique.",
-    "detection_logic": "condition: selection\nselection:\n  CommandLine|contains:\n  - CurrentVersion\n  - Windows Defender\n  - SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\n  Image|endswith: \\reg.exe",
+    "detection_logic": "condition: selection_process and selection_query and selection_target\nselection_process:\n  Image|endswith: \\reg.exe\nselection_query:\n  CommandLine|contains: query\nselection_target:\n  CommandLine|contains:\n  - CurrentVersion\n  - Windows Defender\n  - SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall",
     "log_sources": {
       "category": "process_creation",
       "product": "windows",
@@ -1402,7 +1402,7 @@
     "rule_id": "a1b2c3d4-0041-4e5f-8a9b-000000000041",
     "title": "Regsvr32 Squiblydoo Attack",
     "description": "Detects the Squiblydoo technique using regsvr32.exe to execute COM scriptlets (scrobj.dll) from remote URLs, bypassing application whitelisting.",
-    "detection_logic": "condition: selection\nselection:\n  CommandLine|contains:\n  - http://\n  - https://\n  Image|endswith: \\regsvr32.exe",
+    "detection_logic": "condition: selection_base and selection_url\nselection_base:\n  CommandLine|contains:\n  - /s\n  - /u\n  - scrobj\n  Image|endswith: \\regsvr32.exe\nselection_url:\n  CommandLine|contains:\n  - http://\n  - https://",
     "log_sources": {
       "category": "process_creation",
       "product": "windows",
@@ -1500,7 +1500,7 @@
     "rule_id": "a1b2c3d4-0027-4e5f-8a9b-000000000027",
     "title": "Suspicious Scheduled Task Created",
     "description": "Detects creation of a scheduled task via schtasks.exe or the Task Scheduler service with suspicious command-line arguments, often used for persistence.",
-    "detection_logic": "condition: selection\nselection:\n  CommandLine|contains:\n  - powershell\n  - cmd /c\n  - wscript\n  - regsvr32\n  - mshta\n  Image|endswith: \\schtasks.exe",
+    "detection_logic": "condition: selection_process and selection_create and selection_payload\nselection_create:\n  CommandLine|contains: /create\nselection_payload:\n  CommandLine|contains:\n  - powershell\n  - cmd /c\n  - wscript\n  - regsvr32\n  - mshta\nselection_process:\n  Image|endswith: \\schtasks.exe",
     "log_sources": {
       "category": "process_creation",
       "product": "windows",
@@ -1548,7 +1548,7 @@
     "rule_id": "a1b2c3d4-0107-4e5f-8a9b-000000000107",
     "title": "Critical Service Stopped",
     "description": "Detects stopping of critical Windows services (AV, backup, database) via net stop or sc.exe, commonly used before ransomware deployment to disable protection and backup recovery.",
-    "detection_logic": "condition: selection\nselection:\n  CommandLine|contains:\n  - MSSQLServer\n  - MSSQL$\n  - vss\n  - backup\n  - MBAMService\n  - WinDefend\n  - wscsvc\n  Image|endswith:\n  - \\net.exe\n  - \\net1.exe\n  - \\sc.exe",
+    "detection_logic": "condition: selection_process and selection_stop and selection_service\nselection_process:\n  Image|endswith:\n  - \\net.exe\n  - \\net1.exe\n  - \\sc.exe\nselection_service:\n  CommandLine|contains:\n  - MSSQLServer\n  - MSSQL$\n  - vss\n  - backup\n  - MBAMService\n  - WinDefend\n  - wscsvc\nselection_stop:\n  CommandLine|contains: stop",
     "log_sources": {
       "category": "process_creation",
       "product": "windows",
@@ -1838,8 +1838,8 @@
   },
   {
     "rule_id": "a1b2c3d4-0117-4e5f-8a9b-000000000117",
-    "title": "VNC Remote Access to Internal Host",
-    "description": "Detects VNC connections (TCP 5900-5910) to internal hosts from non-approved management systems, which may indicate unauthorised remote access or lateral movement using VNC.",
+    "title": "VNC Remote Access Connection",
+    "description": "Detects outbound VNC connections (TCP 5900-5910), which may indicate unauthorised remote access or lateral movement using VNC. Does not filter by destination IP — review alerts in context to distinguish internal lateral movement from external connections.",
     "detection_logic": "condition: selection\nselection:\n  DestinationPort:\n  - 5900\n  - 5901\n  - 5902\n  - 5910\n  Initiated: 'true'",
     "log_sources": {
       "category": "network_connection",
@@ -1873,7 +1873,7 @@
     "rule_id": "a1b2c3d4-0043-4e5f-8a9b-000000000043",
     "title": "Whoami Execution for Privilege Discovery",
     "description": "Detects execution of whoami.exe, frequently run by attackers after initial access or lateral movement to verify their privilege level.",
-    "detection_logic": "condition: selection\nfilter_admin:\n  ParentImage|endswith:\n  - \\cmd.exe\n  - \\powershell.exe\nselection:\n  Image|endswith: \\whoami.exe",
+    "detection_logic": "condition: selection and not filter_admin\nfilter_admin:\n  ParentImage|endswith:\n  - \\cmd.exe\n  - \\powershell.exe\nselection:\n  Image|endswith: \\whoami.exe",
     "log_sources": {
       "category": "process_creation",
       "product": "windows",

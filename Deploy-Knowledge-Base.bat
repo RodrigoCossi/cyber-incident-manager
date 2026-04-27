@@ -6,13 +6,13 @@ echo  Cyber Incident Manager - Build Knowledge Base
 echo ============================================================
 echo  When to run:
 echo    - First time after setup
-echo    - After MITRE ATT&CK data is updated upstream
+echo    - After MITRE ATT^&CK data is updated upstream
 echo    - After adding or editing Sigma rules in knowledge-base\sigma\rules\
 echo.
 echo  What this does:
-echo    1. Downloads MITRE ATT&CK Enterprise STIX JSON (~10 MB, skips if exists)
-echo    2. Extracts and filters ATT&CK techniques -> techniques.json
-echo    3. Converts Sigma YAML rules -> sigma_rules.json
+echo    1. Downloads MITRE ATT^&CK Enterprise STIX JSON (~10 MB, skips if exists)
+echo    2. Extracts and filters ATT^&CK techniques -^> techniques.json
+echo    3. Converts Sigma YAML rules -^> sigma_rules.json
 echo    4. Uploads both with vector embeddings to Azure AI Search
 echo       (indices: mitre-techniques, sigma-rules)
 echo.
@@ -41,7 +41,7 @@ call .venv\Scripts\activate.bat
 :: Step 1 - Download MITRE ATT&CK STIX
 :: ---------------------------------------------------------------
 echo.
-echo [1/4] Downloading MITRE ATT&CK STIX bundle...
+echo [1/4] Downloading MITRE ATT^&CK STIX bundle...
 echo       (Skips if knowledge-base\mitre\enterprise-attack.json already exists)
 echo       To force re-download: python knowledge-base\mitre\download_stix.py --force
 
@@ -57,7 +57,7 @@ popd
 :: Step 2 - Extract techniques
 :: ---------------------------------------------------------------
 echo.
-echo [2/4] Extracting ATT&CK techniques from STIX bundle...
+echo [2/4] Extracting ATT^&CK techniques from STIX bundle...
 echo       Output: knowledge-base\mitre\techniques.json
 
 pushd knowledge-base\mitre
