@@ -1,6 +1,6 @@
 # Cyber Incident Manager
 
-**Team RMB — Microsoft Agentic Industry Hackathon 2026**
+**Team RNB — Microsoft Agentic Industry Hackathon 2026**
 
 An agentic, AI-driven system that automates cybersecurity incident investigation. It ingests logs from SIEM, EDR, identity, cloud, and firewall sources; correlates events into a Unified Incident Graph; maps behaviors to MITRE ATT&CK; and generates human-readable threat narratives with an interactive "Ask the Incident" Q&A capability.
 
@@ -13,7 +13,6 @@ The MVP is scoped to a single curated RDP lateral movement scenario (initial acc
 | Role | Name |
 |------|------|
 | Project Architect & Software Engineer | Rodrigo Cossi |
-| Software Engineer | Mahdi Mansouri |
 | Software Engineer | Bilel Fouadla |
 
 ---
@@ -248,77 +247,70 @@ Any delay in this chain delays the whole project. Parallel work streams (knowled
 
 ### Prerequisites
 
-Install the following tools (Windows — adjust for macOS/Linux):
+Install the following tools before running any script:
 
 ```powershell
 winget install Python.Python.3.11
 winget install Microsoft.AzureCLI
-winget install Microsoft.AzureFunctionsCoreTool
 winget install OpenJS.NodeJS_20
-az bicep install  # (or see https://learn.microsoft.com/azure/azure-resource-manager/bicep/install)
+npm install -g azure-functions-core-tools@4
+npm install -g @azure/static-web-apps-cli
+az bicep install  # only needed for infra changes
 ```
 
-- **Node.js 20+** is required for the frontend (React/Vite). If you already have Node.js, check with `node --version`.
-- **Bicep CLI** is only required if you want to modify or redeploy infrastructure (infra/). Not needed for app-only development.
+> **First time only (ask Rodrigo):** You need the **Key Vault Secrets User** role on `cyber-incident-kv-dev` assigned to your Azure account before setup will complete.
 
-### 1. Azure login
+### Windows quick start
+
+Six `.bat` scripts at the repo root cover every common workflow. Double-click or run from any terminal — each script explains what it does before doing anything.
+
+| Script | When to run |
+|--------|-------------|
+| `First-Time-Setup.bat` | **Once** after cloning. Also re-run when a new team member joins, or when secrets/Azure login expire. Handles venv, npm install, `az login`, `generate-local-settings.ps1`. |
+| `Build-Knowledge-Base.bat` | **Once** after first-time setup, then again only if MITRE upstream data changes or Sigma rules in `knowledge-base/sigma/rules/` are edited. Downloads STIX → extracts techniques → converts Sigma → uploads to Azure AI Search. |
+| `Start-Local.bat` | Anytime you want to run **UI-only with no Azure** (demos, offline, no Key Vault access). Sets `VITE_USE_MOCK=true` automatically. |
+| `Start-Hybrid.bat` | **Daily dev workflow.** Starts `func start` (backend) and `npm run dev` (frontend) in two separate windows. Requires `local.settings.json`. |
+| `Start-Cloud.bat` | When **deploying a release** to the shared Azure environment. Publishes backend to `cyber-incident-func-dev` and builds + deploys frontend to `cyber-incident-swa-dev`. Requires the SWA CLI. |
+| `Run-All-Tests.bat` | Before committing, before PRs, or on-demand. Runs unit tests (no Azure needed), integration tests, and MITRE accuracy eval. Skips Azure-dependent suites if `local.settings.json` is missing. |
+
+**Typical first-day flow:**
+
+```
+1. First-Time-Setup.bat        ← venv + npm + az login + secrets
+2. Build-Knowledge-Base.bat    ← index MITRE + Sigma into AI Search
+3. Start-Hybrid.bat            ← open http://localhost:5173
+```
+
+### Manual setup (macOS / Linux, or advanced)
+
+<details>
+<summary>Expand for manual PowerShell / shell commands</summary>
 
 ```powershell
+# 1. Azure login
 az login --tenant baf5b083-4c53-493a-8af7-a6ae9812014c
 az account set --subscription 7fd7ff58-e9f2-4046-bbde-1f079336a8a2
-```
 
-> **First time only (ask Rodrigo):** You need the **Key Vault Secrets User** role assigned to your Azure account before step 4 will work.
+# 2. Python venv + dependencies
+python -m venv .venv
+.venv\Scripts\activate          # Windows
+# source .venv/bin/activate     # macOS/Linux
+pip install -r backend/requirements.txt
 
-### 2. Clone and install dependencies
+# 3. Frontend dependencies
+cd frontend && npm install && cd ..
 
-```powershell
-git clone <repo-url>
-cd cyber-incident-manager
-
-# Backend
-cd backend
-pip install -r requirements.txt
-cd ..
-
-# Frontend
-cd frontend
-npm install
-cd ..
-```
-
-### 3. Provision infrastructure (first-time only, already done for `dev`)
-
-```powershell
-az deployment group create `
-  --resource-group rg-cyber-incident-mvp `
-  --template-file infra/main.bicep `
-  --parameters infra/parameters.dev.json
-```
-
-### 4. Generate local settings
-
-Pulls all secrets and endpoints from Azure Key Vault automatically — **no manual secret sharing**.
-
-```powershell
+# 4. Pull secrets from Key Vault
 .\scripts\generate-local-settings.ps1
+
+# 5. Start backend + frontend
+cd backend && func start         # Terminal 1
+cd frontend && npm run dev       # Terminal 2
 ```
 
-This creates `backend/local.settings.json` (gitignored). Re-run any time secrets are rotated.
+Frontend: `http://localhost:5173` · Backend: `http://localhost:7071`
 
-### 5. Run locally
-
-```powershell
-# Terminal 1 — Backend
-cd backend
-func start
-
-# Terminal 2 — Frontend
-cd frontend
-npm run dev
-```
-
-Frontend runs on `http://localhost:5173`, backend on `http://localhost:7071`.
+</details>
 
 ### Azure resources (dev)
 
