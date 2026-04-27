@@ -189,8 +189,8 @@ def _mitre_table(classification: dict | None, s: dict) -> list:
         elements.append(Paragraph("⏳ Threat analysis not yet completed.", s["body"]))
         return elements
 
-    steps = classification.get("steps", [])
-    confidence = classification.get("overall_confidence", 0)
+    steps = classification.get("steps") or []
+    confidence = classification.get("overall_confidence") or 0
     elements.append(Paragraph(
         f"Overall confidence: <b>{confidence:.0%}</b> — {len(steps)} technique(s) detected.",
         s["body"],
@@ -211,8 +211,8 @@ def _mitre_table(classification: dict | None, s: dict) -> list:
             _cell(step.get("tactic", ""), s),
             _cell(step.get("technique_id", ""), s),
             _cell(step.get("technique_name", ""), s),
-            _cell(f"{step.get('confidence', 0):.0%}", s),
-            _cell(", ".join(step.get("evidence_event_ids", [])[:3]) + (" …" if len(step.get("evidence_event_ids", [])) > 3 else ""), s),
+            _cell(f"{(step.get('confidence') or 0):.0%}", s),
+            _cell(", ".join((step.get("evidence_event_ids") or [])[:3]) + (" …" if len(step.get("evidence_event_ids") or []) > 3 else ""), s),
         ]
         for i, step in enumerate(steps)
     ]
@@ -230,7 +230,7 @@ def _mitre_table(classification: dict | None, s: dict) -> list:
             [
                 _cell(r.get("rule_id", ""), s),
                 _cell(r.get("title", ""), s),
-                _cell(", ".join(r.get("matched_event_ids", [])[:3]) + (" …" if len(r.get("matched_event_ids", [])) > 3 else ""), s),
+                _cell(", ".join((r.get("matched_event_ids") or [])[:3]) + (" …" if len(r.get("matched_event_ids") or []) > 3 else ""), s),
             ]
             for r in sigma
         ]

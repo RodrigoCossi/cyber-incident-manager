@@ -225,6 +225,44 @@ class TestBuildPdf:
         # '/UseNone' is a PDF structure keyword — confirm our 'None' rec isn't in content stream
         assert b"bullet>None<" not in result  # bullet paragraph with None text
 
+    def test_overall_confidence_none_does_not_crash(self):
+        """overall_confidence=None must not cause TypeError (:.0% format)."""
+        from report.pdf_builder import build_pdf
+        classification_none_conf = {**CLASSIFICATION, "overall_confidence": None}
+        result = build_pdf("INC-TEST001", NARRATIVE, classification_none_conf, None)
+        assert result[:4] == b"%PDF"
+
+    def test_steps_none_does_not_crash(self):
+        """steps=None must not cause len(None) TypeError."""
+        from report.pdf_builder import build_pdf
+        classification_none_steps = {**CLASSIFICATION, "steps": None}
+        result = build_pdf("INC-TEST001", NARRATIVE, classification_none_steps, None)
+        assert result[:4] == b"%PDF"
+
+    def test_step_confidence_none_does_not_crash(self):
+        """step.confidence=None must not cause TypeError (:.0% format)."""
+        from report.pdf_builder import build_pdf
+        step_none_conf = {**CLASSIFICATION["steps"][0], "confidence": None}
+        classification_step_none = {**CLASSIFICATION, "steps": [step_none_conf]}
+        result = build_pdf("INC-TEST001", NARRATIVE, classification_step_none, None)
+        assert result[:4] == b"%PDF"
+
+    def test_evidence_event_ids_none_does_not_crash(self):
+        """evidence_event_ids=None must not cause None[:3] TypeError."""
+        from report.pdf_builder import build_pdf
+        step_none_ids = {**CLASSIFICATION["steps"][0], "evidence_event_ids": None}
+        classification_none_ids = {**CLASSIFICATION, "steps": [step_none_ids]}
+        result = build_pdf("INC-TEST001", NARRATIVE, classification_none_ids, None)
+        assert result[:4] == b"%PDF"
+
+    def test_sigma_matched_event_ids_none_does_not_crash(self):
+        """sigma matched_event_ids=None must not cause None[:3] TypeError."""
+        from report.pdf_builder import build_pdf
+        sigma_none_ids = [{"rule_id": "r1", "title": "Rule", "matched_event_ids": None}]
+        classification_sigma_none = {**CLASSIFICATION, "sigma_rule_matches": sigma_none_ids}
+        result = build_pdf("INC-TEST001", NARRATIVE, classification_sigma_none, None)
+        assert result[:4] == b"%PDF"
+
 
 
 def _make_request(incident_id: str = "INC-TEST001") -> MagicMock:
