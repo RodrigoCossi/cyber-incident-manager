@@ -13,11 +13,21 @@ interface Props {
   incidentId: string;
 }
 
+const IS_LIVE = import.meta.env.VITE_USE_MOCK !== "true";
+
 const SAMPLE_QUESTIONS = [
   "What accounts were compromised?",
   "Show the attack path from initial access to exfiltration",
   "Why was event X classified as T1059.001?",
   "What evidence is missing for the exfiltration step?",
+  "Which hosts were involved in this incident?",
+  "What was the attacker's initial point of entry?",
+  "How long did the full attack chain take?",
+  "What MITRE techniques were detected and with what confidence?",
+  "What containment actions are recommended?",
+  "Was any data exfiltrated from the network?",
+  "What Sigma rules matched during this incident?",
+  "What credentials were dumped and how were they used?",
 ];
 
 const CONFIDENCE_LABEL: Record<string, { label: string; color: string }> = {
@@ -68,7 +78,10 @@ export default function IrChat({ incidentId }: Props) {
     } catch {
       setMessages((m) => [
         ...m,
-        { role: "assistant", text: "**Error:** Could not reach the IR Assistant. Check that the backend is running." },
+        {
+          role: "assistant",
+          text: "**Error:** Could not reach the IR Assistant. Ensure the backend is running on port 7071.",
+        },
       ]);
     } finally {
       setLoading(false);
@@ -85,10 +98,28 @@ export default function IrChat({ incidentId }: Props) {
 
   return (
     <div className="flex flex-col h-[calc(100vh-8rem)] max-w-3xl mx-auto">
-      <h1 className="text-2xl font-bold text-blue-400 mb-3">IR Assistant</h1>
+
+      {/* Header */}
+      <div className="flex items-center justify-between mb-3">
+        <div className="flex items-center gap-3">
+          <h1 className="text-2xl font-bold text-blue-400">IR Assistant</h1>
+          <span
+            className={`text-xs px-2 py-0.5 rounded-full border font-mono ${
+              IS_LIVE
+                ? "border-green-600 text-green-400 bg-green-950"
+                : "border-gray-600 text-gray-500 bg-gray-800"
+            }`}
+          >
+            {IS_LIVE ? "● Live" : "○ Demo"}
+          </span>
+        </div>
+        <span className="text-xs text-gray-600 font-mono">
+          {incidentId}
+        </span>
+      </div>
 
       {/* Sample question chips */}
-      <div className="flex flex-wrap gap-2 mb-3">
+      <div className="flex flex-wrap gap-1.5 mb-3 max-h-20 overflow-y-auto pr-1">
         {SAMPLE_QUESTIONS.map((q) => (
           <button
             key={q}
