@@ -6,7 +6,10 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      "/ingest": "http://localhost:7071",
+      "/ingest": {
+        target: "http://localhost:7071",
+        rewrite: (path) => `/api${path}`,
+      },
       "/incidents": {
         target: "http://localhost:7071",
         rewrite: (path) => `/api${path}`,
@@ -16,7 +19,10 @@ export default defineConfig({
           if (req.headers.accept?.includes("text/html")) return "/index.html";
         },
       },
-      "/orchestrate": "http://localhost:7071",
+      "/orchestrate": {
+        target: "http://localhost:7071",
+        rewrite: (path) => `/api${path}`,
+      },
     },
   },
 });
