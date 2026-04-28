@@ -85,3 +85,37 @@ def read_batch(correlation_id: str) -> list[dict[str, Any]]:
     except Exception as exc:
         logger.warning("Blob read failed (non-fatal): %s", exc)
         return []
+
+
+def upload_report(incident_id: str, pdf_bytes: bytes) -> str | None:
+    """Upload a generated PDF IR report to the ir-reports Blob container.
+
+    Blob path: ir-reports/{incident_id}/report.pdf
+
+    Returns the blob URL on success, None if Blob is not configured or upload fails.
+    """
+    if not settings.blob_connection_string:
+        logger.warning("AZURE_BLOB_CONNECTION_STRING not configured — skipping report upload")
+        return None
+
+    try:
+        from azure.storage.blob import BlobServiceClient, ContentSettings
+
+        blob_name = f"{incident_id}/report.pdf"
+        client = BlobServiceClient.from_connection_string(settings.blob_connection_string)
+        container = client.get_container_client(settings.blob_container_reports)
+        blob = container.get_blob_client(blob_name)
+
+        blob.upload_blob(
+            pdf_bytes,
+            overwrite=True,
+            content_settings=ContentSettings(content_type="application/pdf"),
+        )
+
+        url = blob.url
+        logger.info("Blob: uploaded PDF report for %s → %s", incident_id, url)
+        return url
+
+    except Exception as exc:
+        logger.warning("Report upload failed (non-fatal): %s", exc)
+        return None

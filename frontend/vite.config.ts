@@ -9,8 +9,10 @@ export default defineConfig({
       "/ingest": "http://localhost:7071",
       "/incidents": {
         target: "http://localhost:7071",
-        // Serve index.html for browser navigation requests so React Router handles the route
+        rewrite: (path) => `/api${path}`,
+        // Serve index.html for React Router navigation (not for API/binary responses)
         bypass: (req) => {
+          if (req.url?.endsWith("/report")) return null; // let PDF download through
           if (req.headers.accept?.includes("text/html")) return "/index.html";
         },
       },
