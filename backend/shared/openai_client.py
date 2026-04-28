@@ -22,7 +22,7 @@ class OpenAIClient:
             azure_endpoint=settings.azure_openai_endpoint,
             api_key=settings.azure_openai_key or None,
             api_version=settings.azure_openai_api_version,
-            timeout=60.0,
+            timeout=180.0,
         )
         self._deployment = settings.azure_openai_deployment_gpt4o
         self._embedding_deployment = settings.azure_openai_deployment_embedding
