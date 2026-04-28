@@ -26,7 +26,9 @@
       "Bash(powershell -Command \"netstat -an | findstr ':7071'\")",
       "PowerShell(Stop-Process -Name \"node\" -ErrorAction SilentlyContinue)",
       "Read(//tmp/**)",
-      "Bash(python -m pytest tests/unit/test_containment.py -v)"
+      "Bash(python -m pytest tests/unit/test_containment.py -v)",
+      "Bash(python tests/eval/assistant_relevance.py)",
+      "Bash(python tests/eval/narrative_quality.py)"
     ]
   }
 }
