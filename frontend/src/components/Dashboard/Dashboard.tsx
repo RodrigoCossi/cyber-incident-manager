@@ -95,7 +95,7 @@ export default function Dashboard({ onIncidentReady }: DashboardProps) {
       <h1 className="text-2xl font-bold text-blue-400">Dashboard</h1>
 
       {/* Log upload */}
-      <section className="border border-gray-700 rounded p-4 space-y-3">
+      <section className="border border-zinc-700 rounded p-4 space-y-3">
         <h2 className="font-semibold text-gray-300">Upload log file</h2>
         <input
           ref={fileInputRef}
@@ -111,13 +111,13 @@ export default function Dashboard({ onIncidentReady }: DashboardProps) {
       </section>
 
       {/* Scenario selector */}
-      <section className="border border-gray-700 rounded p-4 space-y-3">
+      <section className="border border-zinc-700 rounded p-4 space-y-3">
         <h2 className="font-semibold text-gray-300">Or load a pre-built scenario</h2>
         <div className="flex gap-3 items-center flex-wrap">
           <button
             onClick={handleLoadDemo}
             disabled={submitting || isRunning}
-            className="inline-flex items-center gap-2 px-4 py-1.5 bg-blue-800 hover:bg-blue-700 disabled:opacity-40 rounded text-sm transition-colors ring-1 ring-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-400 focus:ring-offset-1 focus:ring-offset-gray-950"
+            className="inline-flex items-center gap-2 px-4 py-1.5 bg-blue-800 hover:bg-blue-700 disabled:opacity-40 rounded text-sm transition-colors ring-1 ring-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-400 focus:ring-offset-1 focus:ring-offset-zinc-950"
           >
             {submitting ? (
               <>
@@ -131,7 +131,7 @@ export default function Dashboard({ onIncidentReady }: DashboardProps) {
           {correlationId && !isIdle && (
             <button
               onClick={handleReset}
-              className="px-3 py-1.5 bg-gray-700 hover:bg-gray-600 rounded text-sm transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-1 focus:ring-offset-gray-950"
+              className="px-3 py-1.5 bg-zinc-700 hover:bg-zinc-600 rounded text-sm transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-1 focus:ring-offset-zinc-950"
             >
               Reset
             </button>
@@ -144,7 +144,7 @@ export default function Dashboard({ onIncidentReady }: DashboardProps) {
       </section>
 
       {/* Pipeline status */}
-      <section className="border border-gray-700 rounded p-4 space-y-3">
+      <section className="border border-zinc-700 rounded p-4 space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="font-semibold text-gray-300">Pipeline status</h2>
           {correlationId && (
@@ -175,7 +175,7 @@ export default function Dashboard({ onIncidentReady }: DashboardProps) {
             </p>
             <NavLink
               to={`/incidents/${"INC-" + (correlationId ?? "").substring(0, 8).toUpperCase()}/report`}
-              className="inline-block px-4 py-1.5 bg-green-800 hover:bg-green-700 rounded text-sm text-green-100 transition-colors focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-1 focus:ring-offset-gray-950"
+              className="inline-block px-4 py-1.5 bg-green-800 hover:bg-green-700 rounded text-sm text-green-100 transition-colors focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-1 focus:ring-offset-zinc-950"
             >
               View Report →
             </NavLink>

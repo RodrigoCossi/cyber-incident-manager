@@ -31,8 +31,8 @@ export default function App() {
   ];
 
   return (
-    <div className="min-h-screen bg-gray-950 text-gray-100 font-mono">
-      <nav className="bg-gray-900 border-b border-gray-700 px-6 py-3 flex flex-wrap gap-x-6 gap-y-2 items-center text-sm">
+    <div className="min-h-screen bg-zinc-950 text-gray-100 font-mono">
+      <nav className="bg-zinc-900 border-b border-zinc-700 px-6 py-3 flex flex-wrap gap-x-6 gap-y-2 items-center text-sm">
         <span className="font-bold text-blue-400 mr-4">CyberIM</span>
         {navItems.map(({ path, label }) => (
           <NavLink

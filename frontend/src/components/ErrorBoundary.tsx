@@ -27,7 +27,7 @@ export default class ErrorBoundary extends Component<Props, State> {
           <p className="text-gray-400 text-sm">{this.state.error.message}</p>
           <button
             onClick={() => window.location.reload()}
-            className="px-4 py-2 bg-gray-800 hover:bg-gray-700 rounded text-sm transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-1 focus:ring-offset-gray-950"
+            className="px-4 py-2 bg-gray-800 hover:bg-gray-700 rounded text-sm transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-1 focus:ring-offset-zinc-950"
           >
             Reload page
           </button>

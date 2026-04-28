@@ -111,18 +111,18 @@ export default function ContainmentPanel({ incidentId }: Props) {
   if (loading) {
     return (
       <div className="space-y-3 max-w-2xl animate-pulse">
-        <div className="h-7 bg-gray-700 rounded w-48" />
-        <div className="h-3 bg-gray-800 rounded w-36" />
-        <div className="h-10 bg-gray-800 rounded" />
+        <div className="h-7 bg-zinc-700 rounded w-48" />
+        <div className="h-3 bg-zinc-800 rounded w-36" />
+        <div className="h-10 bg-zinc-800 rounded" />
         {[1, 2, 3].map((i) => (
-          <div key={i} className="border border-gray-700 rounded p-4 space-y-2">
+          <div key={i} className="border border-zinc-700 rounded p-4 space-y-2">
             <div className="flex justify-between">
-              <div className="h-4 bg-gray-700 rounded w-36" />
-              <div className="h-5 bg-gray-700 rounded w-16" />
+              <div className="h-4 bg-zinc-700 rounded w-36" />
+              <div className="h-5 bg-zinc-700 rounded w-16" />
             </div>
-            <div className="h-3 bg-gray-800 rounded w-52" />
-            <div className="h-3 bg-gray-800 rounded w-72" />
-            <div className="h-3 bg-gray-800 rounded w-64" />
+            <div className="h-3 bg-zinc-800 rounded w-52" />
+            <div className="h-3 bg-zinc-800 rounded w-72" />
+            <div className="h-3 bg-zinc-800 rounded w-64" />
           </div>
         ))}
       </div>
@@ -151,7 +151,7 @@ export default function ContainmentPanel({ incidentId }: Props) {
       </div>
 
       {actions.length === 0 ? (
-        <div className="border border-gray-700 rounded p-10 text-center space-y-2">
+        <div className="border border-zinc-700 rounded p-10 text-center space-y-2">
           <p className="text-gray-400 font-medium">No containment plan generated</p>
           <p className="text-gray-500 text-sm">
             Run the full pipeline to generate AI-recommended containment actions.
@@ -160,7 +160,7 @@ export default function ContainmentPanel({ incidentId }: Props) {
       ) : (
         <>
           {/* Summary bar */}
-          <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm border border-gray-700 rounded px-4 py-2.5 bg-gray-900">
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm border border-zinc-700 rounded px-4 py-2.5 bg-zinc-900">
             <span className="text-gray-400">{actions.length} actions total</span>
             <span className="text-gray-700">·</span>
             {pending  > 0 && <span className="text-yellow-400">{pending} pending review</span>}
@@ -173,7 +173,7 @@ export default function ContainmentPanel({ incidentId }: Props) {
             {actions.map((action) => (
               <div
                 key={action.action_id}
-                className={`border rounded p-4 space-y-2.5 bg-gray-900 ${PRIORITY_BORDER[action.priority] ?? "border-gray-700"}`}
+                className={`border rounded p-4 space-y-2.5 bg-zinc-900 ${PRIORITY_BORDER[action.priority] ?? "border-zinc-700"}`}
               >
                 {/* Card header: icon + name + priority badge */}
                 <div className="flex items-center justify-between gap-2">
@@ -187,7 +187,7 @@ export default function ContainmentPanel({ incidentId }: Props) {
                   </div>
                   <span
                     className={`text-xs px-2 py-0.5 rounded-full font-medium uppercase tracking-wide shrink-0 ${
-                      PRIORITY_BADGE[action.priority] ?? "bg-gray-800 text-gray-400 border border-gray-600"
+                      PRIORITY_BADGE[action.priority] ?? "bg-zinc-800 text-gray-400 border border-gray-600"
                     }`}
                   >
                     {action.priority}
@@ -221,14 +221,14 @@ export default function ContainmentPanel({ incidentId }: Props) {
                     <button
                       onClick={() => decide(action, "approved")}
                       disabled={deciding !== null}
-                      className="px-3 py-1.5 text-xs font-medium bg-green-800 rounded hover:bg-green-700 disabled:opacity-50 transition-colors focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-1 focus:ring-offset-gray-950"
+                      className="px-3 py-1.5 text-xs font-medium bg-green-800 rounded hover:bg-green-700 disabled:opacity-50 transition-colors focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-1 focus:ring-offset-zinc-950"
                     >
                       {deciding === action.action_id ? "…" : "Approve"}
                     </button>
                     <button
                       onClick={() => decide(action, "rejected")}
                       disabled={deciding !== null}
-                      className="px-3 py-1.5 text-xs font-medium bg-red-900 rounded hover:bg-red-800 disabled:opacity-50 transition-colors focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-1 focus:ring-offset-gray-950"
+                      className="px-3 py-1.5 text-xs font-medium bg-red-900 rounded hover:bg-red-800 disabled:opacity-50 transition-colors focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-1 focus:ring-offset-zinc-950"
                     >
                       {deciding === action.action_id ? "…" : "Reject"}
                     </button>
@@ -251,7 +251,7 @@ export default function ContainmentPanel({ incidentId }: Props) {
 
           {/* Audit log */}
           {auditLog.length > 0 && (
-            <div className="border border-gray-700 rounded p-3 space-y-1.5">
+            <div className="border border-zinc-700 rounded p-3 space-y-1.5">
               <h2 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">
                 Audit Log
               </h2>
