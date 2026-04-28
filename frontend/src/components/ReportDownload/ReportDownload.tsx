@@ -1,4 +1,3 @@
-// TODO: S3-C3 - Add PDF report download button, full end-to-end integration
 import { useEffect, useState } from "react";
 import { getNarrative, getReportUrl, NarrativeResponse } from "../../api/client";
 
@@ -80,9 +79,6 @@ export default function ReportDownload({ incidentId }: Props) {
       >
         Download PDF Report
       </a>
-      <p className="text-xs text-gray-600">
-        TODO: S3-B3 — PDF generation requires the report Azure Function to be deployed.
-      </p>
     </div>
   );
 }
