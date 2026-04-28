@@ -1,0 +1,195 @@
+{
+  "_comment": "Hand-curated reference classification for the RDP lateral-movement demo scenario. Used by tests/eval/narrative_quality.py and tests/eval/assistant_relevance.py so neither script needs to re-run classify_events(). Event IDs match data/demo-scenario/.",
+  "incident_id": "EVAL-DEMO001",
+  "classification_timestamp": "2026-04-19T08:55:00Z",
+  "overall_confidence": 0.91,
+  "steps": [
+    {
+      "step_id": 1,
+      "tactic": "InitialAccess",
+      "technique_id": "T1078",
+      "technique_name": "Valid Accounts",
+      "confidence": 0.91,
+      "evidence_event_ids": [
+        "ws-0001-4625-fail1",
+        "ws-0002-4625-fail2",
+        "ws-0003-4624-rdp-initial",
+        "fw-0001-rdp-inbound-attempt",
+        "fw-0002-rdp-inbound-success"
+      ],
+      "missing_evidence": [
+        "Prior phishing or credential-stuffing hit that yielded the svc_backup password",
+        "MFA bypass confirmation — no MFA challenge was logged for this RDP session"
+      ],
+      "rationale": "Two failed RDP logons (EventID 4625, LogonType=10) from Tor exit node 185.220.101.45 using svc_backup (ws-0001, ws-0002) followed by a successful logon (ws-0003). Firewall confirms the TCP/3389 session (fw-0001, fw-0002). Tor IP + service account credential pattern is a high-confidence indicator of T1078."
+    },
+    {
+      "step_id": 2,
+      "tactic": "Execution",
+      "technique_id": "T1059.001",
+      "technique_name": "PowerShell",
+      "confidence": 0.89,
+      "evidence_event_ids": [
+        "ws-0004-4688-explorer-spawns-ps",
+        "ws-0005-4688-ps-spawns-cmd",
+        "sys-0001-evt1-ps-created",
+        "sys-0002-evt1-cmd-created",
+        "def-0001-alert-ps-encoded"
+      ],
+      "missing_evidence": [
+        "Decoded Base64 payload content to confirm malicious intent",
+        "Network connection spawned directly by the PowerShell process"
+      ],
+      "rationale": "explorer.exe spawned PowerShell with -NoP -NonI -W Hidden -Enc flags (ws-0004, sys-0001). Sysmon EventID 1 corroborates with binary hash and full command line. PowerShell then spawned cmd.exe running discovery commands (ws-0005, sys-0002). Defender raised an encoded-command alert (def-0001). Explorer → PS with -Enc is a canonical T1059.001 obfuscation pattern."
+    },
+    {
+      "step_id": 3,
+      "tactic": "CommandAndControl",
+      "technique_id": "T1071.001",
+      "technique_name": "Web Protocols",
+      "confidence": 0.82,
+      "evidence_event_ids": [
+        "sys-0003-evt3-ps-c2-callback",
+        "fw-0003-c2-callback-outbound"
+      ],
+      "missing_evidence": [
+        "HTTP request/response payload confirming C2 beacon pattern",
+        "Threat intelligence hit on the C2 IP to confirm attacker infrastructure"
+      ],
+      "rationale": "Sysmon EventID 3 shows PowerShell making an outbound connection to attacker IP on port 8080 (sys-0003). Firewall confirms the egress TCP/8080 session (fw-0003). HTTP over a non-standard port from a post-exploitation shell is consistent with C2 beaconing via web protocols."
+    },
+    {
+      "step_id": 4,
+      "tactic": "CredentialAccess",
+      "technique_id": "T1003.001",
+      "technique_name": "LSASS Memory",
+      "confidence": 0.96,
+      "evidence_event_ids": [
+        "ws-0006-4688-cmd-spawns-procdump",
+        "sys-0004-evt1-procdump-created",
+        "sys-0005-evt10-lsass-dump",
+        "sys-0006-evt11-lsass-dmp-written",
+        "def-0002-alert-procdump-cred",
+        "def-0003-alert-lsass-memory-access"
+      ],
+      "missing_evidence": [
+        "Contents of lsass.dmp confirming successful credential extraction",
+        "Subsequent use of harvested credentials on another host to close the chain"
+      ],
+      "rationale": "cmd.exe spawned procdump64.exe with -ma lsass.exe from C:\\Windows\\Temp\\ (ws-0006, sys-0004). Sysmon EventID 10 records GrantedAccess 0x1fffff on lsass.exe (sys-0005). Sysmon EventID 11 confirms lsass.dmp written to Temp (sys-0006). Two Defender alerts explicitly tag T1003.001 (def-0002, def-0003). Three independent sensors confirm LSASS credential dumping with very high confidence."
+    },
+    {
+      "step_id": 5,
+      "tactic": "DefenseEvasion",
+      "technique_id": "T1218.003",
+      "technique_name": "Signed Binary Proxy Execution: Certutil",
+      "confidence": 0.88,
+      "evidence_event_ids": [
+        "ws-0007-4688-certutil-download",
+        "sys-0007-evt1-certutil-created",
+        "def-0004-alert-certutil-download"
+      ],
+      "missing_evidence": [
+        "Content of the downloaded file to confirm it is a malicious tool",
+        "Execution of the downloaded payload as a follow-on process"
+      ],
+      "rationale": "certutil.exe invoked with -urlcache -split -f flags (ws-0007, sys-0007). Defender alerted on the certutil download pattern (def-0004). Using a signed Windows binary to download payloads is a well-known defense-evasion technique matching T1218.003."
+    },
+    {
+      "step_id": 6,
+      "tactic": "CommandAndControl",
+      "technique_id": "T1105",
+      "technique_name": "Ingress Tool Transfer",
+      "confidence": 0.87,
+      "evidence_event_ids": [
+        "sys-0008-evt3-certutil-download",
+        "fw-0004-tool-download-outbound"
+      ],
+      "missing_evidence": [
+        "Identity of the downloaded file (hash, name) to confirm malicious tooling",
+        "Subsequent execution of the downloaded payload"
+      ],
+      "rationale": "Sysmon EventID 3 shows certutil making an outbound connection to an external server (sys-0008). Firewall confirms the egress TCP/443 session to the same IP (fw-0004). Downloading remote tools to a compromised host using certutil satisfies T1105 Ingress Tool Transfer."
+    },
+    {
+      "step_id": 7,
+      "tactic": "LateralMovement",
+      "technique_id": "T1021.001",
+      "technique_name": "Remote Desktop Protocol",
+      "confidence": 0.92,
+      "evidence_event_ids": [
+        "ws-0009-4624-rdp-lateral-srvdb01",
+        "fw-0005-rdp-lateral-internal"
+      ],
+      "missing_evidence": [
+        "Process creation events on SRV-DB-01 immediately after RDP login confirming attacker activity",
+        "Screen capture or session recording confirming interactive attacker actions on the server"
+      ],
+      "rationale": "RDP logon (EventID 4624, LogonType=10) to SRV-DB-01 sourced from WS-042 (10.0.1.42) using svc_backup (ws-0009). Firewall confirms internal TCP/3389 from workstation to server (fw-0005). Workstation-to-server RDP using a service account after initial compromise is a high-confidence T1021.001 lateral movement indicator."
+    },
+    {
+      "step_id": 8,
+      "tactic": "CredentialAccess",
+      "technique_id": "T1550",
+      "technique_name": "Use Alternate Authentication Material",
+      "confidence": 0.87,
+      "evidence_event_ids": [
+        "entra-0003-legacy-auth-bypass",
+        "entra-0005-azure-portal-access",
+        "entra-0007-identity-protection-alert"
+      ],
+      "missing_evidence": [
+        "OAuth token or refresh token extracted from the compromised host confirming token theft",
+        "Audit log showing the specific legacy protocol (e.g. IMAP, SMTP, EAS) used to bypass MFA"
+      ],
+      "rationale": "Entra ID sign-in with conditionalAccessStatus=notApplied from the same Tor IP using svc_backup (entra-0003), granting Azure portal access (entra-0005). Identity Protection raised a risk alert (entra-0007). Bypassing conditional access via legacy authentication is a T1550 pattern indicating the attacker leveraged an alternate authentication path to persist in the cloud."
+    },
+    {
+      "step_id": 9,
+      "tactic": "Exfiltration",
+      "technique_id": "T1041",
+      "technique_name": "Exfiltration Over C2 Channel",
+      "confidence": 0.93,
+      "evidence_event_ids": [
+        "ws-0008-4688-bitsadmin-transfer",
+        "sys-0009-evt1-bitsadmin-created",
+        "sys-0010-evt3-bitsadmin-exfil",
+        "fw-0006-exfil-lsass-dump-https",
+        "fw-0007-exfil-db-data-https",
+        "def-0005-alert-exfil-https"
+      ],
+      "missing_evidence": [
+        "DLP alert or content inspection confirming the exfiltrated data contained sensitive credential material or PII",
+        "WHOIS or threat intelligence confirming cdn-delivery-fast.net is attacker-controlled infrastructure"
+      ],
+      "rationale": "bitsadmin.exe invoked with /transfer /upload to cdn-delivery-fast.net (ws-0008, sys-0009). Sysmon EventID 3 and firewall confirm two large HTTPS egress sessions: 50 MB (lsass.dmp) and 82 MB (database data) to the same suspicious young domain (sys-0010, fw-0006, fw-0007). Highly asymmetric byte ratios (large upload, tiny response) to a 14-day-old domain is a definitive exfiltration pattern. Defender raised an exfil alert (def-0005)."
+    }
+  ],
+  "sigma_rule_matches": [
+    {
+      "rule_id": "sigma-ps-encoded",
+      "title": "Suspicious PowerShell Encoded Command",
+      "matched_event_ids": ["ws-0004-4688-explorer-spawns-ps", "sys-0001-evt1-ps-created"]
+    },
+    {
+      "rule_id": "sigma-lsass-procdump",
+      "title": "LSASS Memory Dump via Procdump",
+      "matched_event_ids": ["ws-0006-4688-cmd-spawns-procdump", "sys-0004-evt1-procdump-created", "sys-0005-evt10-lsass-dump"]
+    },
+    {
+      "rule_id": "sigma-certutil-dl",
+      "title": "Certutil Download via URL Cache",
+      "matched_event_ids": ["ws-0007-4688-certutil-download", "sys-0007-evt1-certutil-created"]
+    },
+    {
+      "rule_id": "sigma-rdp-lateral",
+      "title": "RDP Login from Uncommon Internal Source",
+      "matched_event_ids": ["ws-0009-4624-rdp-lateral-srvdb01"]
+    },
+    {
+      "rule_id": "sigma-bits-exfil",
+      "title": "BITS Transfer to External Domain",
+      "matched_event_ids": ["ws-0008-4688-bitsadmin-transfer", "sys-0009-evt1-bitsadmin-created"]
+    }
+  ]
+}
