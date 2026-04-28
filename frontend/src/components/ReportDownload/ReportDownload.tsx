@@ -1,4 +1,3 @@
-// TODO: S3-C3 - Add PDF report download button, full end-to-end integration
 import { useEffect, useState } from "react";
 import { getNarrative, getReportUrl, NarrativeResponse } from "../../api/client";
 
@@ -9,14 +8,49 @@ interface Props {
 export default function ReportDownload({ incidentId }: Props) {
   const [narrative, setNarrative] = useState<NarrativeResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  const [narrativeError, setNarrativeError] = useState<string | null>(null);
+
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
 
   useEffect(() => {
+    setNarrative(null);
+    setNarrativeError(null);
+    setLoading(true);
     getNarrative(incidentId)
       .then(setNarrative)
+      .catch((err) => setNarrativeError(String(err)))
       .finally(() => setLoading(false));
   }, [incidentId]);
 
-  const reportUrl = getReportUrl(incidentId);
+  async function handleDownload() {
+    setDownloading(true);
+    setDownloadError(null);
+    try {
+      const resp = await fetch(getReportUrl(incidentId));
+      if (!resp.ok) {
+        const text = await resp.text();
+        let detail = text;
+        try {
+          detail = JSON.parse(text).error ?? text;
+        } catch {
+          // not JSON — use raw text
+        }
+        throw new Error(`${resp.status}: ${detail}`);
+      }
+      const blob = await resp.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `IR-Report-${incidentId}.pdf`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setDownloadError(String(err));
+    } finally {
+      setDownloading(false);
+    }
+  }
 
   if (loading) return <p className="text-gray-500 text-sm">Loading report preview…</p>;
 
@@ -25,7 +59,15 @@ export default function ReportDownload({ incidentId }: Props) {
       <h1 className="text-2xl font-bold text-blue-400">Incident Report</h1>
       <p className="text-xs text-gray-500">Incident: {incidentId}</p>
 
-      {narrative && (
+      {narrativeError ? (
+        <div className="border border-yellow-700 rounded p-4 text-yellow-400 text-sm">
+          <p className="font-semibold mb-1">Narrative preview unavailable</p>
+          <p className="text-xs text-yellow-600">{narrativeError}</p>
+          <p className="text-xs text-gray-500 mt-2">
+            Run the full pipeline first, then return to this tab.
+          </p>
+        </div>
+      ) : narrative ? (
         <div className="space-y-4">
           <div className="border border-gray-700 rounded p-4 space-y-2">
             <h2 className="font-semibold text-gray-300">Executive Summary</h2>
@@ -71,18 +113,35 @@ export default function ReportDownload({ incidentId }: Props) {
             </ul>
           </div>
         </div>
-      )}
+      ) : null}
 
-      <a
-        href={reportUrl}
-        download={`IR-Report-${incidentId}.pdf`}
-        className="inline-block px-5 py-2 bg-blue-700 rounded text-sm hover:bg-blue-600"
-      >
-        Download PDF Report
-      </a>
-      <p className="text-xs text-gray-600">
-        TODO: S3-B3 — PDF generation requires the report Azure Function to be deployed.
-      </p>
+      <div className="space-y-2">
+        <button
+          onClick={handleDownload}
+          disabled={downloading}
+          className="inline-flex items-center gap-2 px-5 py-2 bg-blue-700 rounded text-sm hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+        >
+          {downloading ? (
+            <>
+              <span className="animate-spin inline-block w-3 h-3 border border-white border-t-transparent rounded-full" />
+              Generating PDF…
+            </>
+          ) : (
+            "Download PDF Report"
+          )}
+        </button>
+
+        {downloadError && (
+          <div className="border border-red-700 rounded p-3 text-sm space-y-1">
+            <p className="text-red-400 font-semibold">Download failed</p>
+            <p className="text-red-500 text-xs">{downloadError}</p>
+            <p className="text-gray-500 text-xs">
+              Ensure the pipeline has completed (narrate stage must be done) and the
+              Azure Functions host is running.
+            </p>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
