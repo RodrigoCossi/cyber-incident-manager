@@ -48,7 +48,7 @@ export default function ReportDownload({ incidentId: propId }: Props) {
       a.href = url;
       a.download = `IR-Report-${incidentId}.pdf`;
       a.click();
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 100);
     } catch (err) {
       setDownloadError(String(err));
     } finally {

@@ -60,7 +60,10 @@ def report(req: func.HttpRequest) -> func.HttpResponse:
     except Exception as exc:
         logger.exception("Error loading incident data for %s", incident_id)
         return func.HttpResponse(
-            json.dumps({"error": str(exc), "incident_id": incident_id}),
+            json.dumps({
+                "error": "Failed to load incident data. Check Azure Functions logs for details.",
+                "incident_id": incident_id,
+            }),
             status_code=500,
             mimetype="application/json",
         )
@@ -82,7 +85,10 @@ def report(req: func.HttpRequest) -> func.HttpResponse:
     except Exception as exc:
         logger.exception("PDF generation failed for %s", incident_id)
         return func.HttpResponse(
-            json.dumps({"error": f"PDF generation failed: {exc}", "incident_id": incident_id}),
+            json.dumps({
+                "error": "PDF generation failed. Check Azure Functions logs for details.",
+                "incident_id": incident_id,
+            }),
             status_code=500,
             mimetype="application/json",
         )
