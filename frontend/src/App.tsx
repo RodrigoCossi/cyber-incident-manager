@@ -8,8 +8,7 @@ import ContainmentPanel from "./components/ContainmentPanel/ContainmentPanel";
 import ReportDownload from "./components/ReportDownload/ReportDownload";
 
 const STORAGE_KEY = "cyberim_active_incident_id";
-// Real incident known to have a narrative in Cosmos DB (used when localStorage is empty)
-const FALLBACK_INCIDENT_ID = "INC-D5C6674B";
+const FALLBACK_INCIDENT_ID = "INC-DEMO-001";
 
 export default function App() {
   const [activeIncidentId, setActiveIncidentId] = useState<string>(
