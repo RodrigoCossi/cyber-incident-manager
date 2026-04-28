@@ -204,7 +204,7 @@ export default function Timeline({ incidentId }: Props) {
           <button
             key={id}
             onClick={() => setFilter(id)}
-            className={`px-4 py-2 text-sm border-b-2 transition-colors ${
+            className={`px-4 py-2 text-sm border-b-2 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-inset ${
               filter === id
                 ? "border-blue-500 text-blue-400"
                 : "border-transparent text-gray-500 hover:text-gray-300"
@@ -252,7 +252,7 @@ export default function Timeline({ incidentId }: Props) {
 
                   <button
                     onClick={() => setSelected(isSelected ? null : evt.event_id)}
-                    className={`w-full text-left rounded-lg border p-3 transition-colors ${
+                    className={`w-full text-left rounded-lg border p-3 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-1 focus:ring-offset-gray-950 ${
                       isSelected
                         ? "border-blue-500 bg-gray-900"
                         : "border-gray-700 bg-gray-900/50 hover:border-gray-600"

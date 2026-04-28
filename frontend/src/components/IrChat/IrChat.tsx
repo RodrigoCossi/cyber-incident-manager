@@ -125,7 +125,7 @@ export default function IrChat({ incidentId }: Props) {
             key={q}
             onClick={() => send(q)}
             disabled={loading}
-            className="text-xs px-2 py-1 bg-gray-800 border border-gray-700 rounded hover:border-blue-500 hover:text-gray-200 text-gray-400 disabled:opacity-40 transition-colors"
+            className="text-xs px-2 py-1 bg-gray-800 border border-gray-700 rounded hover:border-blue-500 hover:text-gray-200 text-gray-400 disabled:opacity-40 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-1 focus:ring-offset-gray-950"
           >
             {q}
           </button>
@@ -262,7 +262,7 @@ export default function IrChat({ incidentId }: Props) {
         <button
           onClick={() => send(input)}
           disabled={loading || !input.trim()}
-          className="px-4 py-2 bg-blue-700 rounded-lg text-sm font-medium hover:bg-blue-600 disabled:opacity-40 disabled:cursor-not-allowed transition-colors self-end"
+          className="px-4 py-2 bg-blue-700 rounded-lg text-sm font-medium hover:bg-blue-600 disabled:opacity-40 disabled:cursor-not-allowed transition-colors self-end focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-1 focus:ring-offset-gray-950"
         >
           Send
         </button>

@@ -58,7 +58,33 @@ export default function ReportDownload({ incidentId: propId }: Props) {
     }
   }
 
-  if (loading) return <p className="text-gray-500 text-sm">Loading report preview…</p>;
+  if (loading) {
+    return (
+      <div className="space-y-4 max-w-2xl animate-pulse">
+        <div className="h-8 w-48 bg-gray-800 rounded" />
+        <div className="h-3 w-32 bg-gray-800 rounded" />
+        <div className="border border-gray-700 rounded p-4 space-y-2">
+          <div className="h-4 w-40 bg-gray-700 rounded" />
+          <div className="h-3 w-full bg-gray-800 rounded" />
+          <div className="h-3 w-5/6 bg-gray-800 rounded" />
+          <div className="h-3 w-4/6 bg-gray-800 rounded" />
+          <div className="h-3 w-3/6 bg-gray-800 rounded" />
+        </div>
+        <div className="border border-gray-700 rounded p-4 space-y-2">
+          <div className="h-4 w-32 bg-gray-700 rounded" />
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="h-3 w-full bg-gray-800 rounded" />
+          ))}
+        </div>
+        <div className="border border-gray-700 rounded p-4 space-y-2">
+          <div className="h-4 w-36 bg-gray-700 rounded" />
+          <div className="h-3 w-11/12 bg-gray-800 rounded" />
+          <div className="h-3 w-4/5 bg-gray-800 rounded" />
+          <div className="h-3 w-3/4 bg-gray-800 rounded" />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4 max-w-2xl">
@@ -125,7 +151,7 @@ export default function ReportDownload({ incidentId: propId }: Props) {
         <button
           onClick={handleDownload}
           disabled={downloading}
-          className="inline-flex items-center gap-2 px-5 py-2 bg-blue-700 rounded text-sm hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          className="inline-flex items-center gap-2 px-5 py-2 bg-blue-700 rounded text-sm hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-1 focus:ring-offset-gray-950"
         >
           {downloading ? (
             <>
