@@ -6,15 +6,22 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      "/ingest": "http://localhost:7071",
+      "/ingest": {
+        target: "http://localhost:7071",
+        rewrite: (path) => `/api${path}`,
+      },
       "/incidents": {
         target: "http://localhost:7071",
-        // Serve index.html for browser navigation requests so React Router handles the route
+        rewrite: (path) => `/api${path}`,
+        // Serve index.html for browser navigation (React Router); let fetch() calls through to backend
         bypass: (req) => {
           if (req.headers.accept?.includes("text/html")) return "/index.html";
         },
       },
-      "/orchestrate": "http://localhost:7071",
+      "/orchestrate": {
+        target: "http://localhost:7071",
+        rewrite: (path) => `/api${path}`,
+      },
     },
   },
 });
