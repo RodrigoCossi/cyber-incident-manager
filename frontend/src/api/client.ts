@@ -1,5 +1,6 @@
 // API client matching contracts/api/openapi.yaml
-// Falls back to mock data when VITE_USE_MOCK=true or API is unreachable.
+// Uses mock data only when VITE_USE_MOCK=true. With VITE_USE_MOCK=false,
+// errors propagate so callers can show real error states.
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "";
 const USE_MOCK = import.meta.env.VITE_USE_MOCK === "true";
@@ -23,13 +24,8 @@ async function withMockFallback<T>(
   init?: RequestInit
 ): Promise<T> {
   if (USE_MOCK) return loadMock();
-
-  try {
-    return await apiFetch<T>(path, init);
-  } catch (error) {
-    console.warn(`Falling back to mock response for ${path}`, error);
-    return await loadMock();
-  }
+  // When USE_MOCK=false, use real API and let errors propagate to the caller
+  return apiFetch<T>(path, init);
 }
 
 // --- Ingest ---
