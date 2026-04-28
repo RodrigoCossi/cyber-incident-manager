@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Routes, Route, NavLink } from "react-router-dom";
 import Dashboard from "./components/Dashboard/Dashboard";
 import Timeline from "./components/Timeline/Timeline";
@@ -7,10 +7,19 @@ import IrChat from "./components/IrChat/IrChat";
 import ContainmentPanel from "./components/ContainmentPanel/ContainmentPanel";
 import ReportDownload from "./components/ReportDownload/ReportDownload";
 
-const FALLBACK_INCIDENT_ID = "INC-DEMO-001";
+const STORAGE_KEY = "cyberim_active_incident_id";
+// Real incident known to have a narrative in Cosmos DB (used when localStorage is empty)
+const FALLBACK_INCIDENT_ID = "INC-D5C6674B";
 
 export default function App() {
-  const [activeIncidentId, setActiveIncidentId] = useState(FALLBACK_INCIDENT_ID);
+  const [activeIncidentId, setActiveIncidentId] = useState<string>(
+    () => localStorage.getItem(STORAGE_KEY) ?? FALLBACK_INCIDENT_ID
+  );
+
+  // Persist every change so the correct incident survives page refreshes
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEY, activeIncidentId);
+  }, [activeIncidentId]);
 
   const navItems = [
     { path: "/", label: "Dashboard" },
