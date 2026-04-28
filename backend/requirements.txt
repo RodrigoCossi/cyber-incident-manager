@@ -10,3 +10,4 @@ openai>=1.40.0
 jsonschema
 pyyaml
 gremlinpython>=3.7.0
+reportlab
