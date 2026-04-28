@@ -35,7 +35,7 @@ echo.
 echo Opening in a new window. Close that window to stop the server.
 echo.
 
-start "Cyber Incident - Frontend (Mock Mode)" cmd /k "cd frontend && set VITE_USE_MOCK=true && npm run dev"
+start "Cyber Incident - Frontend (Mock Mode)" cmd /k "cd frontend && npm run dev:mock"
 
 echo Frontend window opened.
 echo Press any key to close this launcher.
