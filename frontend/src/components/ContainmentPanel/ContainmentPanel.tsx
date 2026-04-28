@@ -221,14 +221,14 @@ export default function ContainmentPanel({ incidentId }: Props) {
                     <button
                       onClick={() => decide(action, "approved")}
                       disabled={deciding !== null}
-                      className="px-3 py-1.5 text-xs font-medium bg-green-800 rounded hover:bg-green-700 disabled:opacity-50 transition-colors"
+                      className="px-3 py-1.5 text-xs font-medium bg-green-800 rounded hover:bg-green-700 disabled:opacity-50 transition-colors focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-1 focus:ring-offset-gray-950"
                     >
                       {deciding === action.action_id ? "…" : "Approve"}
                     </button>
                     <button
                       onClick={() => decide(action, "rejected")}
                       disabled={deciding !== null}
-                      className="px-3 py-1.5 text-xs font-medium bg-red-900 rounded hover:bg-red-800 disabled:opacity-50 transition-colors"
+                      className="px-3 py-1.5 text-xs font-medium bg-red-900 rounded hover:bg-red-800 disabled:opacity-50 transition-colors focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-1 focus:ring-offset-gray-950"
                     >
                       {deciding === action.action_id ? "…" : "Reject"}
                     </button>

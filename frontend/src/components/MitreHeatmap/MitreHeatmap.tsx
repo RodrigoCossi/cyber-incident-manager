@@ -243,7 +243,7 @@ export default function MitreHeatmap({ incidentId }: Props) {
                       <button
                         key={e.technique_id}
                         onClick={() => setSelected(isSelected ? null : e)}
-                        className={`w-full rounded text-white px-1.5 py-2 text-left transition-all ${confidenceBg(
+                        className={`w-full rounded text-white px-1.5 py-2 text-left transition-all focus:outline-none focus:ring-2 focus:ring-blue-300 focus:ring-offset-1 focus:ring-offset-gray-950 ${confidenceBg(
                           e.confidence
                         )} ${isSelected ? "ring-2 ring-white ring-offset-1 ring-offset-gray-950" : ""}`}
                         style={{ minHeight: "72px" }}

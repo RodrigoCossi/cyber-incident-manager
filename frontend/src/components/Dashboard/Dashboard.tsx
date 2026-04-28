@@ -103,7 +103,7 @@ export default function Dashboard({ onIncidentReady }: DashboardProps) {
           accept=".json"
           disabled={submitting || isRunning}
           onChange={handleFileUpload}
-          className="text-sm text-gray-400 file:mr-3 file:py-1 file:px-3 file:rounded file:border-0 file:bg-blue-700 file:text-white hover:file:bg-blue-600 disabled:opacity-40"
+          className="text-sm text-gray-400 file:mr-3 file:py-1 file:px-3 file:rounded file:border-0 file:bg-blue-700 file:text-white hover:file:bg-blue-600 disabled:opacity-40 disabled:cursor-not-allowed"
         />
         <p className="text-xs text-gray-500">
           JSON array of raw log events. See <code>data/demo-scenario/</code> for the expected format.
@@ -117,14 +117,21 @@ export default function Dashboard({ onIncidentReady }: DashboardProps) {
           <button
             onClick={handleLoadDemo}
             disabled={submitting || isRunning}
-            className="px-4 py-1.5 bg-blue-800 hover:bg-blue-700 disabled:opacity-40 rounded text-sm transition-colors"
+            className="inline-flex items-center gap-2 px-4 py-1.5 bg-blue-800 hover:bg-blue-700 disabled:opacity-40 rounded text-sm transition-colors ring-1 ring-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-400 focus:ring-offset-1 focus:ring-offset-gray-950"
           >
-            RDP Lateral Movement (demo)
+            {submitting ? (
+              <>
+                <span className="animate-spin inline-block w-3 h-3 border border-white border-t-transparent rounded-full" />
+                Loading…
+              </>
+            ) : (
+              <>▶ RDP Lateral Movement (demo)</>
+            )}
           </button>
           {correlationId && !isIdle && (
             <button
               onClick={handleReset}
-              className="px-3 py-1.5 bg-gray-700 hover:bg-gray-600 rounded text-sm"
+              className="px-3 py-1.5 bg-gray-700 hover:bg-gray-600 rounded text-sm transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-1 focus:ring-offset-gray-950"
             >
               Reset
             </button>
@@ -168,7 +175,7 @@ export default function Dashboard({ onIncidentReady }: DashboardProps) {
             </p>
             <NavLink
               to={`/incidents/${"INC-" + (correlationId ?? "").substring(0, 8).toUpperCase()}/report`}
-              className="inline-block px-4 py-1.5 bg-green-800 hover:bg-green-700 rounded text-sm text-green-100 transition-colors"
+              className="inline-block px-4 py-1.5 bg-green-800 hover:bg-green-700 rounded text-sm text-green-100 transition-colors focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-1 focus:ring-offset-gray-950"
             >
               View Report →
             </NavLink>
