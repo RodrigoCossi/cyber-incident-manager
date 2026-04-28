@@ -75,7 +75,7 @@ echo  Backend:   http://localhost:7071
 echo  Frontend:  http://localhost:5173
 echo.
 echo  Tips:
-echo    - If the frontend shows demo/mock data, check the backend
+echo    - If the frontend shows API errors, check the backend
 echo      window for errors (missing env vars, Azure auth expired, etc.)
 echo    - If Azure auth expired, run:
 echo        az login --tenant baf5b083-4c53-493a-8af7-a6ae9812014c
