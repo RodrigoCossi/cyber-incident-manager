@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { NavLink } from "react-router-dom";
 import { ingestLogs, orchestrate } from "../../api/client";
 import { usePipelineStatus, INITIAL_STATUS } from "../../hooks/usePipelineStatus";
 import demoEvents from "../../mock/demo-events.json";
@@ -161,9 +162,17 @@ export default function Dashboard({ onIncidentReady }: DashboardProps) {
         </ol>
 
         {isDone && (
-          <p className="text-green-400 text-sm pt-1">
-            Pipeline complete — navigate to Timeline or MITRE Heatmap to review results.
-          </p>
+          <div className="space-y-2">
+            <p className="text-green-400 text-sm pt-1">
+              Pipeline complete — navigate to Timeline or MITRE Heatmap to review results.
+            </p>
+            <NavLink
+              to={`/incidents/${"INC-" + (correlationId ?? "").substring(0, 8).toUpperCase()}/report`}
+              className="inline-block px-4 py-1.5 bg-green-800 hover:bg-green-700 rounded text-sm text-green-100 transition-colors"
+            >
+              View Report →
+            </NavLink>
+          </div>
         )}
         {hasError && (
           <p className="text-red-400 text-sm pt-1">
