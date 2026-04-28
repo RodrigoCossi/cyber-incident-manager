@@ -21,7 +21,7 @@ const SEVERITY_COLOR: Record<string, string> = {
   critical: "text-red-400 bg-red-900/40 border border-red-800",
   high:     "text-orange-400 bg-orange-900/40 border border-orange-800",
   medium:   "text-yellow-400 bg-yellow-900/40 border border-yellow-800",
-  low:      "text-gray-400 bg-gray-800 border border-gray-700",
+  low:      "text-gray-400 bg-zinc-800 border border-zinc-700",
 };
 
 type FilterTab = "all" | "attack" | "noise";
@@ -53,7 +53,7 @@ function EventDetail({ evt }: { evt: TimelineEvent }) {
   const meta = tactic ? (TACTIC_META[tactic] ?? DEFAULT_META) : DEFAULT_META;
 
   return (
-    <div className="mt-3 pt-3 border-t border-gray-700 space-y-3 text-xs">
+    <div className="mt-3 pt-3 border-t border-zinc-700 space-y-3 text-xs">
       {/* MITRE classification */}
       <div className="grid grid-cols-2 gap-x-4 gap-y-1.5">
         <div>
@@ -101,7 +101,7 @@ function EventDetail({ evt }: { evt: TimelineEvent }) {
       {evt.tags && evt.tags.length > 0 && (
         <div className="flex flex-wrap gap-1">
           {evt.tags.map((t) => (
-            <span key={t} className="px-1.5 py-0.5 bg-gray-800 border border-gray-600 rounded font-mono text-gray-300">
+            <span key={t} className="px-1.5 py-0.5 bg-zinc-800 border border-gray-600 rounded font-mono text-gray-300">
               {t}
             </span>
           ))}
@@ -152,9 +152,9 @@ export default function Timeline({ incidentId }: Props) {
   if (loading) {
     return (
       <div className="space-y-4 animate-pulse">
-        <div className="h-8 w-48 bg-gray-800 rounded" />
+        <div className="h-8 w-48 bg-zinc-800 rounded" />
         {[...Array(4)].map((_, i) => (
-          <div key={i} className="h-16 bg-gray-800 rounded" />
+          <div key={i} className="h-16 bg-zinc-800 rounded" />
         ))}
       </div>
     );
@@ -193,7 +193,7 @@ export default function Timeline({ incidentId }: Props) {
       )}
 
       {/* Filter tabs */}
-      <div className="flex gap-1 border-b border-gray-700 pb-0">
+      <div className="flex gap-1 border-b border-zinc-700 pb-0">
         {(
           [
             { id: "all" as FilterTab, label: `All (${events.length})` },
@@ -252,10 +252,10 @@ export default function Timeline({ incidentId }: Props) {
 
                   <button
                     onClick={() => setSelected(isSelected ? null : evt.event_id)}
-                    className={`w-full text-left rounded-lg border p-3 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-1 focus:ring-offset-gray-950 ${
+                    className={`w-full text-left rounded-lg border p-3 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-1 focus:ring-offset-zinc-950 ${
                       isSelected
-                        ? "border-blue-500 bg-gray-900"
-                        : "border-gray-700 bg-gray-900/50 hover:border-gray-600"
+                        ? "border-blue-500 bg-zinc-900"
+                        : "border-zinc-700 bg-zinc-900/50 hover:border-gray-600"
                     }`}
                   >
                     {/* Row */}

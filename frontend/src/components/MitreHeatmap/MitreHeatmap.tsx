@@ -150,9 +150,9 @@ export default function MitreHeatmap({ incidentId }: Props) {
   if (loading) {
     return (
       <div className="space-y-4 animate-pulse">
-        <div className="h-8 w-56 bg-gray-800 rounded" />
-        <div className="h-4 w-72 bg-gray-800 rounded" />
-        <div className="h-28 bg-gray-800 rounded mt-4" />
+        <div className="h-8 w-56 bg-zinc-800 rounded" />
+        <div className="h-4 w-72 bg-zinc-800 rounded" />
+        <div className="h-28 bg-zinc-800 rounded mt-4" />
       </div>
     );
   }
@@ -228,7 +228,7 @@ export default function MitreHeatmap({ incidentId }: Props) {
                 return (
                   <div
                     key={td.key}
-                    className="rounded bg-gray-800/40 border border-gray-700/30 flex items-center justify-center text-gray-700 text-xs"
+                    className="rounded bg-zinc-800/40 border border-zinc-700/30 flex items-center justify-center text-gray-700 text-xs"
                     style={{ minHeight: "72px" }}
                   >
                     —
@@ -243,9 +243,9 @@ export default function MitreHeatmap({ incidentId }: Props) {
                       <button
                         key={e.technique_id}
                         onClick={() => setSelected(isSelected ? null : e)}
-                        className={`w-full rounded text-white px-1.5 py-2 text-left transition-all focus:outline-none focus:ring-2 focus:ring-blue-300 focus:ring-offset-1 focus:ring-offset-gray-950 ${confidenceBg(
+                        className={`w-full rounded text-white px-1.5 py-2 text-left transition-all focus:outline-none focus:ring-2 focus:ring-blue-300 focus:ring-offset-1 focus:ring-offset-zinc-950 ${confidenceBg(
                           e.confidence
-                        )} ${isSelected ? "ring-2 ring-white ring-offset-1 ring-offset-gray-950" : ""}`}
+                        )} ${isSelected ? "ring-2 ring-white ring-offset-1 ring-offset-zinc-950" : ""}`}
                         style={{ minHeight: "72px" }}
                         title={`${e.technique_id} — ${e.technique_name} (${Math.round(e.confidence * 100)}%)`}
                       >
@@ -277,14 +277,14 @@ export default function MitreHeatmap({ incidentId }: Props) {
           Low &lt;50%
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="w-3.5 h-3.5 rounded bg-gray-800 border border-gray-700 inline-block shrink-0" />
+          <span className="w-3.5 h-3.5 rounded bg-zinc-800 border border-zinc-700 inline-block shrink-0" />
           Not detected
         </span>
       </div>
 
       {/* Drill-down detail panel */}
       {selected && (
-        <div className="border border-blue-700 bg-gray-900 rounded-lg p-5 space-y-4">
+        <div className="border border-blue-700 bg-zinc-900 rounded-lg p-5 space-y-4">
           {/* Technique header */}
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">

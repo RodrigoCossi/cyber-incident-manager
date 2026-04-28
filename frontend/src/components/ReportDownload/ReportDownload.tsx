@@ -61,26 +61,26 @@ export default function ReportDownload({ incidentId: propId }: Props) {
   if (loading) {
     return (
       <div className="space-y-4 max-w-2xl animate-pulse">
-        <div className="h-8 w-48 bg-gray-800 rounded" />
-        <div className="h-3 w-32 bg-gray-800 rounded" />
-        <div className="border border-gray-700 rounded p-4 space-y-2">
-          <div className="h-4 w-40 bg-gray-700 rounded" />
-          <div className="h-3 w-full bg-gray-800 rounded" />
-          <div className="h-3 w-5/6 bg-gray-800 rounded" />
-          <div className="h-3 w-4/6 bg-gray-800 rounded" />
-          <div className="h-3 w-3/6 bg-gray-800 rounded" />
+        <div className="h-8 w-48 bg-zinc-800 rounded" />
+        <div className="h-3 w-32 bg-zinc-800 rounded" />
+        <div className="border border-zinc-700 rounded p-4 space-y-2">
+          <div className="h-4 w-40 bg-zinc-700 rounded" />
+          <div className="h-3 w-full bg-zinc-800 rounded" />
+          <div className="h-3 w-5/6 bg-zinc-800 rounded" />
+          <div className="h-3 w-4/6 bg-zinc-800 rounded" />
+          <div className="h-3 w-3/6 bg-zinc-800 rounded" />
         </div>
-        <div className="border border-gray-700 rounded p-4 space-y-2">
-          <div className="h-4 w-32 bg-gray-700 rounded" />
+        <div className="border border-zinc-700 rounded p-4 space-y-2">
+          <div className="h-4 w-32 bg-zinc-700 rounded" />
           {[1, 2, 3].map((i) => (
-            <div key={i} className="h-3 w-full bg-gray-800 rounded" />
+            <div key={i} className="h-3 w-full bg-zinc-800 rounded" />
           ))}
         </div>
-        <div className="border border-gray-700 rounded p-4 space-y-2">
-          <div className="h-4 w-36 bg-gray-700 rounded" />
-          <div className="h-3 w-11/12 bg-gray-800 rounded" />
-          <div className="h-3 w-4/5 bg-gray-800 rounded" />
-          <div className="h-3 w-3/4 bg-gray-800 rounded" />
+        <div className="border border-zinc-700 rounded p-4 space-y-2">
+          <div className="h-4 w-36 bg-zinc-700 rounded" />
+          <div className="h-3 w-11/12 bg-zinc-800 rounded" />
+          <div className="h-3 w-4/5 bg-zinc-800 rounded" />
+          <div className="h-3 w-3/4 bg-zinc-800 rounded" />
         </div>
       </div>
     );
@@ -101,21 +101,21 @@ export default function ReportDownload({ incidentId: propId }: Props) {
         </div>
       ) : narrative ? (
         <div className="space-y-4">
-          <div className="border border-gray-700 rounded p-4 space-y-2">
+          <div className="border border-zinc-700 rounded p-4 space-y-2">
             <h2 className="font-semibold text-gray-300">Executive Summary</h2>
             <p className="text-sm text-gray-400 whitespace-pre-wrap">
               {narrative.executive_summary}
             </p>
           </div>
 
-          <div className="border border-gray-700 rounded p-4 space-y-2">
+          <div className="border border-zinc-700 rounded p-4 space-y-2">
             <h2 className="font-semibold text-gray-300">MITRE Timeline</h2>
             {narrative.mitre_timeline.length === 0 ? (
               <p className="text-sm text-gray-600">No timeline data.</p>
             ) : (
               <table className="w-full text-xs text-gray-400">
                 <thead>
-                  <tr className="text-gray-500 border-b border-gray-700">
+                  <tr className="text-gray-500 border-b border-zinc-700">
                     <th className="text-left py-1">Timestamp</th>
                     <th className="text-left py-1">Technique</th>
                     <th className="text-left py-1">Tactic</th>
@@ -136,7 +136,7 @@ export default function ReportDownload({ incidentId: propId }: Props) {
             )}
           </div>
 
-          <div className="border border-gray-700 rounded p-4 space-y-2">
+          <div className="border border-zinc-700 rounded p-4 space-y-2">
             <h2 className="font-semibold text-gray-300">Recommendations</h2>
             <ul className="list-disc list-inside text-sm text-gray-400 space-y-1">
               {narrative.recommendations.map((r, i) => (
