@@ -265,7 +265,7 @@ def _containment_table(containment: dict | None, s: dict) -> list:
             _cell(a.get("type", a.get("action_type", "")), s),
             _cell((a.get("priority") or "").upper(), s),
             _cell(a.get("target", ""), s),
-            _cell(a.get("approval_status", "pending"), s),
+            _cell(a.get("status", "pending"), s),
             _cell(a.get("approved_by") or "—", s),
         ]
         for a in actions if isinstance(a, dict)

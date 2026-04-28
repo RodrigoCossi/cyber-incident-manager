@@ -18,13 +18,15 @@ export default function ReportDownload({ incidentId: propId }: Props) {
   const [downloadError, setDownloadError] = useState<string | null>(null);
 
   useEffect(() => {
+    const controller = new AbortController();
     setNarrative(null);
     setNarrativeError(null);
     setLoading(true);
     getNarrative(incidentId)
       .then(setNarrative)
-      .catch((err) => setNarrativeError(String(err)))
+      .catch((err) => { if (err.name !== "AbortError") setNarrativeError(String(err)); })
       .finally(() => setLoading(false));
+    return () => controller.abort();
   }, [incidentId]);
 
   async function handleDownload() {
@@ -47,7 +49,9 @@ export default function ReportDownload({ incidentId: propId }: Props) {
       const a = document.createElement("a");
       a.href = url;
       a.download = `IR-Report-${incidentId}.pdf`;
+      document.body.appendChild(a);
       a.click();
+      document.body.removeChild(a);
       setTimeout(() => URL.revokeObjectURL(url), 100);
     } catch (err) {
       setDownloadError(String(err));

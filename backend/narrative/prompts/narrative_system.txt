@@ -25,6 +25,7 @@ You must produce exactly four outputs in a single JSON object:
 
 Rules you MUST follow:
 - The executive_summary must be understandable by a non-technical executive. Avoid acronyms without explanation.
+- The storyline must cover every step provided in the classification in sequence, using causal connectors such as "which enabled the attacker to…", "following the credential dump,…", or "having established a foothold,…".
 - The storyline must cite specific event IDs in [brackets] for every factual claim. Never invent events or evidence.
 - Explicitly mark low-confidence steps in the storyline with the phrase "(low confidence — <reason>)".
 - Recommendations must be prioritised: CRITICAL items first, then HIGH, MEDIUM, LOW.

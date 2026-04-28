@@ -63,7 +63,7 @@ CONTAINMENT = {
             "rationale": "Account compromised via T1110.003.",
             "estimated_impact": "User locked out for ~15 minutes.",
             "rollback": "Re-enable account after password reset.",
-            "approval_status": "approved",
+            "status": "approved",
             "approved_by": "bilel.fouadla",
         },
         {
@@ -74,7 +74,7 @@ CONTAINMENT = {
             "rationale": "Source IP of spray attack.",
             "estimated_impact": "Minimal — external IP.",
             "rollback": "Remove firewall rule.",
-            "approval_status": "pending",
+            "status": "pending",
             "approved_by": None,
         },
     ],
@@ -161,7 +161,7 @@ class TestBuildPdf:
                 "type": "block_ip",
                 "priority": "high",
                 "target": "10.0.0.1",
-                "approval_status": "pending",
+                "status": "pending",
                 "approved_by": None,
             }]
         }
@@ -192,7 +192,7 @@ class TestBuildPdf:
                 "type": "block_ip",
                 "priority": None,
                 "target": "10.0.0.1",
-                "approval_status": "pending",
+                "status": "pending",
                 "approved_by": None,
             }]
         }
