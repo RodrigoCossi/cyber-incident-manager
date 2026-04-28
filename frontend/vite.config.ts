@@ -13,9 +13,8 @@ export default defineConfig({
       "/incidents": {
         target: "http://localhost:7071",
         rewrite: (path) => `/api${path}`,
-        // Serve index.html for React Router navigation (not for API/binary responses)
+        // Serve index.html for browser navigation (React Router); let fetch() calls through to backend
         bypass: (req) => {
-          if (req.url?.endsWith("/report")) return null; // let PDF download through
           if (req.headers.accept?.includes("text/html")) return "/index.html";
         },
       },

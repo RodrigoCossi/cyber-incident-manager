@@ -1,11 +1,15 @@
 import { useEffect, useState } from "react";
+import { useParams } from "react-router-dom";
 import { getNarrative, getReportUrl, NarrativeResponse } from "../../api/client";
 
 interface Props {
   incidentId: string;
 }
 
-export default function ReportDownload({ incidentId }: Props) {
+export default function ReportDownload({ incidentId: propId }: Props) {
+  const { id: urlId } = useParams<{ id: string }>();
+  // Prefer the URL param so direct navigation and TC-03 work correctly
+  const incidentId = urlId ?? propId;
   const [narrative, setNarrative] = useState<NarrativeResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [narrativeError, setNarrativeError] = useState<string | null>(null);
