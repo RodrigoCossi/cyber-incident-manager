@@ -30,6 +30,21 @@ function Invoke-Az {
     return $result
 }
 
+# Try to fetch a Key Vault secret. Returns "" if the secret does not exist
+# (so the script does not break when optional secrets like ADX SP are not seeded yet).
+function Get-KvSecretOrEmpty {
+    param([string]$VaultName, [string]$SecretName)
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    $val = az keyvault secret show --vault-name $VaultName --name $SecretName --query "value" -o tsv 2>$null
+    $ErrorActionPreference = $prev
+    if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($val)) {
+        Write-Host "  (optional) secret '$SecretName' not found in $VaultName - leaving blank" -ForegroundColor DarkYellow
+        return ""
+    }
+    return $val
+}
+
 Write-Host "Pulling secrets and endpoints for env=$Env ..." -ForegroundColor Cyan
 
 # Resource names (must match Bicep naming convention)
@@ -47,7 +62,11 @@ $openAiKey       = Invoke-Az keyvault secret show --vault-name $kvName --name "A
 $cosmosKey       = Invoke-Az keyvault secret show --vault-name $kvName --name "COSMOS-KEY" --query "value" -o tsv
 $searchKey       = Invoke-Az keyvault secret show --vault-name $kvName --name "AZURE-SEARCH-KEY" --query "value" -o tsv
 $blobConnStr     = Invoke-Az keyvault secret show --vault-name $kvName --name "AZURE-BLOB-CONNECTION-STRING" --query "value" -o tsv
-$swaDeployToken  = Invoke-Az keyvault secret show --vault-name $kvName --name "SWA-DEPLOYMENT-TOKEN" --query "value" -o tsv
+$swaDeployToken  = Get-KvSecretOrEmpty -VaultName $kvName -SecretName "SWA-DEPLOYMENT-TOKEN"
+
+# Optional: ADX service principal credentials (for local ADX ingestion)
+$adxClientId     = Get-KvSecretOrEmpty -VaultName $kvName -SecretName "ADX-CLIENT-ID"
+$adxClientSecret = Get-KvSecretOrEmpty -VaultName $kvName -SecretName "ADX-CLIENT-SECRET"
 
 # Pull endpoints from resources
 Write-Host "  Fetching resource endpoints..." -ForegroundColor Gray
@@ -98,8 +117,8 @@ $settings = @{
         ADX_CLUSTER_URI                   = $adxClusterUri
         ADX_DATABASE                      = "cyber-incidents"
         ADX_TABLE_EVENTS                  = "NormalizedEvents"
-        ADX_CLIENT_ID                     = ""
-        ADX_CLIENT_SECRET                 = ""
+        ADX_CLIENT_ID                     = $adxClientId
+        ADX_CLIENT_SECRET                 = $adxClientSecret
         ADX_TENANT_ID                     = $tenantId
 
         AZURE_SEARCH_ENDPOINT             = $searchEndpoint
