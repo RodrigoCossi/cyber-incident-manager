@@ -95,6 +95,13 @@ def correlate(req: func.HttpRequest) -> func.HttpResponse:
     # --- S2-A1 + S2-A2: Build Cosmos DB Gremlin graph ---
     graph = GraphClient()
     try:
+        # Dedicated index vertex written first so timeline handler can always
+        # resolve incident_id → correlation_id without scanning entity vertices.
+        graph.upsert_vertex("IncidentIndex", {
+            "id": f"incident-index-{incident_id}",
+            "incident_id": incident_id,
+            "correlation_id": correlation_id,
+        })
         vertices_created = build_vertices(entity_map, incident_id, correlation_id, graph)
         edges_created = build_edges(events, entity_map, graph)
         # Write Chain vertices + PART_OF_CHAIN edges (S2-A2 rule-based chains)

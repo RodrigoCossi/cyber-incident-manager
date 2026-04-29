@@ -2,7 +2,10 @@ import { useEffect, useState } from "react";
 import {
   getContainmentPlan,
   patchContainmentAction,
+  peekCache,
+  cacheKeys,
   ContainmentAction,
+  ContainmentPlan,
 } from "../../api/client";
 
 interface Props {
@@ -60,14 +63,22 @@ function formatTs(iso: string): string {
 }
 
 export default function ContainmentPanel({ incidentId }: Props) {
-  const [actions, setActions] = useState<ContainmentAction[]>([]);
-  const [loading, setLoading] = useState(true);
+  // Hydrate from cache so tab navigation back here is instant.
+  const cached = peekCache<ContainmentPlan>(cacheKeys.containment(incidentId));
+  const cachedSorted = cached
+    ? [...cached.actions].sort(
+        (a, b) => (PRIORITY_ORDER[a.priority] ?? 9) - (PRIORITY_ORDER[b.priority] ?? 9)
+      )
+    : [];
+  const [actions, setActions] = useState<ContainmentAction[]>(cachedSorted);
+  const [loading, setLoading] = useState(!cached);
   const [error, setError] = useState<string | null>(null);
   const [auditLog, setAuditLog] = useState<AuditEntry[]>([]);
   const [deciding, setDeciding] = useState<string | null>(null);
 
   useEffect(() => {
-    setLoading(true);
+    const hasCache = peekCache<ContainmentPlan>(cacheKeys.containment(incidentId)) !== undefined;
+    if (!hasCache) setLoading(true);
     setError(null);
     getContainmentPlan(incidentId)
       .then((plan) => {
