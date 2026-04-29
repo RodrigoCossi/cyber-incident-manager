@@ -113,6 +113,7 @@ function EventDetail({ evt }: { evt: TimelineEvent }) {
 
 interface Props {
   incidentId: string;
+  pipelineRunning?: boolean;
 }
 
 export default function Timeline({ incidentId }: Props) {
