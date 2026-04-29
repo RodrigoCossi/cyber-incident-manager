@@ -115,7 +115,7 @@ export default function ContainmentPanel({ incidentId }: Props) {
         <div className="h-3 bg-htb-surface-2 rounded w-36" />
         <div className="h-10 bg-htb-surface-2 rounded" />
         {[1, 2, 3].map((i) => (
-          <div key={i} className="border border-htb-border rounded p-4 space-y-2">
+          <div key={i} className="border border-htb-border rounded p-4 bg-black space-y-2">
             <div className="flex justify-between">
               <div className="h-4 bg-htb-border rounded w-36" />
               <div className="h-5 bg-htb-border rounded w-16" />
@@ -151,7 +151,7 @@ export default function ContainmentPanel({ incidentId }: Props) {
       </div>
 
       {actions.length === 0 ? (
-        <div className="border border-htb-border rounded p-10 text-center space-y-2">
+        <div className="border border-htb-border rounded p-10 bg-black text-center space-y-2">
           <p className="text-gray-200 font-medium">No containment plan generated</p>
           <p className="text-gray-100 text-sm">
             Run the full pipeline to generate AI-recommended containment actions.
@@ -160,7 +160,7 @@ export default function ContainmentPanel({ incidentId }: Props) {
       ) : (
         <>
           {/* Summary bar */}
-          <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm border border-htb-border rounded px-4 py-2.5 bg-htb-surface">
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm border border-htb-border rounded px-4 py-2.5 bg-black">
             <span className="text-gray-200">{actions.length} actions total</span>
             <span className="text-gray-700">·</span>
             {pending  > 0 && <span className="text-yellow-400">{pending} pending review</span>}
@@ -251,7 +251,7 @@ export default function ContainmentPanel({ incidentId }: Props) {
 
           {/* Audit log */}
           {auditLog.length > 0 && (
-            <div className="border border-htb-border rounded p-3 space-y-1.5">
+            <div className="border border-htb-border rounded p-3 space-y-1.5 bg-black">
               <h2 className="text-xs font-semibold text-gray-100 uppercase tracking-wider mb-2">
                 Audit Log
               </h2>
