@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { NavLink } from "react-router-dom";
-import { getTimeline, ingestLogs, orchestrate } from "../../api/client";
+import { getContainmentPlan, getTimeline, ingestLogs, orchestrate } from "../../api/client";
 import { INITIAL_STATUS, PipelineStatusMap } from "../../hooks/usePipelineStatus";
 import demoEvents from "../../mock/demo-events.json";
 
@@ -124,6 +124,9 @@ export default function Dashboard({
         .then(() => {
           setDataReady(true);
           if (dataCheckRef.current) { clearInterval(dataCheckRef.current); dataCheckRef.current = null; }
+          // Prefetch containment plan in the background so the GPT-4o call happens
+          // now (while user reads Timeline) instead of when they click the tab.
+          getContainmentPlan(incidentId).catch(() => { /* non-fatal — tab will retry */ });
         })
         .catch(() => { /* keep polling */ });
     }
