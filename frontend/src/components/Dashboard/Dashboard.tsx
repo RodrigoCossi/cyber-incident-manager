@@ -63,8 +63,14 @@ export default function Dashboard({
       onIncidentReady(incidentId);
 
       // Fire-and-forget: start the analysis pipeline. Status polling handles progress display.
+      // Suppress timeout errors — orchestrate runs 45-90s but the pipeline continues in the
+      // backend regardless of whether the HTTP connection is still open.
       orchestrate(result.correlation_id).catch((err) => {
-        setError(`Pipeline failed to start: ${String(err)}`);
+        const isTimeout = String(err).toLowerCase().includes("timed out") ||
+          String(err).toLowerCase().includes("timeout");
+        if (!isTimeout) {
+          setError(`Pipeline failed to start: ${String(err)}`);
+        }
       });
     } catch (err) {
       setError(String(err));
