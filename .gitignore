@@ -42,6 +42,7 @@ dist/
 .cache/
 .parcel-cache/
 *.local
+*.local.md
 
 # ── Environment / Secrets ─────────────────────────────────────────────────────
 .env
