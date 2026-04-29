@@ -112,7 +112,11 @@ def generate_narrative(
 @bp.route(route="incidents/{id}/narrative", methods=["GET"])
 def narrative(req: func.HttpRequest) -> func.HttpResponse:
     """GET /incidents/{id}/narrative — Return auto-generated attacker narrative."""
-    incident_id = req.route_params.get("id", "unknown")
+    from shared.validation import validate_incident_id
+    err = validate_incident_id(req.route_params.get("id"))
+    if err:
+        return err
+    incident_id = req.route_params.get("id")
 
     from shared.graph_client import GraphClient
 
@@ -141,7 +145,7 @@ def narrative(req: func.HttpRequest) -> func.HttpResponse:
                     "Run POST /incidents/{id}/classify before requesting the narrative."
                 )
             }),
-            status_code=422,
+            status_code=404,
             mimetype="application/json",
         )
 

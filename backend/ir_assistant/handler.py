@@ -103,13 +103,11 @@ def _derive_confidence(classification: dict[str, Any] | None) -> float:
 @bp.route(route="incidents/{id}/chat", methods=["POST"])
 def ir_assistant(req: func.HttpRequest) -> func.HttpResponse:
     """POST /incidents/{id}/chat — Send a natural-language question to the IR Assistant."""
+    from shared.validation import validate_incident_id
+    err = validate_incident_id(req.route_params.get("id"))
+    if err:
+        return err
     incident_id = req.route_params.get("id")
-    if not incident_id:
-        return func.HttpResponse(
-            json.dumps({"error": "incident id is required"}),
-            status_code=400,
-            mimetype="application/json",
-        )
 
     try:
         body = req.get_json()

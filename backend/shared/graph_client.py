@@ -371,5 +371,6 @@ class GraphClient:
             try:
                 self._client.close()
             except Exception:
-                logger.warning("GraphClient.close() failed", exc_info=True)
-            self._client = None
+                logger.error("GraphClient.close() failed — connection may leak", exc_info=True)
+            finally:
+                self._client = None

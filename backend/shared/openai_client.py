@@ -5,6 +5,7 @@ import json
 import logging
 from typing import Any
 
+import httpx
 from azure.ai.projects import AIProjectClient
 from azure.identity import DefaultAzureCredential
 from openai import AzureOpenAI
@@ -18,11 +19,14 @@ class OpenAIClient:
     """Wrapper for Azure OpenAI chat completions and embeddings."""
 
     def __init__(self) -> None:
+        # Explicit connect + read timeouts prevent Azure Functions from hanging
+        # past the host's 5-minute function timeout when OpenAI stalls mid-stream.
+        _timeout = httpx.Timeout(connect=10.0, read=120.0, write=10.0, pool=5.0)
         self._client = AzureOpenAI(
             azure_endpoint=settings.azure_openai_endpoint,
             api_key=settings.azure_openai_key or None,
             api_version=settings.azure_openai_api_version,
-            timeout=180.0,
+            http_client=httpx.Client(timeout=_timeout),
         )
         self._deployment = settings.azure_openai_deployment_gpt4o
         self._embedding_deployment = settings.azure_openai_deployment_embedding
