@@ -102,12 +102,12 @@ export default function IrChat({ incidentId }: Props) {
       {/* Header */}
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-3">
-          <h1 className="text-2xl font-bold text-blue-400">IR Assistant</h1>
+          <h1 className="text-2xl font-bold htb-accent uppercase tracking-wider">IR Assistant</h1>
           <span
             className={`text-xs px-2 py-0.5 rounded-full border font-mono ${
               IS_LIVE
                 ? "border-green-600 text-green-400 bg-green-950"
-                : "border-gray-600 text-gray-500 bg-gray-800"
+                : "border-gray-600 text-gray-500 bg-htb-surface-2"
             }`}
           >
             {IS_LIVE ? "● Live" : "○ Demo"}
@@ -125,7 +125,7 @@ export default function IrChat({ incidentId }: Props) {
             key={q}
             onClick={() => send(q)}
             disabled={loading}
-            className="text-xs px-2 py-1 bg-gray-800 border border-gray-700 rounded hover:border-blue-500 hover:text-gray-200 text-gray-400 disabled:opacity-40 transition-colors"
+            className="text-xs px-2 py-1 bg-htb-surface-2 border border-htb-border rounded hover:border-htb-green hover:text-gray-200 text-gray-400 disabled:opacity-40 transition-colors focus:outline-none focus:ring-2 focus:ring-htb-green focus:ring-offset-1 focus:ring-offset-htb-bg"
           >
             {q}
           </button>
@@ -133,7 +133,7 @@ export default function IrChat({ incidentId }: Props) {
       </div>
 
       {/* Message history */}
-      <div className="flex-1 overflow-y-auto border border-gray-700 rounded-lg p-4 space-y-4 text-sm bg-gray-900">
+      <div className="flex-1 overflow-y-auto border border-htb-border rounded-lg p-4 space-y-4 text-sm bg-htb-surface">
         {messages.length === 0 && (
           <div className="flex flex-col items-center justify-center h-full text-gray-600 space-y-2">
             <svg className="w-10 h-10 opacity-30" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -151,7 +151,7 @@ export default function IrChat({ incidentId }: Props) {
             className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}
           >
             {m.role === "assistant" && (
-              <div className="flex-shrink-0 w-7 h-7 rounded-full bg-blue-700 flex items-center justify-center text-xs font-bold mr-2 mt-0.5">
+              <div className="flex-shrink-0 w-7 h-7 rounded-full bg-htb-green text-htb-bg flex items-center justify-center text-xs font-bold mr-2 mt-0.5">
                 IR
               </div>
             )}
@@ -159,8 +159,8 @@ export default function IrChat({ incidentId }: Props) {
             <div
               className={`max-w-[85%] rounded-lg px-3 py-2 ${
                 m.role === "user"
-                  ? "bg-blue-800 text-white"
-                  : "bg-gray-800 text-gray-200"
+                  ? "bg-htb-green/15 text-htb-green border border-htb-green/40"
+                  : "bg-htb-surface-2 text-gray-200"
               }`}
             >
               {m.role === "user" ? (
@@ -210,11 +210,11 @@ export default function IrChat({ incidentId }: Props) {
 
               {/* Citations */}
               {m.citations && m.citations.length > 0 && (
-                <div className="mt-2 pt-2 border-t border-gray-700 space-y-1">
+                <div className="mt-2 pt-2 border-t border-htb-border space-y-1">
                   <p className="text-xs text-gray-500 uppercase tracking-wide font-semibold">Evidence</p>
                   {m.citations.map((c) => (
                     <p key={c.event_id} className="text-xs text-gray-400">
-                      <span className="text-blue-400 font-mono">[{c.event_id}]</span>{" "}
+                      <span className="text-htb-green font-mono">[{c.event_id}]</span>{" "}
                       {c.description}
                     </p>
                   ))}
@@ -234,10 +234,10 @@ export default function IrChat({ incidentId }: Props) {
         {/* Typing indicator */}
         {loading && (
           <div className="flex justify-start items-center gap-2">
-            <div className="flex-shrink-0 w-7 h-7 rounded-full bg-blue-700 flex items-center justify-center text-xs font-bold">
+            <div className="flex-shrink-0 w-7 h-7 rounded-full bg-htb-green text-htb-bg flex items-center justify-center text-xs font-bold">
               IR
             </div>
-            <div className="bg-gray-800 rounded-lg px-3 py-2 flex items-center gap-1">
+            <div className="bg-htb-surface-2 rounded-lg px-3 py-2 flex items-center gap-1">
               <span className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce [animation-delay:-0.3s]" />
               <span className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce [animation-delay:-0.15s]" />
               <span className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce" />
@@ -257,12 +257,12 @@ export default function IrChat({ incidentId }: Props) {
           onKeyDown={handleKeyDown}
           placeholder="Ask about the incident… (Enter to send, Shift+Enter for new line)"
           rows={2}
-          className="flex-1 resize-none bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-sm text-gray-200 focus:border-blue-500 outline-none placeholder-gray-600 leading-relaxed"
+          className="flex-1 resize-none bg-htb-surface-2 border border-htb-border rounded-lg px-3 py-2 text-sm text-gray-100 focus:border-htb-green focus:shadow-htb-glow outline-none placeholder-htb-muted leading-relaxed"
         />
         <button
           onClick={() => send(input)}
           disabled={loading || !input.trim()}
-          className="px-4 py-2 bg-blue-700 rounded-lg text-sm font-medium hover:bg-blue-600 disabled:opacity-40 disabled:cursor-not-allowed transition-colors self-end"
+          className="htb-btn-primary self-end focus:outline-none focus:ring-2 focus:ring-htb-green focus:ring-offset-1 focus:ring-offset-htb-bg"
         >
           Send
         </button>
