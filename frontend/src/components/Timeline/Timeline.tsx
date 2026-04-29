@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { getTimeline, TimelineEvent } from "../../api/client";
 
 // MITRE tactic display metadata
@@ -113,6 +113,7 @@ function EventDetail({ evt }: { evt: TimelineEvent }) {
 
 interface Props {
   incidentId: string;
+  pipelineRunning?: boolean;
 }
 
 export default function Timeline({ incidentId }: Props) {
@@ -143,10 +144,7 @@ export default function Timeline({ incidentId }: Props) {
           stopRetry();
           setNotReady(false);
           setError(null);
-          const sorted = [...data].sort(
-            (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
-          );
-          setEvents(sorted);
+          setEvents(data);
           setLoading(false);
         })
         .catch((err: unknown) => {
@@ -154,9 +152,9 @@ export default function Timeline({ incidentId }: Props) {
           if (is404) {
             setNotReady(true);
             setLoading(false);
-            // Auto-retry every 5 s until data is ready.
+            // Auto-retry every 2 s until data is ready.
             if (retryRef.current === null) {
-              retryRef.current = setInterval(load, 5000);
+              retryRef.current = setInterval(load, 2000);
             }
           } else {
             stopRetry();
@@ -170,19 +168,25 @@ export default function Timeline({ incidentId }: Props) {
     return stopRetry;
   }, [incidentId]);
 
-  const filtered = events.filter((e) => {
-    if (filter === "attack") return !!e.mitre_tactic;
-    if (filter === "noise") return !e.mitre_tactic;
-    return true;
-  });
+  // Memoize sort + filter so re-renders from filter state changes don't re-sort.
+  const sorted = useMemo(
+    () => [...events].sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()),
+    [events]
+  );
 
-  const attackCount = events.filter((e) => !!e.mitre_tactic).length;
+  const filtered = useMemo(() => {
+    if (filter === "attack") return sorted.filter((e) => !!e.mitre_tactic);
+    if (filter === "noise") return sorted.filter((e) => !e.mitre_tactic);
+    return sorted;
+  }, [sorted, filter]);
+
+  const attackCount = useMemo(() => events.filter((e) => !!e.mitre_tactic).length, [events]);
   const noiseCount = events.length - attackCount;
 
   // Tactic legend entries (unique tactics in display order)
-  const presentTactics = Array.from(
+  const presentTactics = useMemo(() => Array.from(
     new Set(events.filter((e) => e.mitre_tactic).map((e) => e.mitre_tactic!.toLowerCase().replace(/ /g, "-")))
-  );
+  ), [events]);
 
   if (loading) {
     return (

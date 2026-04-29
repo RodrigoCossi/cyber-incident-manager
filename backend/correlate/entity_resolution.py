@@ -212,6 +212,9 @@ def _extract_alerts(events: list[dict]) -> EntityMap:
 def resolve_entities(events: list[dict[str, Any]]) -> dict[str, EntityMap]:
     """Extract and resolve all unique entities from a UEM event batch.
 
+    Single-pass implementation: iterates the events list once and populates all
+    six entity maps simultaneously, avoiding the previous 6-scan overhead.
+
     Returns a dict keyed by vertex label:
     {
         "User":    {vertex_id: properties, ...},
@@ -222,13 +225,112 @@ def resolve_entities(events: list[dict[str, Any]]) -> dict[str, EntityMap]:
         "Alert":   {...},
     }
     """
+    users: EntityMap = {}
+    hosts: EntityMap = {}
+    ips: EntityMap = {}
+    processes: EntityMap = {}
+    files: EntityMap = {}
+    alerts: EntityMap = {}
+
+    for evt in events:
+        event_type = evt.get("event_type", "")
+        ents = evt.get("entities")
+        if not isinstance(ents, dict):
+            if ents is not None:
+                logger.warning(
+                    "Skipping event %s: 'entities' is not a dict (%s)",
+                    evt.get("event_id"), type(ents).__name__,
+                )
+            ents = {}
+
+        # --- User ---
+        raw_user = ents.get("user")
+        if raw_user:
+            norm = _norm_username(raw_user)
+            vid = _vertex_id("user", norm)
+            if vid not in users:
+                users[vid] = {"id": vid, "username": norm, "raw_username": raw_user}
+
+        # --- Host ---
+        raw_host = ents.get("host")
+        if raw_host:
+            norm_host = _norm_hostname(raw_host)
+            vid = _vertex_id("host", norm_host)
+            if vid not in hosts:
+                hosts[vid] = {"id": vid, "hostname": norm_host, "raw_hostname": raw_host}
+            # Capture a representative external IP for the host
+            for ip_field in ("ip_source", "ip_destination"):
+                ip = ents.get(ip_field)
+                if ip and "ip_address" not in hosts[vid] and not _is_private_ip(_norm_ip(ip)):
+                    hosts[vid]["ip_address"] = _norm_ip(ip)
+
+        # --- IP ---
+        for ip_field in ("ip_source", "ip_destination"):
+            raw_ip = ents.get(ip_field)
+            if raw_ip:
+                norm_ip = _norm_ip(raw_ip)
+                vid = _vertex_id("ip", norm_ip)
+                if vid not in ips:
+                    ips[vid] = {
+                        "id": vid,
+                        "address": norm_ip,
+                        "is_external": str(not _is_private_ip(norm_ip)),
+                    }
+
+        # --- Process (process_creation events only) ---
+        if event_type == "process_creation":
+            raw_process = ents.get("process")
+            if raw_process:
+                norm_ph = _norm_hostname(ents.get("host") or "unknown")
+                event_id = evt.get("event_id") or str(uuid.uuid4())
+                proc_key = f"{norm_ph}:{raw_process}:{event_id}"
+                vid = _vertex_id("process", _sha1_short(proc_key))
+                raw = evt.get("raw_data") or {}
+                props: dict[str, Any] = {
+                    "id": vid,
+                    "name": raw_process,
+                    "host": norm_ph,
+                    "event_id": event_id,
+                    "timestamp": evt.get("timestamp", ""),
+                }
+                if raw.get("ProcessId"):
+                    props["pid"] = str(raw["ProcessId"])
+                if raw.get("CommandLine"):
+                    props["command_line"] = str(raw["CommandLine"])[:500]
+                if raw.get("ParentProcessName"):
+                    props["parent_process"] = str(raw["ParentProcessName"])
+                processes[vid] = props
+
+        # --- File (file_operation events only) ---
+        elif event_type == "file_operation":
+            raw_file = ents.get("file")
+            if raw_file:
+                norm_f = raw_file.strip().lower()
+                vid = _vertex_id("file", _sha1_short(norm_f))
+                if vid not in files:
+                    name = norm_f.replace("\\", "/").split("/")[-1]
+                    files[vid] = {"id": vid, "path": raw_file, "name": name}
+
+        # --- Alert (alert events only) ---
+        elif event_type == "alert":
+            event_id = evt.get("event_id") or str(uuid.uuid4())
+            vid = _vertex_id("alert", event_id)
+            raw = evt.get("raw_data") or {}
+            alerts[vid] = {
+                "id": vid,
+                "alert_id": event_id,
+                "title": str(raw.get("AlertTitle") or raw.get("title") or "Unknown Alert")[:300],
+                "severity": evt.get("severity", "medium"),
+                "source_system": evt.get("source_system", ""),
+            }
+
     return {
-        "User":    _extract_users(events),
-        "Host":    _extract_hosts(events),
-        "IP":      _extract_ips(events),
-        "Process": _extract_processes(events),
-        "File":    _extract_files(events),
-        "Alert":   _extract_alerts(events),
+        "User":    users,
+        "Host":    hosts,
+        "IP":      ips,
+        "Process": processes,
+        "File":    files,
+        "Alert":   alerts,
     }
 
 

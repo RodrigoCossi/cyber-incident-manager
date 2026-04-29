@@ -211,7 +211,7 @@ class TestGetTimelineHandler:
     def test_returns_200_json(self):
         mock_graph = _make_graph(classification=_CLASSIFICATION)
 
-        with patch("shared.graph_client.GraphClient", return_value=mock_graph), \
+        with patch("shared.graph_client.get_shared_graph", return_value=mock_graph), \
              patch("shared.blob_client.read_batch", return_value=_EVENTS):
             response = get_timeline(_make_request(_INCIDENT_ID))
 
@@ -219,21 +219,23 @@ class TestGetTimelineHandler:
         body = json.loads(response.get_body())
         assert isinstance(body, list)
 
-    def test_graph_client_closed_on_success(self):
+    def test_graph_client_not_closed_on_success(self):
+        """Shared singleton must never be closed mid-request."""
         mock_graph = _make_graph(classification=_CLASSIFICATION)
 
-        with patch("shared.graph_client.GraphClient", return_value=mock_graph), \
+        with patch("shared.graph_client.get_shared_graph", return_value=mock_graph), \
              patch("shared.blob_client.read_batch", return_value=_EVENTS):
             get_timeline(_make_request(_INCIDENT_ID))
 
-        mock_graph.close.assert_called_once()
+        mock_graph.close.assert_not_called()
 
-    def test_graph_client_closed_on_404(self):
+    def test_graph_client_not_closed_on_404(self):
+        """Shared singleton must never be closed mid-request."""
         mock_graph = _make_graph(correlation_id=None)
 
-        with patch("shared.graph_client.GraphClient", return_value=mock_graph), \
+        with patch("shared.graph_client.get_shared_graph", return_value=mock_graph), \
              patch("shared.blob_client.read_batch", return_value=[]):
             response = get_timeline(_make_request(_INCIDENT_ID))
 
         assert response.status_code == 404
-        mock_graph.close.assert_called_once()
+        mock_graph.close.assert_not_called()

@@ -2,11 +2,18 @@
   {
     "event_id": "evt-001",
     "timestamp": "2025-04-18T08:02:11Z",
-    "source_system": "EntraID",
+    "source_system": "WindowsSecurity",
     "event_type": "authentication",
     "severity": "high",
     "entities": { "user": "svc-backup@acme.local", "ip_source": "185.220.101.45", "host": "WS-042" },
-    "raw_data": { "eventId": 4624, "logonType": 10, "authPackage": "NTLM" }
+    "raw_data": {
+      "EventID": 4624,
+      "logonType": 10,
+      "authPackage": "NTLM",
+      "TargetUserName": "svc-backup",
+      "WorkstationName": "WS-042",
+      "IpAddress": "185.220.101.45"
+    }
   },
   {
     "event_id": "evt-002",
@@ -15,7 +22,14 @@
     "event_type": "process_creation",
     "severity": "high",
     "entities": { "user": "svc-backup@acme.local", "host": "WS-042", "process": "powershell.exe", "domain": "acme.local" },
-    "raw_data": { "eventId": 1, "parentProcess": "explorer.exe", "commandLine": "powershell -EncodedCommand JABjAD0ATgBlAHcALQBPAGIAagBlAGMA..." }
+    "raw_data": {
+      "EventID": 1,
+      "User": "acme.local\\svc-backup",
+      "Computer": "WS-042",
+      "Image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+      "ParentImage": "C:\\Windows\\explorer.exe",
+      "CommandLine": "powershell -EncodedCommand JABjAD0ATgBlAHcALQBPAGIAagBlAGMA..."
+    }
   },
   {
     "event_id": "evt-003",
@@ -24,7 +38,16 @@
     "event_type": "credential_access",
     "severity": "critical",
     "entities": { "user": "svc-backup@acme.local", "host": "WS-042", "process": "procdump.exe", "file": "lsass.dmp" },
-    "raw_data": { "alertId": "da-3921", "title": "LSASS memory dump detected", "mitreTechnique": "T1003.001" }
+    "raw_data": {
+      "alertId": "da-3921",
+      "title": "LSASS memory dump detected",
+      "alertCategory": "CredentialAccess",
+      "alertSeverity": "high",
+      "affectedUser": "svc-backup@acme.local",
+      "deviceName": "WS-042",
+      "initiatingProcessName": "procdump.exe",
+      "mitreTechnique": "T1003.001"
+    }
   },
   {
     "event_id": "evt-004",
@@ -33,7 +56,14 @@
     "event_type": "lateral_movement",
     "severity": "critical",
     "entities": { "user": "svc-backup@acme.local", "host": "SRV-DB-01", "ip_source": "10.0.1.42", "ip_destination": "10.0.1.10" },
-    "raw_data": { "eventId": 4624, "logonType": 10, "sourceWorkstation": "WS-042", "targetHost": "SRV-DB-01" }
+    "raw_data": {
+      "EventID": 4624,
+      "logonType": 10,
+      "TargetUserName": "svc-backup",
+      "WorkstationName": "WS-042",
+      "ComputerName": "SRV-DB-01",
+      "IpAddress": "10.0.1.42"
+    }
   },
   {
     "event_id": "evt-005",
@@ -42,7 +72,15 @@
     "event_type": "network_connection",
     "severity": "critical",
     "entities": { "host": "SRV-DB-01", "ip_source": "10.0.1.10", "ip_destination": "104.21.77.214", "domain": "cdn-eu-files.net" },
-    "raw_data": { "protocol": "HTTPS", "bytesOut": 84200312, "destPort": 443, "duration": 187 }
+    "raw_data": {
+      "protocol": "HTTPS",
+      "bytesOut": 84200312,
+      "destPort": 443,
+      "duration": 187,
+      "src_ip": "10.0.1.10",
+      "dst_ip": "104.21.77.214",
+      "hostname": "SRV-DB-01"
+    }
   },
   {
     "event_id": "evt-006",
@@ -51,7 +89,13 @@
     "event_type": "authentication",
     "severity": "low",
     "entities": { "user": "alice@acme.local", "host": "WS-010" },
-    "raw_data": { "eventId": 4624, "logonType": 2, "note": "normal interactive logon" }
+    "raw_data": {
+      "EventID": 4624,
+      "logonType": 2,
+      "TargetUserName": "alice",
+      "WorkstationName": "WS-010",
+      "note": "normal interactive logon"
+    }
   },
   {
     "event_id": "evt-007",
@@ -60,7 +104,13 @@
     "event_type": "process_creation",
     "severity": "low",
     "entities": { "host": "WS-010", "process": "MicrosoftEdgeUpdate.exe" },
-    "raw_data": { "eventId": 1, "parentProcess": "services.exe", "note": "scheduled update — benign noise" }
+    "raw_data": {
+      "EventID": 1,
+      "Computer": "WS-010",
+      "Image": "C:\\Program Files (x86)\\Microsoft\\EdgeUpdate\\MicrosoftEdgeUpdate.exe",
+      "ParentImage": "C:\\Windows\\System32\\services.exe",
+      "note": "scheduled update — benign noise"
+    }
   },
   {
     "event_id": "evt-008",
@@ -69,6 +119,13 @@
     "event_type": "network_connection",
     "severity": "low",
     "entities": { "host": "WS-099", "ip_destination": "13.107.4.52", "domain": "windowsupdate.microsoft.com" },
-    "raw_data": { "protocol": "HTTPS", "bytesOut": 102400, "note": "Windows Update traffic — benign noise" }
+    "raw_data": {
+      "protocol": "HTTPS",
+      "bytesOut": 102400,
+      "src_ip": "10.0.1.99",
+      "dst_ip": "13.107.4.52",
+      "hostname": "WS-099",
+      "note": "Windows Update traffic — benign noise"
+    }
   }
 ]

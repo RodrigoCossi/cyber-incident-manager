@@ -7,9 +7,9 @@ const USE_MOCK = import.meta.env.VITE_USE_MOCK === "true";
 
 // Hard timeout for any single backend request. Prevents the UI from hanging
 // forever when the Functions host is cold-starting or a Cosmos query stalls.
-// Containment generation runs GPT-4o synchronously on the first GET, which on
-// a cold Functions host can take 20-40 s — keep this generous.
-const REQUEST_TIMEOUT_MS = 60_000;
+// Orchestrate runs Azure OpenAI pipelines synchronously and can take 45-90 s;
+// Containment generation runs GPT-4o synchronously on the first GET (~20-40 s).
+const REQUEST_TIMEOUT_MS = 120_000;
 
 // In-memory cache of successful GET responses, keyed by full request path.
 // Tab navigation (Timeline → MITRE → Timeline) becomes instant instead of
@@ -79,11 +79,11 @@ async function withMockFallback<T>(
   loadMock: () => Promise<T> | T,
   init?: MockFallbackOptions
 ): Promise<T> {
-  if (USE_MOCK) return loadMock();
   const { useCache, ...fetchInit } = init ?? {};
   const cacheable = useCache === true && (!fetchInit.method || fetchInit.method === "GET");
+  // Check cache first regardless of mock mode — mock responses are deterministic.
   if (cacheable && _getCache.has(path)) return _getCache.get(path) as T;
-  const data = await apiFetch<T>(path, fetchInit);
+  const data = USE_MOCK ? await loadMock() : await apiFetch<T>(path, fetchInit);
   if (cacheable) _getCache.set(path, data);
   return data;
 }

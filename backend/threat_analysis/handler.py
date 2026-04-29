@@ -157,14 +157,11 @@ def _load_events_from_graph_and_blob(incident_id: str) -> list[dict[str, Any]]:
     Returns [] when the graph is unconfigured, the incident is not found, or Blob
     Storage is unavailable — all non-fatal so the caller can return a 404 instead.
     """
-    from shared.graph_client import GraphClient
+    from shared.graph_client import get_shared_graph
     from shared.blob_client import read_batch
 
-    graph = GraphClient()
-    try:
-        vertices = graph.get_incident_chain(incident_id)
-    finally:
-        graph.close()
+    graph = get_shared_graph()
+    vertices = graph.get_incident_chain(incident_id)
 
     if not vertices:
         logger.info("No graph vertices found for incident_id=%s", incident_id)
@@ -207,9 +204,9 @@ def _write_mitre_labels_to_graph(
     Entirely non-fatal: any exception is logged and swallowed so classification
     results are always returned to the caller even when Cosmos DB is down.
     """
-    from shared.graph_client import GraphClient
+    from shared.graph_client import get_shared_graph
 
-    graph = GraphClient()
+    graph = get_shared_graph()
     try:
         # 1 — Store full result as a Classification vertex
         graph.store_classification(incident_id, classification)
@@ -265,8 +262,6 @@ def _write_mitre_labels_to_graph(
                 )
     except Exception as exc:
         logger.warning("Graph write-back failed (non-fatal): %s", exc)
-    finally:
-        graph.close()
 
 
 # ── Core classification logic (importable by tests/eval) ──────────────────────
@@ -399,13 +394,10 @@ def threat_analysis_get(req: func.HttpRequest) -> func.HttpResponse:
     """
     incident_id = req.route_params.get("id", "unknown")
 
-    from shared.graph_client import GraphClient
+    from shared.graph_client import get_shared_graph
 
-    graph = GraphClient()
-    try:
-        result = graph.get_classification(incident_id)
-    finally:
-        graph.close()
+    graph = get_shared_graph()
+    result = graph.get_classification(incident_id)
 
     if result is None:
         return func.HttpResponse(
