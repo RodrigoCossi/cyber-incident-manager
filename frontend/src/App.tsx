@@ -32,7 +32,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-black text-gray-200 font-mono">
-      <nav className="bg-htb-bg border-b border-htb-border px-6 py-3 flex flex-wrap gap-x-6 gap-y-2 items-center text-sm sticky top-0 z-30">
+      <nav className="bg-htb-bg border-b border-htb-border px-6 py-3 flex flex-wrap gap-x-6 gap-y-2 items-center text-sm fixed top-0 left-0 right-0 z-30">
         <span className="font-bold tracking-widest mr-4 htb-accent">
           <span className="text-htb-green">{"<"}</span>CyberIM<span className="text-htb-green">{"/>"}</span>
         </span>
@@ -56,7 +56,7 @@ export default function App() {
         </span>
       </nav>
 
-      <main className="p-6">
+      <main className="p-6 pt-[52px]">
         <ErrorBoundary>
           <Routes>
             <Route path="/" element={<Dashboard onIncidentReady={setActiveIncidentId} />} />
