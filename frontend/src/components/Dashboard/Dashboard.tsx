@@ -36,10 +36,14 @@ export default function Dashboard({ onIncidentReady }: DashboardProps) {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // Idempotency guard: prevents StrictMode double-mount from firing the pipeline twice.
+  const submittedRef = useRef(false);
 
   const pipelineStatus = usePipelineStatus(correlationId);
 
   async function submitEvents(events: unknown[], sourceSystem: string) {
+    if (submittedRef.current) return;
+    submittedRef.current = true;
     setError(null);
     setCorrelationId(null);
     setSubmitting(true);
@@ -53,12 +57,13 @@ export default function Dashboard({ onIncidentReady }: DashboardProps) {
 
       // Fire-and-forget: start the analysis pipeline. Status polling handles progress display.
       orchestrate(result.correlation_id).catch((err) => {
-        console.warn("orchestrate call failed (pipeline may still run server-side):", err);
+        setError(`Pipeline failed to start: ${String(err)}`);
       });
     } catch (err) {
       setError(String(err));
     } finally {
       setSubmitting(false);
+      submittedRef.current = false;
     }
   }
 
