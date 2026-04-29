@@ -78,7 +78,11 @@ class GraphClient:
             return None
 
     def _submit(self, query: str) -> list[Any]:
-        """Submit a Gremlin query string and return all results."""
+        """Submit a Gremlin query string and return all results.
+
+        Clears the cached client on failure so the next call attempts a
+        fresh WebSocket connection (auto-reconnect for dropped connections).
+        """
         client = self._get_client()
         if client is None:
             return []
@@ -87,6 +91,8 @@ class GraphClient:
             return callback.result().all().result()
         except Exception as exc:
             logger.warning("Gremlin query failed: %s | query: %.300s", exc, query)
+            # Discard the potentially broken connection; next call will reconnect.
+            self._client = None
             return []
 
     # ------------------------------------------------------------------
@@ -374,3 +380,33 @@ class GraphClient:
                 logger.error("GraphClient.close() failed — connection may leak", exc_info=True)
             finally:
                 self._client = None
+
+
+# ---------------------------------------------------------------------------
+# Module-level shared singleton
+# ---------------------------------------------------------------------------
+
+_shared_graph: "GraphClient | None" = None
+
+
+def get_shared_graph() -> "GraphClient":
+    """Return the module-level GraphClient singleton.
+
+    Azure Functions Python workers are long-lived and handle many requests.
+    Re-using one Gremlin WebSocket across requests eliminates the ~650 ms
+    TLS + auth handshake that occurs when every handler creates its own
+    GraphClient().
+
+    The singleton auto-reconnects: _submit() clears self._client on any
+    exception, so the next query transparently re-establishes the WebSocket.
+
+    Callers must NOT call .close() on the returned instance — doing so
+    drops the shared connection for all concurrent/subsequent requests.
+    Use per-request GraphClient() instances when you need explicit lifecycle
+    control (e.g. inside run_full_pipeline where _graph is injected).
+    """
+    global _shared_graph
+    if _shared_graph is None:
+        _shared_graph = GraphClient()
+        logger.info("GraphClient shared singleton created")
+    return _shared_graph

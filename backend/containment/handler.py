@@ -83,13 +83,11 @@ def containment_get(req: func.HttpRequest) -> func.HttpResponse:
         return err
     incident_id = req.route_params.get("id")
 
-    from shared.graph_client import GraphClient
+    from shared.graph_client import get_shared_graph
     from shared.openai_client import OpenAIClient
 
-    graph = None
+    graph = get_shared_graph()
     try:
-        graph = GraphClient()
-
         # 1. Return cached plan immediately
         cached = graph.get_containment(incident_id)
         if cached:
@@ -148,12 +146,6 @@ def containment_get(req: func.HttpRequest) -> func.HttpResponse:
             status_code=500,
             mimetype="application/json",
         )
-    finally:
-        if graph is not None:
-            try:
-                graph.close()
-            except Exception:
-                pass
 
     return func.HttpResponse(
         json.dumps(result),
@@ -206,11 +198,10 @@ def containment_patch(req: func.HttpRequest) -> func.HttpResponse:
             mimetype="application/json",
         )
 
-    from shared.graph_client import GraphClient
+    from shared.graph_client import get_shared_graph
 
-    graph = None
+    graph = get_shared_graph()
     try:
-        graph = GraphClient()
         plan = graph.get_containment(incident_id)
         if plan is None:
             return func.HttpResponse(
@@ -234,12 +225,6 @@ def containment_patch(req: func.HttpRequest) -> func.HttpResponse:
             status_code=500,
             mimetype="application/json",
         )
-    finally:
-        if graph is not None:
-            try:
-                graph.close()
-            except Exception:
-                pass
 
     if updated_action is None:
         return func.HttpResponse(
