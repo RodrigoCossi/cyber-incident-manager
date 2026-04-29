@@ -136,12 +136,14 @@ def run_correlate(
     correlation_id: str,
     events: list[dict],
     window_seconds: float = 300.0,
+    _graph: Any = None,
 ) -> dict[str, Any]:
     """Entity resolution + Cosmos DB graph build + time-window chain detection.
 
     Calls the correlate modules directly (no HTTP round-trip). Writes vertices,
     edges, and chain objects to the Cosmos DB Gremlin graph.
 
+    Pass _graph to reuse an existing GraphClient (avoids connection setup overhead).
     Returns a summary dict compatible with the /correlate HTTP response shape.
     """
     from correlate.entity_resolution import resolve_entities
@@ -158,13 +160,15 @@ def run_correlate(
     clusters = cluster_events(events, window_seconds=window_seconds)
     chains = detect_chains(clusters)
 
-    graph = GraphClient()
+    _owns_graph = _graph is None
+    graph = GraphClient() if _owns_graph else _graph
     try:
         vertices_created = build_vertices(entity_map, incident_id, correlation_id, graph)
         edges_created = build_edges(events, entity_map, graph)
         edges_created += apply_chain_edges(chains, graph, incident_id, correlation_id)
     finally:
-        graph.close()
+        if _owns_graph:
+            graph.close()
 
     # LLM reasoning for ambiguous clusters (non-fatal if unavailable)
     ambiguous = find_ambiguous_clusters(clusters, chains)
@@ -175,11 +179,13 @@ def run_correlate(
         except Exception as exc:
             logger.warning("LLM chain reasoning unavailable during orchestration: %s", exc)
         if llm_chains:
-            graph2 = GraphClient()
+            # Reuse the same graph connection when available
+            graph2 = GraphClient() if _owns_graph else graph
             try:
                 edges_created += apply_chain_edges(llm_chains, graph2, incident_id, correlation_id)
             finally:
-                graph2.close()
+                if _owns_graph:
+                    graph2.close()
         chains = chains + llm_chains
 
     logger.info(
@@ -292,9 +298,15 @@ def run_full_pipeline(
       classify  — MITRE ATT&CK classification (retried up to 2×)
       narrate   — narrative generation (retried up to 2×)
 
+    A single GraphClient is opened for the duration of the pipeline and reused
+    across all _persist_status calls and the correlate/narrate graph writes,
+    eliminating repeated WebSocket connection overhead (~300 ms per setup).
+
     Returns a result dict with pipeline_status, timing_ms, incident_id, and status.
     Raises RuntimeError if any step fails after all retries.
     """
+    from shared.graph_client import GraphClient
+
     pipeline_status: dict[str, str] = {
         "ingest": "done",   # already completed before /orchestrate is called
         "correlate": "idle",
@@ -305,67 +317,77 @@ def run_full_pipeline(
     incident_id: str | None = None
     pipeline_start = time.monotonic()
 
-    # Publish initial state so the status endpoint returns something immediately.
-    _persist_status(correlation_id, pipeline_status)
-
-    # --- Step 1: Load events ---
-    if events is None:
-        events = load_events(correlation_id)  # raises ValueError if empty
-
-    # --- Step 2: Correlate ---
-    pipeline_status["correlate"] = "running"
-    _persist_status(correlation_id, pipeline_status)
-    t0 = time.monotonic()
+    # Single shared connection for all Gremlin operations in this pipeline run.
+    shared_graph = GraphClient()
     try:
-        correlate_result = run_correlate(correlation_id, events, window_seconds=window_seconds)
-        incident_id = correlate_result["incident_id"]
-        timing_ms["correlate"] = int((time.monotonic() - t0) * 1000)
-        pipeline_status["correlate"] = "done"
-        _persist_status(correlation_id, pipeline_status)
-    except Exception as exc:
-        pipeline_status["correlate"] = "error"
-        timing_ms["correlate"] = int((time.monotonic() - t0) * 1000)
-        timing_ms["total"] = int((time.monotonic() - pipeline_start) * 1000)
-        _persist_status(correlation_id, pipeline_status)
-        raise RuntimeError(f"Correlate step failed: {exc}") from exc
+        # Publish initial state so the status endpoint returns something immediately.
+        _persist_status(correlation_id, pipeline_status, _graph=shared_graph)
 
-    # --- Step 3: Classify (with retry) ---
-    pipeline_status["classify"] = "running"
-    _persist_status(correlation_id, pipeline_status)
-    t0 = time.monotonic()
-    try:
-        classification = _with_retry(
-            lambda: run_classify(incident_id, events),
-            step_name="classify",
-        )
-        timing_ms["classify"] = int((time.monotonic() - t0) * 1000)
-        pipeline_status["classify"] = "done"
-        _persist_status(correlation_id, pipeline_status)
-    except RuntimeError as exc:
-        pipeline_status["classify"] = "error"
-        timing_ms["classify"] = int((time.monotonic() - t0) * 1000)
-        timing_ms["total"] = int((time.monotonic() - pipeline_start) * 1000)
-        _persist_status(correlation_id, pipeline_status)
-        raise RuntimeError(f"Classify step failed: {exc}") from exc
+        # --- Step 1: Load events ---
+        if events is None:
+            events = load_events(correlation_id)  # raises ValueError if empty
 
-    # --- Step 4: Narrate (with retry) ---
-    pipeline_status["narrate"] = "running"
-    _persist_status(correlation_id, pipeline_status)
-    t0 = time.monotonic()
-    try:
-        _with_retry(
-            lambda: run_narrate(incident_id, classification),
-            step_name="narrate",
-        )
-        timing_ms["narrate"] = int((time.monotonic() - t0) * 1000)
-        pipeline_status["narrate"] = "done"
-        _persist_status(correlation_id, pipeline_status)
-    except RuntimeError as exc:
-        pipeline_status["narrate"] = "error"
-        timing_ms["narrate"] = int((time.monotonic() - t0) * 1000)
-        timing_ms["total"] = int((time.monotonic() - pipeline_start) * 1000)
-        _persist_status(correlation_id, pipeline_status)
-        raise RuntimeError(f"Narrate step failed: {exc}") from exc
+        # --- Step 2: Correlate ---
+        pipeline_status["correlate"] = "running"
+        _persist_status(correlation_id, pipeline_status, _graph=shared_graph)
+        t0 = time.monotonic()
+        try:
+            correlate_result = run_correlate(
+                correlation_id, events,
+                window_seconds=window_seconds,
+                _graph=shared_graph,
+            )
+            incident_id = correlate_result["incident_id"]
+            timing_ms["correlate"] = int((time.monotonic() - t0) * 1000)
+            pipeline_status["correlate"] = "done"
+            _persist_status(correlation_id, pipeline_status, _graph=shared_graph)
+        except Exception as exc:
+            pipeline_status["correlate"] = "error"
+            timing_ms["correlate"] = int((time.monotonic() - t0) * 1000)
+            timing_ms["total"] = int((time.monotonic() - pipeline_start) * 1000)
+            _persist_status(correlation_id, pipeline_status, _graph=shared_graph)
+            raise RuntimeError(f"Correlate step failed: {exc}") from exc
+
+        # --- Step 3: Classify (with retry) ---
+        pipeline_status["classify"] = "running"
+        _persist_status(correlation_id, pipeline_status, _graph=shared_graph)
+        t0 = time.monotonic()
+        try:
+            classification = _with_retry(
+                lambda: run_classify(incident_id, events),
+                step_name="classify",
+            )
+            timing_ms["classify"] = int((time.monotonic() - t0) * 1000)
+            pipeline_status["classify"] = "done"
+            _persist_status(correlation_id, pipeline_status, _graph=shared_graph)
+        except RuntimeError as exc:
+            pipeline_status["classify"] = "error"
+            timing_ms["classify"] = int((time.monotonic() - t0) * 1000)
+            timing_ms["total"] = int((time.monotonic() - pipeline_start) * 1000)
+            _persist_status(correlation_id, pipeline_status, _graph=shared_graph)
+            raise RuntimeError(f"Classify step failed: {exc}") from exc
+
+        # --- Step 4: Narrate (with retry) ---
+        pipeline_status["narrate"] = "running"
+        _persist_status(correlation_id, pipeline_status, _graph=shared_graph)
+        t0 = time.monotonic()
+        try:
+            _with_retry(
+                lambda: run_narrate(incident_id, classification, _graph=shared_graph),
+                step_name="narrate",
+            )
+            timing_ms["narrate"] = int((time.monotonic() - t0) * 1000)
+            pipeline_status["narrate"] = "done"
+            _persist_status(correlation_id, pipeline_status, _graph=shared_graph)
+        except RuntimeError as exc:
+            pipeline_status["narrate"] = "error"
+            timing_ms["narrate"] = int((time.monotonic() - t0) * 1000)
+            timing_ms["total"] = int((time.monotonic() - pipeline_start) * 1000)
+            _persist_status(correlation_id, pipeline_status, _graph=shared_graph)
+            raise RuntimeError(f"Narrate step failed: {exc}") from exc
+
+    finally:
+        shared_graph.close()
 
     timing_ms["total"] = int((time.monotonic() - pipeline_start) * 1000)
 

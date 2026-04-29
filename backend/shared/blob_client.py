@@ -12,6 +12,28 @@ from shared.config import settings
 
 logger = logging.getLogger(__name__)
 
+# Module-level singleton — BlobServiceClient is thread-safe and designed to be
+# reused across calls. Avoids the ~150 ms connection setup on every read/write.
+_blob_service_client: Any = None
+
+
+def _get_blob_service():
+    """Return a cached BlobServiceClient, creating it on first call."""
+    global _blob_service_client
+    if _blob_service_client is not None:
+        return _blob_service_client
+    if not settings.blob_connection_string:
+        return None
+    try:
+        from azure.storage.blob import BlobServiceClient
+        _blob_service_client = BlobServiceClient.from_connection_string(
+            settings.blob_connection_string
+        )
+        logger.info("BlobServiceClient initialised (singleton)")
+    except Exception as exc:
+        logger.warning("BlobServiceClient init failed: %s", exc)
+    return _blob_service_client
+
 
 def write_batch(events: list[dict[str, Any]], correlation_id: str) -> str | None:
     """Upload a batch of UEM events to Blob Storage as a single JSON file.
@@ -20,17 +42,15 @@ def write_batch(events: list[dict[str, Any]], correlation_id: str) -> str | None
 
     Returns the blob URL on success, None if Blob is not configured or write fails.
     """
-    if not settings.blob_connection_string:
+    client = _get_blob_service()
+    if client is None:
         logger.warning("AZURE_BLOB_CONNECTION_STRING not configured — skipping Blob write")
         return None
 
     try:
-        from azure.storage.blob import BlobServiceClient
-
         now = datetime.now(timezone.utc)
         blob_name = f"{now.year}/{now.month:02d}/{now.day:02d}/{correlation_id}.json"
 
-        client = BlobServiceClient.from_connection_string(settings.blob_connection_string)
         container = client.get_container_client(settings.blob_container_raw_logs)
         blob = container.get_blob_client(blob_name)
 
@@ -54,14 +74,12 @@ def read_batch(correlation_id: str) -> list[dict[str, Any]]:
     out with >5,000 blobs.
     Returns [] if Blob Storage is unconfigured or the blob is not found.
     """
-    if not settings.blob_connection_string:
+    client = _get_blob_service()
+    if client is None:
         logger.warning("AZURE_BLOB_CONNECTION_STRING not configured — cannot read batch")
         return []
 
     try:
-        from azure.storage.blob import BlobServiceClient
-
-        client = BlobServiceClient.from_connection_string(settings.blob_connection_string)
         container = client.get_container_client(settings.blob_container_raw_logs)
 
         # Try the last 7 days of date-prefixed paths (O(7) requests, not O(N) blobs).
@@ -98,15 +116,15 @@ def upload_report(incident_id: str, pdf_bytes: bytes) -> str | None:
 
     Returns the blob URL on success, None if Blob is not configured or upload fails.
     """
-    if not settings.blob_connection_string:
+    client = _get_blob_service()
+    if client is None:
         logger.warning("AZURE_BLOB_CONNECTION_STRING not configured — skipping report upload")
         return None
 
     try:
-        from azure.storage.blob import BlobServiceClient, ContentSettings
+        from azure.storage.blob import ContentSettings
 
         blob_name = f"{incident_id}/report.pdf"
-        client = BlobServiceClient.from_connection_string(settings.blob_connection_string)
         container = client.get_container_client(settings.blob_container_reports)
         blob = container.get_blob_client(blob_name)
 
