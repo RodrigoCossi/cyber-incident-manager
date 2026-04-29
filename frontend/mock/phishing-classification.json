@@ -1,0 +1,94 @@
+{
+  "incident_id": "INC-DEMO002",
+  "classification_timestamp": "2025-04-22T13:21:00Z",
+  "overall_confidence": 0.876,
+  "steps": [
+    {
+      "step_id": 1,
+      "tactic": "initial-access",
+      "technique_id": "T1566.001",
+      "technique_name": "Spearphishing Attachment",
+      "confidence": 0.93,
+      "evidence_event_ids": ["phish-001"],
+      "missing_evidence": [
+        "Email gateway logs not ingested — sender infrastructure and full delivery path unconfirmed"
+      ],
+      "rationale": "Defender for Endpoint alert da-5501 identifies Q2-Budget-Review.docm as a macro-enabled document delivered from spearphish-eu.com. User john.smith opened the file at 13:04 UTC. Domain is not in the corporate allow-list and resolves to a bulletproof-hosting ASN. Sigma rule PHISH-MACRO-DOCM matched."
+    },
+    {
+      "step_id": 2,
+      "tactic": "execution",
+      "technique_id": "T1204.002",
+      "technique_name": "Malicious File",
+      "confidence": 0.96,
+      "evidence_event_ids": ["phish-002"],
+      "missing_evidence": [],
+      "rationale": "Sysmon event 1 shows WINWORD.EXE spawning cmd.exe, which in turn launches powershell.exe with a hidden window and an IEX download cradle targeting 185.243.96.12. Parent-child chain from a document process is unambiguous macro execution (T1204.002). Sigma rule WORD-MACRO-SPAWN-PS matched."
+    },
+    {
+      "step_id": 3,
+      "tactic": "persistence",
+      "technique_id": "T1053.005",
+      "technique_name": "Scheduled Task/Job",
+      "confidence": 0.88,
+      "evidence_event_ids": ["phish-003"],
+      "missing_evidence": [
+        "Contents of updater.exe not analysed — hash lookup against threat intelligence not performed"
+      ],
+      "rationale": "Windows Security event 4698 records creation of scheduled task 'WindowsUpdate' pointing to C:\\Users\\Public\\updater.exe with ONLOGON trigger. The Public directory is a common attacker staging location; the task name mimics a legitimate Windows component. Sigma rule SCHTASK-SUSPICIOUS-PATH matched."
+    },
+    {
+      "step_id": 4,
+      "tactic": "discovery",
+      "technique_id": "T1083",
+      "technique_name": "File and Directory Discovery",
+      "confidence": 0.79,
+      "evidence_event_ids": ["phish-004"],
+      "missing_evidence": [
+        "No file enumeration tool process detected — access may have been via mapped drive or scripted SMB walk",
+        "Scope of files accessed within Finance share is unknown — no file-level audit log available"
+      ],
+      "rationale": "Windows Security 5145 records share access to \\\\SRV-FILES-01\\Finance by john.smith from WS-117 at 13:11, four minutes after the persistence task was created. Wildcard access pattern across the share is consistent with automated pre-exfiltration enumeration (T1083). Confidence lower due to absence of a dedicated file-listing process. Sigma rule SMB-SHARE-ENUM matched."
+    },
+    {
+      "step_id": 5,
+      "tactic": "exfiltration",
+      "technique_id": "T1567.002",
+      "technique_name": "Exfiltration to Cloud Storage",
+      "confidence": 0.82,
+      "evidence_event_ids": ["phish-005"],
+      "missing_evidence": [
+        "No DLP policy triggered — file type and sensitivity classification of the 127 MB payload unknown",
+        "No process telemetry on WS-117 for the upload — which process opened the HTTPS connection is unconfirmed"
+      ],
+      "rationale": "127 MB HTTPS outbound from WS-117 to 91.195.240.117, resolving to sharepoint-acme-files.onedrive-storage.net — a domain typosquatting Microsoft's OneDrive service. The 312-second transfer window and 127 MB volume are consistent with bulk document exfiltration. Timing is 5 minutes after Finance share enumeration. Sigma rule CLOUD-EXFIL-TYPOSQUAT matched."
+    }
+  ],
+  "sigma_rule_matches": [
+    {
+      "rule_id": "PHISH-MACRO-DOCM",
+      "title": "Macro-Enabled Document Opened from External Source",
+      "matched_event_ids": ["phish-001"]
+    },
+    {
+      "rule_id": "WORD-MACRO-SPAWN-PS",
+      "title": "WINWORD.EXE Spawning PowerShell via cmd.exe",
+      "matched_event_ids": ["phish-002"]
+    },
+    {
+      "rule_id": "SCHTASK-SUSPICIOUS-PATH",
+      "title": "Scheduled Task Created in Public Directory",
+      "matched_event_ids": ["phish-003"]
+    },
+    {
+      "rule_id": "SMB-SHARE-ENUM",
+      "title": "Anomalous SMB Share Access Pattern",
+      "matched_event_ids": ["phish-004"]
+    },
+    {
+      "rule_id": "CLOUD-EXFIL-TYPOSQUAT",
+      "title": "Large HTTPS Upload to Typosquatted Cloud Domain",
+      "matched_event_ids": ["phish-005"]
+    }
+  ]
+}

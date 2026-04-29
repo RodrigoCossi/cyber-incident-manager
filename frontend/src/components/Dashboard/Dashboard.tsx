@@ -1,8 +1,9 @@
 import { useRef, useState } from "react";
 import { NavLink } from "react-router-dom";
-import { ingestLogs, orchestrate } from "../../api/client";
+import { ingestLogs, orchestrate, setMockScenario } from "../../api/client";
 import { usePipelineStatus, INITIAL_STATUS } from "../../hooks/usePipelineStatus";
 import demoEvents from "../../mock/demo-events.json";
+import phishingDemoEvents from "../../mock/phishing-demo-events.json";
 
 const STAGES = ["ingest", "correlate", "classify", "narrate"] as const;
 
@@ -35,6 +36,7 @@ export default function Dashboard({ onIncidentReady }: DashboardProps) {
   const [correlationId, setCorrelationId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [loadingScenario, setLoadingScenario] = useState<"rdp" | "phishing" | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const pipelineStatus = usePipelineStatus(correlationId);
@@ -76,8 +78,18 @@ export default function Dashboard({ onIncidentReady }: DashboardProps) {
     }
   }
 
-  async function handleLoadDemo() {
+  async function handleLoadRdpDemo() {
+    setMockScenario("rdp");
+    setLoadingScenario("rdp");
     await submitEvents(demoEvents, "WindowsSecurity");
+    setLoadingScenario(null);
+  }
+
+  async function handleLoadPhishingDemo() {
+    setMockScenario("phishing");
+    setLoadingScenario("phishing");
+    await submitEvents(phishingDemoEvents, "WindowsSecurity");
+    setLoadingScenario(null);
   }
 
   function handleReset() {
@@ -111,36 +123,64 @@ export default function Dashboard({ onIncidentReady }: DashboardProps) {
       </section>
 
       {/* Scenario selector */}
-      <section className="border border-htb-border rounded p-4 space-y-3">
+      <section className="border border-htb-border rounded p-4 space-y-4">
         <h2 className="font-semibold text-gray-100">Or load a pre-built scenario</h2>
-        <div className="flex gap-3 items-center flex-wrap">
-          <button
-            onClick={handleLoadDemo}
-            disabled={submitting || isRunning}
-            className="htb-btn-primary disabled:opacity-40 focus:outline-none focus:ring-2 focus:ring-htb-green focus:ring-offset-1 focus:ring-offset-htb-bg"
-          >
-            {submitting ? (
-              <>
-                <span className="animate-spin inline-block w-3 h-3 border border-htb-bg border-t-transparent rounded-full" />
-                Loading…
-              </>
-            ) : (
-              <>▶ RDP Lateral Movement (demo)</>
-            )}
-          </button>
-          {correlationId && !isIdle && (
+        <div className="flex flex-col sm:flex-row gap-4">
+
+          {/* RDP scenario */}
+          <div className="flex-1 space-y-2">
             <button
-              onClick={handleReset}
-              className="htb-btn-ghost focus:outline-none focus:ring-2 focus:ring-htb-green focus:ring-offset-1 focus:ring-offset-htb-bg"
+              onClick={handleLoadRdpDemo}
+              disabled={submitting || isRunning || loadingScenario !== null}
+              className="w-full htb-btn-primary disabled:opacity-40 focus:outline-none focus:ring-2 focus:ring-htb-green focus:ring-offset-1 focus:ring-offset-htb-bg"
             >
-              Reset
+              {loadingScenario === "rdp" ? (
+                <>
+                  <span className="animate-spin inline-block w-3 h-3 border border-htb-bg border-t-transparent rounded-full" />
+                  Loading…
+                </>
+              ) : (
+                <>▶ RDP Lateral Movement (demo)</>
+              )}
             </button>
-          )}
+            <p className="text-xs text-gray-100">
+              5-stage RDP intrusion: valid-account access → PowerShell execution → LSASS
+              credential dump → lateral movement to database server → data exfiltration.
+            </p>
+          </div>
+
+          {/* Phishing scenario */}
+          <div className="flex-1 space-y-2">
+            <button
+              onClick={handleLoadPhishingDemo}
+              disabled={submitting || isRunning || loadingScenario !== null}
+              className="w-full htb-btn-primary disabled:opacity-40 focus:outline-none focus:ring-2 focus:ring-htb-green focus:ring-offset-1 focus:ring-offset-htb-bg"
+            >
+              {loadingScenario === "phishing" ? (
+                <>
+                  <span className="animate-spin inline-block w-3 h-3 border border-htb-bg border-t-transparent rounded-full" />
+                  Loading…
+                </>
+              ) : (
+                <>▶ Phishing + Macro Execution (demo)</>
+              )}
+            </button>
+            <p className="text-xs text-gray-100">
+              5-stage phishing chain: spearphishing attachment → macro stager download →
+              scheduled task persistence → Finance share discovery → cloud exfiltration.
+            </p>
+          </div>
+
         </div>
-        <p className="text-xs text-gray-100">
-          Loads the RDP lateral movement attack scenario: initial access → execution → credential
-          dump → lateral movement → exfiltration.
-        </p>
+
+        {correlationId && !isIdle && (
+          <button
+            onClick={handleReset}
+            className="htb-btn-ghost focus:outline-none focus:ring-2 focus:ring-htb-green focus:ring-offset-1 focus:ring-offset-htb-bg"
+          >
+            Reset
+          </button>
+        )}
       </section>
 
       {/* Pipeline status */}
