@@ -296,6 +296,39 @@ export function getReportUrl(incidentId: string): string {
   return `${BASE_URL}/incidents/${incidentId}/report`;
 }
 
+/**
+ * Download the incident report as a PDF Blob.
+ *
+ * In mock mode (VITE_USE_MOCK=true) the PDF is generated client-side from the
+ * mock narrative + classification + containment fixtures, so the demo works
+ * with no Azure Functions host running. Otherwise this hits the real
+ * `/incidents/{id}/report` endpoint.
+ */
+export async function downloadReportBlob(incidentId: string): Promise<Blob> {
+  if (USE_MOCK) {
+    // Use the same API functions the portal uses so the PDF data is always identical.
+    const [narrative, classification, containment] = await Promise.all([
+      getNarrative(incidentId),
+      getClassification(incidentId),
+      getContainmentPlan(incidentId),
+    ]);
+    const { buildMockReportPdf } = await import("./mockPdf");
+    return buildMockReportPdf({ incidentId, narrative, classification, containment });
+  }
+  const resp = await fetch(getReportUrl(incidentId));
+  if (!resp.ok) {
+    const text = await resp.text();
+    let detail = text;
+    try {
+      detail = JSON.parse(text).error ?? text;
+    } catch {
+      // not JSON — use raw text
+    }
+    throw new Error(`${resp.status}: ${detail}`);
+  }
+  return resp.blob();
+}
+
 // --- Shared types (mirrors OpenAPI schemas) ---
 
 export interface TimelineEvent {

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
-import { getNarrative, getReportUrl, NarrativeResponse } from "../../api/client";
+import { getNarrative, downloadReportBlob, NarrativeResponse } from "../../api/client";
 
 interface Props {
   incidentId: string;
@@ -31,18 +31,7 @@ export default function ReportDownload({ incidentId: propId }: Props) {
     setDownloading(true);
     setDownloadError(null);
     try {
-      const resp = await fetch(getReportUrl(incidentId));
-      if (!resp.ok) {
-        const text = await resp.text();
-        let detail = text;
-        try {
-          detail = JSON.parse(text).error ?? text;
-        } catch {
-          // not JSON — use raw text
-        }
-        throw new Error(`${resp.status}: ${detail}`);
-      }
-      const blob = await resp.blob();
+      const blob = await downloadReportBlob(incidentId);
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
