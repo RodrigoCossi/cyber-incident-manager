@@ -76,7 +76,25 @@ export default function ContainmentPanel({ incidentId }: Props) {
         );
         setActions(sorted);
       })
-      .catch((err: Error) => setError(err.message ?? "Failed to load containment plan"))
+      .catch((err: unknown) => {
+        const status = (err as { status?: number })?.status;
+        const msg = (err as Error)?.message ?? String(err);
+        if (status === 422) {
+          setError(
+            "Classification step hasn't finished yet. Wait for the pipeline to complete on the Dashboard, then return to this tab."
+          );
+        } else if (status === 0) {
+          setError(
+            "Request timed out. Generating a containment plan calls GPT-4o and can take 10–20 seconds on the first load — please reload and try again."
+          );
+        } else if (status === 404) {
+          setError(
+            "Incident not found. Run the pipeline from the Dashboard first."
+          );
+        } else {
+          setError(msg ?? "Failed to load containment plan");
+        }
+      })
       .finally(() => setLoading(false));
   }, [incidentId]);
 
@@ -110,21 +128,30 @@ export default function ContainmentPanel({ incidentId }: Props) {
 
   if (loading) {
     return (
-      <div className="space-y-3 max-w-2xl animate-pulse">
-        <div className="h-7 bg-htb-border rounded w-48" />
-        <div className="h-3 bg-htb-surface-2 rounded w-36" />
-        <div className="h-10 bg-htb-surface-2 rounded" />
-        {[1, 2, 3].map((i) => (
-          <div key={i} className="border border-htb-border rounded p-4 bg-black space-y-2">
-            <div className="flex justify-between">
-              <div className="h-4 bg-htb-border rounded w-36" />
-              <div className="h-5 bg-htb-border rounded w-16" />
+      <div className="space-y-4 max-w-2xl">
+        <div className="flex items-center gap-3 text-sm text-yellow-300">
+          <span className="inline-block w-2 h-2 rounded-full bg-yellow-400 animate-pulse" />
+          <span>
+            Generating containment plan with GPT-4o — first load can take 10–20 seconds.
+            Subsequent loads are instant (cached).
+          </span>
+        </div>
+        <div className="space-y-3 animate-pulse">
+          <div className="h-7 bg-htb-border rounded w-48" />
+          <div className="h-3 bg-htb-surface-2 rounded w-36" />
+          <div className="h-10 bg-htb-surface-2 rounded" />
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="border border-htb-border rounded p-4 bg-black space-y-2">
+              <div className="flex justify-between">
+                <div className="h-4 bg-htb-border rounded w-36" />
+                <div className="h-5 bg-htb-border rounded w-16" />
+              </div>
+              <div className="h-3 bg-htb-surface-2 rounded w-52" />
+              <div className="h-3 bg-htb-surface-2 rounded w-72" />
+              <div className="h-3 bg-htb-surface-2 rounded w-64" />
             </div>
-            <div className="h-3 bg-htb-surface-2 rounded w-52" />
-            <div className="h-3 bg-htb-surface-2 rounded w-72" />
-            <div className="h-3 bg-htb-surface-2 rounded w-64" />
-          </div>
-        ))}
+          ))}
+        </div>
       </div>
     );
   }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { getTimeline, TimelineEvent } from "../../api/client";
 
 // MITRE tactic display metadata
@@ -113,27 +113,72 @@ function EventDetail({ evt }: { evt: TimelineEvent }) {
 
 interface Props {
   incidentId: string;
+  /** True while the backend pipeline still has stages running. When set, a 404
+   *  from the timeline endpoint is treated as "data not ready yet" and the
+   *  component auto-retries every 3 s instead of locking into an error state. */
+  pipelineRunning?: boolean;
 }
 
-export default function Timeline({ incidentId }: Props) {
+export default function Timeline({ incidentId, pipelineRunning = false }: Props) {
   const [events, setEvents] = useState<TimelineEvent[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [filter, setFilter] = useState<FilterTab>("all");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [waitingForPipeline, setWaitingForPipeline] = useState(false);
+  const [reloadCounter, setReloadCounter] = useState(0);
+
+  const reload = useCallback(() => setReloadCounter((c) => c + 1), []);
 
   useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+    setWaitingForPipeline(false);
     getTimeline(incidentId)
       .then((data) => {
+        if (cancelled) return;
         // Sort chronologically
         const sorted = [...data].sort(
           (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
         );
         setEvents(sorted);
       })
-      .catch(() => setError("Failed to load timeline events."))
-      .finally(() => setLoading(false));
-  }, [incidentId]);
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        const status = (err as { status?: number })?.status;
+        const msg = (err as Error)?.message ?? String(err);
+        if (status === 404 && pipelineRunning) {
+          // Pipeline still working — show a friendly waiting state and auto-retry.
+          setWaitingForPipeline(true);
+          setEvents([]);
+        } else if (status === 404) {
+          setError(
+            "No timeline data yet. The pipeline may still be running — check the Dashboard for status, then click Reload here."
+          );
+        } else {
+          setError(`Failed to load timeline events. ${msg}`);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [incidentId, reloadCounter, pipelineRunning]);
+
+  // Auto-retry every 3 s while the pipeline is still running and we don't have data.
+  useEffect(() => {
+    if (!waitingForPipeline || !pipelineRunning) return;
+    const t = setInterval(reload, 3000);
+    return () => clearInterval(t);
+  }, [waitingForPipeline, pipelineRunning, reload]);
+
+  // When the pipeline finishes, force one final reload so we pick up the data.
+  useEffect(() => {
+    if (!pipelineRunning && waitingForPipeline) reload();
+  }, [pipelineRunning, waitingForPipeline, reload]);
 
   const filtered = events.filter((e) => {
     if (filter === "attack") return !!e.mitre_tactic;
@@ -160,9 +205,38 @@ export default function Timeline({ incidentId }: Props) {
     );
   }
 
+  if (waitingForPipeline) {
+    return (
+      <div className="border border-yellow-800 bg-yellow-900/20 rounded p-4 text-sm space-y-2 max-w-2xl">
+        <div className="flex items-center gap-2 text-yellow-300 font-semibold">
+          <span className="inline-block w-2 h-2 rounded-full bg-yellow-400 animate-pulse" />
+          Pipeline still running
+        </div>
+        <p className="text-gray-100">
+          Timeline data isn't ready yet — the correlate &amp; classify stages must finish first.
+          This page will refresh automatically every 3 seconds.
+        </p>
+        <button
+          onClick={reload}
+          className="mt-1 px-3 py-1 text-xs bg-htb-surface-2 hover:bg-htb-border rounded text-gray-100 transition-colors"
+        >
+          Reload now
+        </button>
+      </div>
+    );
+  }
+
   if (error) {
     return (
-      <div className="text-red-400 border border-red-800 rounded p-4 text-sm">{error}</div>
+      <div className="space-y-3 max-w-2xl">
+        <div className="text-red-400 border border-red-800 rounded p-4 text-sm">{error}</div>
+        <button
+          onClick={reload}
+          className="px-3 py-1.5 text-xs bg-htb-surface-2 hover:bg-htb-border rounded text-gray-100 transition-colors"
+        >
+          Reload
+        </button>
+      </div>
     );
   }
 

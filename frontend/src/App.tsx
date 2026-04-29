@@ -7,8 +7,10 @@ import IrChat from "./components/IrChat/IrChat";
 import ContainmentPanel from "./components/ContainmentPanel/ContainmentPanel";
 import ReportDownload from "./components/ReportDownload/ReportDownload";
 import ErrorBoundary from "./components/ErrorBoundary";
+import { usePipelineStatus } from "./hooks/usePipelineStatus";
 
 const STORAGE_KEY = "cyberim_active_incident_id";
+const CORRELATION_KEY = "cyberim_active_correlation_id";
 const FALLBACK_INCIDENT_ID = "INC-DEMO-001";
 
 export default function App() {
@@ -16,10 +18,24 @@ export default function App() {
     () => localStorage.getItem(STORAGE_KEY) ?? FALLBACK_INCIDENT_ID
   );
 
-  // Persist every change so the correct incident survives page refreshes
+  // Lifted to App so pipeline polling survives tab navigation. The backend
+  // /orchestrate call is fire-and-forget, but we still need to keep polling
+  // status while the user is on Timeline / MITRE / etc.
+  const [activeCorrelationId, setActiveCorrelationId] = useState<string | null>(
+    () => localStorage.getItem(CORRELATION_KEY)
+  );
+  const pipelineStatus = usePipelineStatus(activeCorrelationId);
+
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, activeIncidentId);
   }, [activeIncidentId]);
+
+  useEffect(() => {
+    if (activeCorrelationId) localStorage.setItem(CORRELATION_KEY, activeCorrelationId);
+    else localStorage.removeItem(CORRELATION_KEY);
+  }, [activeCorrelationId]);
+
+  const isPipelineRunning = Object.values(pipelineStatus).some((s) => s === "running");
 
   const navItems = [
     { path: "/", label: "Dashboard" },
@@ -50,17 +66,38 @@ export default function App() {
             {label}
           </NavLink>
         ))}
-        <span className="ml-auto text-[10px] text-htb-muted hidden md:inline">
-          <span className="inline-block w-2 h-2 rounded-full bg-htb-green mr-1.5 shadow-htb-glow animate-pulse" />
-          AGENT ONLINE
+        <span className="ml-auto flex items-center gap-3 text-[10px] text-htb-muted">
+          {isPipelineRunning && (
+            <span className="flex items-center gap-1.5 text-yellow-400">
+              <span className="inline-block w-2 h-2 rounded-full bg-yellow-400 animate-pulse" />
+              PIPELINE RUNNING
+            </span>
+          )}
+          <span className="hidden md:inline">
+            <span className="inline-block w-2 h-2 rounded-full bg-htb-green mr-1.5 shadow-htb-glow animate-pulse" />
+            AGENT ONLINE
+          </span>
         </span>
       </nav>
 
       <main className="p-6 pt-[52px]">
         <ErrorBoundary>
           <Routes>
-            <Route path="/" element={<Dashboard onIncidentReady={setActiveIncidentId} />} />
-            <Route path="/incidents/:id/timeline" element={<Timeline incidentId={activeIncidentId} />} />
+            <Route
+              path="/"
+              element={
+                <Dashboard
+                  onIncidentReady={setActiveIncidentId}
+                  correlationId={activeCorrelationId}
+                  setCorrelationId={setActiveCorrelationId}
+                  pipelineStatus={pipelineStatus}
+                />
+              }
+            />
+            <Route
+              path="/incidents/:id/timeline"
+              element={<Timeline incidentId={activeIncidentId} pipelineRunning={isPipelineRunning} />}
+            />
             <Route path="/incidents/:id/heatmap" element={<MitreHeatmap incidentId={activeIncidentId} />} />
             <Route path="/incidents/:id/chat" element={<IrChat incidentId={activeIncidentId} />} />
             <Route path="/incidents/:id/containment" element={<ContainmentPanel incidentId={activeIncidentId} />} />
