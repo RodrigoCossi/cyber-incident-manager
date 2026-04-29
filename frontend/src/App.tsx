@@ -6,6 +6,7 @@ import MitreHeatmap from "./components/MitreHeatmap/MitreHeatmap";
 import IrChat from "./components/IrChat/IrChat";
 import ContainmentPanel from "./components/ContainmentPanel/ContainmentPanel";
 import ReportDownload from "./components/ReportDownload/ReportDownload";
+import ErrorBoundary from "./components/ErrorBoundary";
 
 const STORAGE_KEY = "cyberim_active_incident_id";
 const FALLBACK_INCIDENT_ID = "INC-DEMO-001";
@@ -30,32 +31,42 @@ export default function App() {
   ];
 
   return (
-    <div className="min-h-screen bg-gray-950 text-gray-100 font-mono">
-      <nav className="bg-gray-900 border-b border-gray-700 px-6 py-3 flex gap-6 text-sm">
-        <span className="font-bold text-blue-400 mr-4">CyberIM</span>
+    <div className="min-h-screen bg-black text-gray-200 font-mono">
+      <nav className="bg-htb-bg border-b border-htb-border px-6 py-3 flex flex-wrap gap-x-6 gap-y-2 items-center text-sm sticky top-0 z-30">
+        <span className="font-bold tracking-widest mr-4 htb-accent">
+          <span className="text-htb-green">{"<"}</span>CyberIM<span className="text-htb-green">{"/>"}</span>
+        </span>
         {navItems.map(({ path, label }) => (
           <NavLink
             key={path}
             to={path}
             end={path === "/"}
             className={({ isActive }) =>
-              isActive ? "text-blue-400 underline" : "text-gray-400 hover:text-gray-100"
+              isActive
+                ? "text-htb-green border-b border-htb-green pb-0.5 transition-colors duration-150 uppercase tracking-wider text-xs"
+                : "text-htb-muted hover:text-gray-100 transition-colors duration-150 uppercase tracking-wider text-xs"
             }
           >
             {label}
           </NavLink>
         ))}
+        <span className="ml-auto text-[10px] text-htb-muted hidden md:inline">
+          <span className="inline-block w-2 h-2 rounded-full bg-htb-green mr-1.5 shadow-htb-glow animate-pulse" />
+          AGENT ONLINE
+        </span>
       </nav>
 
       <main className="p-6">
-        <Routes>
-          <Route path="/" element={<Dashboard onIncidentReady={setActiveIncidentId} />} />
-          <Route path="/incidents/:id/timeline" element={<Timeline incidentId={activeIncidentId} />} />
-          <Route path="/incidents/:id/heatmap" element={<MitreHeatmap incidentId={activeIncidentId} />} />
-          <Route path="/incidents/:id/chat" element={<IrChat incidentId={activeIncidentId} />} />
-          <Route path="/incidents/:id/containment" element={<ContainmentPanel incidentId={activeIncidentId} />} />
-          <Route path="/incidents/:id/report" element={<ReportDownload incidentId={activeIncidentId} />} />
-        </Routes>
+        <ErrorBoundary>
+          <Routes>
+            <Route path="/" element={<Dashboard onIncidentReady={setActiveIncidentId} />} />
+            <Route path="/incidents/:id/timeline" element={<Timeline incidentId={activeIncidentId} />} />
+            <Route path="/incidents/:id/heatmap" element={<MitreHeatmap incidentId={activeIncidentId} />} />
+            <Route path="/incidents/:id/chat" element={<IrChat incidentId={activeIncidentId} />} />
+            <Route path="/incidents/:id/containment" element={<ContainmentPanel incidentId={activeIncidentId} />} />
+            <Route path="/incidents/:id/report" element={<ReportDownload incidentId={activeIncidentId} />} />
+          </Routes>
+        </ErrorBoundary>
       </main>
     </div>
   );
