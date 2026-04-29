@@ -31,9 +31,11 @@ export default function App() {
   ];
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-gray-100 font-mono">
-      <nav className="bg-zinc-900 border-b border-zinc-700 px-6 py-3 flex flex-wrap gap-x-6 gap-y-2 items-center text-sm">
-        <span className="font-bold text-blue-400 mr-4">CyberIM</span>
+    <div className="min-h-screen bg-black text-gray-200 font-mono">
+      <nav className="bg-htb-bg border-b border-htb-border px-6 py-3 flex flex-wrap gap-x-6 gap-y-2 items-center text-sm sticky top-0 z-30">
+        <span className="font-bold tracking-widest mr-4 htb-accent">
+          <span className="text-htb-green">{"<"}</span>CyberIM<span className="text-htb-green">{"/>"}</span>
+        </span>
         {navItems.map(({ path, label }) => (
           <NavLink
             key={path}
@@ -41,13 +43,17 @@ export default function App() {
             end={path === "/"}
             className={({ isActive }) =>
               isActive
-                ? "text-blue-400 underline transition-colors duration-150"
-                : "text-gray-400 hover:text-gray-100 transition-colors duration-150"
+                ? "text-htb-green border-b border-htb-green pb-0.5 transition-colors duration-150 uppercase tracking-wider text-xs"
+                : "text-htb-muted hover:text-gray-100 transition-colors duration-150 uppercase tracking-wider text-xs"
             }
           >
             {label}
           </NavLink>
         ))}
+        <span className="ml-auto text-[10px] text-htb-muted hidden md:inline">
+          <span className="inline-block w-2 h-2 rounded-full bg-htb-green mr-1.5 shadow-htb-glow animate-pulse" />
+          AGENT ONLINE
+        </span>
       </nav>
 
       <main className="p-6">

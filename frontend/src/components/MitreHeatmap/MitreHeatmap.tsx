@@ -9,8 +9,8 @@ import {
 
 // All 14 ATT&CK tactics in order, keyed with kebab-case to match API data
 const TACTIC_DEFS: Array<{ key: string; label: string; short: string; headerColor: string }> = [
-  { key: "reconnaissance",        label: "Reconnaissance",       short: "Recon",       headerColor: "text-gray-400 border-gray-600" },
-  { key: "resource-development",  label: "Resource Development",  short: "Res Dev",     headerColor: "text-gray-400 border-gray-600" },
+  { key: "reconnaissance",        label: "Reconnaissance",       short: "Recon",       headerColor: "text-gray-200 border-gray-600" },
+  { key: "resource-development",  label: "Resource Development",  short: "Res Dev",     headerColor: "text-gray-200 border-gray-600" },
   { key: "initial-access",        label: "Initial Access",        short: "Init Access", headerColor: "text-red-400 border-red-700" },
   { key: "execution",             label: "Execution",             short: "Exec",        headerColor: "text-orange-400 border-orange-700" },
   { key: "persistence",           label: "Persistence",           short: "Persist",     headerColor: "text-teal-400 border-teal-700" },
@@ -68,7 +68,7 @@ function ConfidenceBar({ value }: { value: number }) {
       <div className="flex-1 h-1.5 bg-gray-700 rounded-full overflow-hidden">
         <div className={`h-full rounded-full ${barColor}`} style={{ width: `${pct}%` }} />
       </div>
-      <span className="text-xs text-gray-400 w-8 text-right font-mono">{pct}%</span>
+      <span className="text-xs text-gray-200 w-8 text-right font-mono">{pct}%</span>
     </div>
   );
 }
@@ -150,9 +150,9 @@ export default function MitreHeatmap({ incidentId }: Props) {
   if (loading) {
     return (
       <div className="space-y-4 animate-pulse">
-        <div className="h-8 w-56 bg-zinc-800 rounded" />
-        <div className="h-4 w-72 bg-zinc-800 rounded" />
-        <div className="h-28 bg-zinc-800 rounded mt-4" />
+        <div className="h-8 w-56 bg-htb-surface-2 rounded" />
+        <div className="h-4 w-72 bg-htb-surface-2 rounded" />
+        <div className="h-28 bg-htb-surface-2 rounded mt-4" />
       </div>
     );
   }
@@ -168,12 +168,12 @@ export default function MitreHeatmap({ incidentId }: Props) {
       {/* Header */}
       <div className="flex items-start justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-blue-400">MITRE ATT&amp;CK Heatmap</h1>
-          <p className="text-xs text-gray-500 mt-0.5">Incident {incidentId}</p>
+          <h1 className="text-2xl font-bold htb-accent uppercase tracking-wider">MITRE ATT&amp;CK Heatmap</h1>
+          <p className="text-xs text-gray-100 mt-0.5">Incident {incidentId}</p>
         </div>
         {overallConfidence !== null && (
           <div className="text-right">
-            <p className="text-xs text-gray-500">Overall confidence</p>
+            <p className="text-xs text-gray-100">Overall confidence</p>
             <p className={`text-2xl font-bold font-mono ${confidenceText(overallConfidence)}`}>
               {Math.round(overallConfidence * 100)}%
             </p>
@@ -182,7 +182,7 @@ export default function MitreHeatmap({ incidentId }: Props) {
       </div>
 
       {/* Summary stats */}
-      <div className="flex flex-wrap gap-3 text-xs text-gray-400">
+      <div className="flex flex-wrap gap-3 text-xs text-gray-200">
         <span>
           <span className="text-white font-semibold">{entries.length}</span>{" "}
           technique{entries.length !== 1 ? "s" : ""} detected
@@ -228,7 +228,7 @@ export default function MitreHeatmap({ incidentId }: Props) {
                 return (
                   <div
                     key={td.key}
-                    className="rounded bg-zinc-800/40 border border-zinc-700/30 flex items-center justify-center text-gray-700 text-xs"
+                    className="rounded bg-htb-surface-2/40 border border-htb-border/30 flex items-center justify-center text-gray-700 text-xs"
                     style={{ minHeight: "72px" }}
                   >
                     —
@@ -243,9 +243,9 @@ export default function MitreHeatmap({ incidentId }: Props) {
                       <button
                         key={e.technique_id}
                         onClick={() => setSelected(isSelected ? null : e)}
-                        className={`w-full rounded text-white px-1.5 py-2 text-left transition-all focus:outline-none focus:ring-2 focus:ring-blue-300 focus:ring-offset-1 focus:ring-offset-zinc-950 ${confidenceBg(
+                        className={`w-full rounded text-white px-1.5 py-2 text-left transition-all focus:outline-none focus:ring-2 focus:ring-blue-300 focus:ring-offset-1 focus:ring-offset-htb-bg ${confidenceBg(
                           e.confidence
-                        )} ${isSelected ? "ring-2 ring-white ring-offset-1 ring-offset-zinc-950" : ""}`}
+                        )} ${isSelected ? "ring-2 ring-white ring-offset-1 ring-offset-htb-bg" : ""}`}
                         style={{ minHeight: "72px" }}
                         title={`${e.technique_id} — ${e.technique_name} (${Math.round(e.confidence * 100)}%)`}
                       >
@@ -263,7 +263,7 @@ export default function MitreHeatmap({ incidentId }: Props) {
       </div>
 
       {/* Legend */}
-      <div className="flex flex-wrap gap-4 text-xs text-gray-500">
+      <div className="flex flex-wrap gap-4 text-xs text-gray-100">
         <span className="flex items-center gap-1.5">
           <span className="w-3.5 h-3.5 rounded bg-red-600 inline-block shrink-0" />
           High ≥80%
@@ -277,14 +277,14 @@ export default function MitreHeatmap({ incidentId }: Props) {
           Low &lt;50%
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="w-3.5 h-3.5 rounded bg-zinc-800 border border-zinc-700 inline-block shrink-0" />
+          <span className="w-3.5 h-3.5 rounded bg-htb-surface-2 border border-htb-border inline-block shrink-0" />
           Not detected
         </span>
       </div>
 
       {/* Drill-down detail panel */}
       {selected && (
-        <div className="border border-blue-700 bg-zinc-900 rounded-lg p-5 space-y-4">
+        <div className="border border-htb-green/40 bg-htb-surface rounded-lg p-5 space-y-4">
           {/* Technique header */}
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">
@@ -292,7 +292,7 @@ export default function MitreHeatmap({ incidentId }: Props) {
                 {selected.technique_id}
               </p>
               <p className="text-white font-semibold text-base mt-0.5">{selected.technique_name}</p>
-              <p className="text-gray-500 text-xs mt-0.5 capitalize">
+              <p className="text-gray-100 text-xs mt-0.5 capitalize">
                 {selected.tactic.replace(/-/g, " ")}
               </p>
             </div>
@@ -300,7 +300,7 @@ export default function MitreHeatmap({ incidentId }: Props) {
               <p className={`text-2xl font-bold font-mono ${confidenceText(selected.confidence)}`}>
                 {Math.round(selected.confidence * 100)}%
               </p>
-              <p className="text-xs text-gray-500">confidence</p>
+              <p className="text-xs text-gray-100">confidence</p>
             </div>
           </div>
 
@@ -309,17 +309,17 @@ export default function MitreHeatmap({ incidentId }: Props) {
 
           {/* Detection description */}
           <div>
-            <p className="text-gray-400 text-xs font-semibold uppercase tracking-wider mb-1">Detection</p>
+            <p className="text-gray-200 text-xs font-semibold uppercase tracking-wider mb-1">Detection</p>
             <p className="text-gray-200 text-sm">{selected.description}</p>
           </div>
 
           {/* Rationale from classification agent */}
           {selected.rationale && (
             <div>
-              <p className="text-gray-400 text-xs font-semibold uppercase tracking-wider mb-1">
+              <p className="text-gray-200 text-xs font-semibold uppercase tracking-wider mb-1">
                 Analyst Rationale
               </p>
-              <p className="text-gray-300 text-xs leading-relaxed">{selected.rationale}</p>
+              <p className="text-gray-100 text-xs leading-relaxed">{selected.rationale}</p>
             </div>
           )}
 
@@ -343,15 +343,15 @@ export default function MitreHeatmap({ incidentId }: Props) {
           {/* Sigma rules matched */}
           {selected.sigma_matches && selected.sigma_matches.length > 0 && (
             <div>
-              <p className="text-gray-400 text-xs font-semibold uppercase tracking-wider mb-1.5">
+              <p className="text-gray-200 text-xs font-semibold uppercase tracking-wider mb-1.5">
                 Sigma Rules Matched
               </p>
               <div className="space-y-1">
                 {selected.sigma_matches.map((r) => (
                   <div key={r.rule_id} className="flex items-baseline gap-2 text-xs">
                     <span className="font-mono text-green-400 shrink-0">{r.rule_id}</span>
-                    <span className="text-gray-600">—</span>
-                    <span className="text-gray-300">{r.title}</span>
+                    <span className="text-htb-muted">—</span>
+                    <span className="text-gray-100">{r.title}</span>
                   </div>
                 ))}
               </div>
@@ -359,16 +359,16 @@ export default function MitreHeatmap({ incidentId }: Props) {
           )}
 
           {/* Timestamp footer */}
-          <div className="text-xs text-gray-600 border-t border-gray-800 pt-2">
+          <div className="text-xs text-htb-muted border-t border-gray-800 pt-2">
             First observed:{" "}
-            <span className="text-gray-400 font-mono">{formatTimestamp(selected.timestamp)}</span>
+            <span className="text-gray-200 font-mono">{formatTimestamp(selected.timestamp)}</span>
           </div>
         </div>
       )}
 
       {/* Empty state */}
       {entries.length === 0 && (
-        <p className="text-gray-500 text-sm py-10 text-center">
+        <p className="text-gray-100 text-sm py-10 text-center">
           No MITRE classifications yet. Run the full pipeline from the Dashboard first.
         </p>
       )}
