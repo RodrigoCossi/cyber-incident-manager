@@ -44,6 +44,7 @@ export function usePipelineStatus(correlationId: string | null) {
         setStatus(next);
         if (isTerminal(next) || hasError(next)) stopPolling();
       } catch {
+        stopPolling();
         setStatus((prev) => {
           const runningKey = (Object.keys(prev) as (keyof PipelineStatusMap)[]).find(
             (k) => prev[k] === "running"
@@ -51,7 +52,6 @@ export function usePipelineStatus(correlationId: string | null) {
           if (!runningKey) return prev;
           return { ...prev, [runningKey]: "error" as StageStatus };
         });
-        stopPolling();
       }
     }
 

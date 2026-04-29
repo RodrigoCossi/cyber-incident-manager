@@ -327,14 +327,12 @@ def classify_events(
 @bp.function_name("threat_analysis")
 @bp.route(route="incidents/{id}/classify", methods=["POST"])
 def threat_analysis(req: func.HttpRequest) -> func.HttpResponse:
-    """POST /incidents/{id}/classify — Run MITRE ATT&CK classification on event chain.
-
-    Body may omit 'events'; in that case events are loaded from Blob Storage by
-    resolving the incident's correlation_id from the Cosmos DB graph (S2-B1).
-    After classification the result is written back to the graph so downstream
-    agents can retrieve it via GET without re-running the LLM pipeline.
-    """
-    incident_id = req.route_params.get("id", "unknown")
+    """POST /incidents/{id}/classify — Run MITRE ATT&CK classification on event chain."""
+    from shared.validation import validate_incident_id
+    err = validate_incident_id(req.route_params.get("id"))
+    if err:
+        return err
+    incident_id = req.route_params.get("id")
 
     try:
         body = req.get_json()
