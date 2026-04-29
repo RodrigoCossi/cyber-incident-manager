@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Routes, Route, NavLink } from "react-router-dom";
 import Dashboard from "./components/Dashboard/Dashboard";
 import Timeline from "./components/Timeline/Timeline";
@@ -8,32 +8,69 @@ import ContainmentPanel from "./components/ContainmentPanel/ContainmentPanel";
 import ReportDownload from "./components/ReportDownload/ReportDownload";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { usePipelineStatus } from "./hooks/usePipelineStatus";
+import {
+  getTimeline,
+  getNarrative,
+  getClassification,
+  getContainmentPlan,
+} from "./api/client";
 
 const STORAGE_KEY = "cyberim_active_incident_id";
-const CORRELATION_KEY = "cyberim_active_correlation_id";
 const FALLBACK_INCIDENT_ID = "INC-DEMO-001";
 
 export default function App() {
+  // Keep the last viewed incident id so direct nav links survive a refresh.
   const [activeIncidentId, setActiveIncidentId] = useState<string>(
     () => localStorage.getItem(STORAGE_KEY) ?? FALLBACK_INCIDENT_ID
   );
 
-  // Lifted to App so pipeline polling survives tab navigation. The backend
-  // /orchestrate call is fire-and-forget, but we still need to keep polling
-  // status while the user is on Timeline / MITRE / etc.
-  const [activeCorrelationId, setActiveCorrelationId] = useState<string | null>(
-    () => localStorage.getItem(CORRELATION_KEY)
-  );
+  // Pipeline state is intentionally NOT restored from localStorage — a stale
+  // correlation_id from a previous session would cause the backend to report
+  // "all stages done" the moment the app loads, which is misleading. The
+  // pipeline only runs after the user uploads logs or clicks the demo button.
+  const [activeCorrelationId, setActiveCorrelationId] = useState<string | null>(null);
   const pipelineStatus = usePipelineStatus(activeCorrelationId);
+  const classifyPrefetchedRef = useRef<string | null>(null);
+  const narratePrefetchedRef = useRef<string | null>(null);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, activeIncidentId);
   }, [activeIncidentId]);
 
+  // Split prefetch into two waves based on actual data dependencies:
+  //
+  //   Wave 1 — after classify:done  → Timeline, Heatmap, Containment
+  //     All three only need the MITRE classification written by the classify
+  //     step. They do NOT need the narrative, so there's no reason to wait.
+  //     Containment fires its GPT-4o call here and caches the result, so the
+  //     tab is instant by the time narrate finishes.
+  //
+  //   Wave 2 — after narrate:done   → Narrative (Report tab)
+  //     The narrative is only written during the narrate step.
+  const isClassifyDone = pipelineStatus.classify === "done";
+  const isNarrateDone  = pipelineStatus.narrate  === "done";
+
   useEffect(() => {
-    if (activeCorrelationId) localStorage.setItem(CORRELATION_KEY, activeCorrelationId);
-    else localStorage.removeItem(CORRELATION_KEY);
-  }, [activeCorrelationId]);
+    if (!isClassifyDone || classifyPrefetchedRef.current === activeIncidentId) return;
+    classifyPrefetchedRef.current = activeIncidentId;
+    const id = activeIncidentId;
+    Promise.allSettled([
+      getTimeline(id),
+      getClassification(id),
+      getContainmentPlan(id),
+    ]).then(() => {
+      console.debug("[prefetch wave-1] timeline + classification + containment cached for", id);
+    });
+  }, [isClassifyDone, activeIncidentId]);
+
+  useEffect(() => {
+    if (!isNarrateDone || narratePrefetchedRef.current === activeIncidentId) return;
+    narratePrefetchedRef.current = activeIncidentId;
+    const id = activeIncidentId;
+    getNarrative(id).then(() => {
+      console.debug("[prefetch wave-2] narrative cached for", id);
+    }).catch(() => {/* each page handles its own error state */});
+  }, [isNarrateDone, activeIncidentId]);
 
   const isPipelineRunning = Object.values(pipelineStatus).some((s) => s === "running");
 

@@ -78,13 +78,19 @@ class GraphClient:
             return None
 
     def _submit(self, query: str) -> list[Any]:
-        """Submit a Gremlin query string and return all results."""
+        """Submit a Gremlin query string and return all results.
+
+        A 30-second timeout is applied to both the connection future and the
+        result-set future so a slow/throttled Cosmos DB endpoint never blocks
+        the pipeline indefinitely.
+        """
         client = self._get_client()
         if client is None:
             return []
         try:
             callback = client.submitAsync(query)
-            return callback.result().all().result()
+            result_set = callback.result(timeout=30.0)
+            return result_set.all().result(timeout=30.0)
         except Exception as exc:
             logger.warning("Gremlin query failed: %s | query: %.300s", exc, query)
             return []
@@ -354,15 +360,27 @@ class GraphClient:
 
 
     def get_correlation_id(self, incident_id: str) -> str | None:
-        """Return the correlation_id stored on any vertex tagged with incident_id.
+        """Return the correlation_id for an incident.
 
-        Used by the timeline handler to map incident_id → correlation_id so it
-        can load raw UEM events from Blob Storage via read_batch(correlation_id).
-        Returns None if no vertex with that incident_id is found.
+        Fast path: look up the dedicated IncidentIndex vertex written by the
+        correlate step.  This is an O(1) point-read and avoids a potentially
+        expensive partition scan over entity vertices.
+
+        Legacy fallback: scan entity vertices for 'correlation_id' (supports
+        incidents processed before the IncidentIndex vertex was introduced).
         """
-        eid = _esc(incident_id)
-        query = f"g.V().has('incident_id','{eid}').values('correlation_id').limit(1)"
-        results = self._submit(query)
+        # Fast path — dedicated index vertex
+        vertex_id = f"incident-index-{incident_id}"
+        eid = _esc(vertex_id)
+        results = self._submit(f"g.V('{eid}').values('correlation_id')")
+        if results:
+            return str(results[0])
+
+        # Legacy fallback — scan entity vertices
+        eid2 = _esc(incident_id)
+        results = self._submit(
+            f"g.V().has('incident_id','{eid2}').values('correlation_id').limit(1)"
+        )
         return str(results[0]) if results else None
 
     def close(self) -> None:

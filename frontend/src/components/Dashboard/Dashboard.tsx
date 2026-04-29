@@ -47,6 +47,8 @@ export default function Dashboard({
   const fileInputRef = useRef<HTMLInputElement>(null);
   // Idempotency guard: prevents StrictMode double-mount from firing the pipeline twice.
   const submittedRef = useRef(false);
+  // Lets us abort the in-flight POST /orchestrate request when the user cancels.
+  const orchestrateAbortRef = useRef<AbortController | null>(null);
 
   async function submitEvents(events: unknown[], sourceSystem: string) {
     if (submittedRef.current) return;
@@ -63,9 +65,11 @@ export default function Dashboard({
       onIncidentReady(incidentId);
 
       // Fire-and-forget: start the analysis pipeline. Status polling handles progress display.
-      orchestrate(result.correlation_id).catch((err) => {
-        setError(`Pipeline failed to start: ${String(err)}`);
-      });
+      // Do NOT .catch() here — orchestrate() is a true fire-and-forget; errors surface
+      // via the status polling as an "error" stage, not as a banner on this page.
+      const controller = new AbortController();
+      orchestrateAbortRef.current = controller;
+      orchestrate(result.correlation_id, controller.signal);
     } catch (err) {
       setError(String(err));
     } finally {
@@ -93,6 +97,12 @@ export default function Dashboard({
   }
 
   function handleReset() {
+    // Abort the in-flight orchestrate request (best-effort — backend may keep
+    // running until its own timeout; no server-side cancel endpoint exists).
+    orchestrateAbortRef.current?.abort();
+    orchestrateAbortRef.current = null;
+    submittedRef.current = false;
+    setSubmitting(false);
     setCorrelationId(null);
     setError(null);
   }
@@ -101,6 +111,19 @@ export default function Dashboard({
   const isDone = pipelineStatus.narrate === "done";
   const hasError = Object.values(pipelineStatus).some((s) => s === "error");
   const isIdle = pipelineStatus === INITIAL_STATUS || Object.values(pipelineStatus).every((s) => s === "idle");
+
+  // Show ingest=running from the moment the user submits until the polled
+  // status reports something other than "idle" for that stage. Without this,
+  // the ingest row flickers idle→done because the upload/POST /ingest finishes
+  // before the first GET /ingest/status poll returns.
+  const ingestPendingPoll = !!correlationId && pipelineStatus.ingest === "idle";
+  const showIngestRunning = submitting || ingestPendingPoll;
+  const displayStatus: PipelineStatusMap = showIngestRunning
+    ? { ...pipelineStatus, ingest: "running" }
+    : pipelineStatus;
+  // "In progress" = either pre-correlation_id submit phase, or the polling
+  // hook reports any stage as running, or we still have an unfinished run.
+  const inProgress = submitting || isRunning || (!!correlationId && !isDone && !hasError);
 
   return (
     <div className="max-w-2xl space-y-6">
@@ -113,7 +136,7 @@ export default function Dashboard({
           ref={fileInputRef}
           type="file"
           accept=".json"
-          disabled={submitting || isRunning}
+          disabled={inProgress}
           onChange={handleFileUpload}
           className="text-sm text-gray-100 file:mr-3 file:py-1.5 file:px-3 file:rounded file:border-0 file:bg-htb-green file:text-htb-bg file:font-semibold hover:file:bg-[#B6FF1F] file:cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
         />
@@ -128,24 +151,28 @@ export default function Dashboard({
         <div className="flex gap-3 items-center flex-wrap">
           <button
             onClick={handleLoadDemo}
-            disabled={submitting || isRunning}
+            disabled={inProgress}
             className="htb-btn-primary disabled:opacity-40 focus:outline-none focus:ring-2 focus:ring-htb-green focus:ring-offset-1 focus:ring-offset-htb-bg"
           >
-            {submitting ? (
+            {inProgress ? (
               <>
                 <span className="animate-spin inline-block w-3 h-3 border border-htb-bg border-t-transparent rounded-full" />
-                Loading…
+                Running…
               </>
             ) : (
               <>▶ RDP Lateral Movement (demo)</>
             )}
           </button>
-          {correlationId && !isIdle && (
+          {(inProgress || (correlationId && !isIdle)) && (
             <button
               onClick={handleReset}
-              className="htb-btn-ghost focus:outline-none focus:ring-2 focus:ring-htb-green focus:ring-offset-1 focus:ring-offset-htb-bg"
+              className={
+                inProgress
+                  ? "px-3 py-1.5 rounded text-xs font-semibold uppercase tracking-wider bg-red-900/40 text-red-300 border border-red-700 hover:bg-red-900/70 hover:text-red-100 transition-colors focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-1 focus:ring-offset-htb-bg"
+                  : "htb-btn-ghost focus:outline-none focus:ring-2 focus:ring-htb-green focus:ring-offset-1 focus:ring-offset-htb-bg"
+              }
             >
-              Reset
+              {inProgress ? "Cancel" : "Reset"}
             </button>
           )}
         </div>
@@ -168,7 +195,7 @@ export default function Dashboard({
 
         <ol className="space-y-2">
           {STAGES.map((stage, i) => {
-            const s = pipelineStatus[stage];
+            const s = displayStatus[stage];
             return (
               <li key={stage} className="flex items-center gap-3 text-sm">
                 <span className={`w-4 text-center ${STATUS_CLASS[s]}`}>{STEP_ICON[s]}</span>
