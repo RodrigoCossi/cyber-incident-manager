@@ -68,6 +68,12 @@ $swaDeployToken  = Get-KvSecretOrEmpty -VaultName $kvName -SecretName "SWA-DEPLO
 $adxClientId     = Get-KvSecretOrEmpty -VaultName $kvName -SecretName "ADX-CLIENT-ID"
 $adxClientSecret = Get-KvSecretOrEmpty -VaultName $kvName -SecretName "ADX-CLIENT-SECRET"
 
+# Optional: AI Foundry agent IDs (populated once agents are deployed)
+$foundryThreatId    = Get-KvSecretOrEmpty -VaultName $kvName -SecretName "AI-FOUNDRY-AGENT-THREAT-ANALYSIS-ID"
+$foundryNarrativeId = Get-KvSecretOrEmpty -VaultName $kvName -SecretName "AI-FOUNDRY-AGENT-NARRATIVE-ID"
+$foundryIrAsstId    = Get-KvSecretOrEmpty -VaultName $kvName -SecretName "AI-FOUNDRY-AGENT-IR-ASSISTANT-ID"
+$foundryOrchId      = Get-KvSecretOrEmpty -VaultName $kvName -SecretName "AI-FOUNDRY-AGENT-ORCHESTRATOR-ID"
+
 # Pull endpoints from resources
 Write-Host "  Fetching resource endpoints..." -ForegroundColor Gray
 $openAiEndpoint  = Invoke-Az cognitiveservices account show --name $openAiName --resource-group $ResourceGroup --query "properties.endpoint" -o tsv
@@ -102,11 +108,15 @@ $settings = @{
         AZURE_OPENAI_DEPLOYMENT_EMBEDDING = "text-embedding-ada-002"
         AZURE_OPENAI_API_VERSION          = "2024-02-01"
 
-        AI_FOUNDRY_PROJECT_ENDPOINT           = ""
-        AI_FOUNDRY_AGENT_THREAT_ANALYSIS_ID   = ""
-        AI_FOUNDRY_AGENT_NARRATIVE_ID         = ""
-        AI_FOUNDRY_AGENT_IR_ASSISTANT_ID      = ""
-        AI_FOUNDRY_AGENT_ORCHESTRATOR_ID      = ""
+        AI_FOUNDRY_PROJECT_CONNECTION_STRING  = if ($foundryThreatId) {
+            # Format: <endpoint>;<subscription_id>;<resource_group>/<project_name>
+            $sub = Invoke-Az account show --query "id" -o tsv
+            "https://eastus2.api.azureml.ms;$sub;$ResourceGroup;$prefix-ai-proj-$Env"
+        } else { "" }
+        AI_FOUNDRY_AGENT_THREAT_ANALYSIS_ID   = $foundryThreatId
+        AI_FOUNDRY_AGENT_NARRATIVE_ID         = $foundryNarrativeId
+        AI_FOUNDRY_AGENT_IR_ASSISTANT_ID      = $foundryIrAsstId
+        AI_FOUNDRY_AGENT_ORCHESTRATOR_ID      = $foundryOrchId
 
         COSMOS_ENDPOINT                   = $cosmosEndpoint
         COSMOS_KEY                        = $cosmosKey
