@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { NavLink } from "react-router-dom";
 import { ingestLogs, orchestrate } from "../../api/client";
-import { usePipelineStatus, INITIAL_STATUS } from "../../hooks/usePipelineStatus";
+import { INITIAL_STATUS, PipelineStatusMap } from "../../hooks/usePipelineStatus";
 import demoEvents from "../../mock/demo-events.json";
 
 const STAGES = ["ingest", "correlate", "classify", "narrate"] as const;
@@ -29,15 +29,22 @@ const STEP_ICON: Record<string, string> = {
 
 interface DashboardProps {
   onIncidentReady: (incidentId: string) => void;
+  // Lifted from App so the pipeline keeps polling when the user navigates
+  // to other tabs while a run is in progress.
+  correlationId: string | null;
+  setCorrelationId: (id: string | null) => void;
+  pipelineStatus: PipelineStatusMap;
 }
 
-export default function Dashboard({ onIncidentReady }: DashboardProps) {
-  const [correlationId, setCorrelationId] = useState<string | null>(null);
+export default function Dashboard({
+  onIncidentReady,
+  correlationId,
+  setCorrelationId,
+  pipelineStatus,
+}: DashboardProps) {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
-
-  const pipelineStatus = usePipelineStatus(correlationId);
 
   async function submitEvents(events: unknown[], sourceSystem: string) {
     setError(null);

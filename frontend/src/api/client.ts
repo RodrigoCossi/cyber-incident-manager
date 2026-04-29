@@ -5,27 +5,87 @@
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "";
 const USE_MOCK = import.meta.env.VITE_USE_MOCK === "true";
 
+// Hard timeout for any single backend request. Prevents the UI from hanging
+// forever when the Functions host is cold-starting or a Cosmos query stalls.
+// Containment generation runs GPT-4o synchronously on the first GET, which on
+// a cold Functions host can take 20-40 s — keep this generous.
+const REQUEST_TIMEOUT_MS = 60_000;
+
+// In-memory cache of successful GET responses, keyed by full request path.
+// Tab navigation (Timeline → MITRE → Timeline) becomes instant instead of
+// re-running expensive Cosmos Gremlin queries on every mount.
+const _getCache = new Map<string, unknown>();
+
+/** Drop cached GETs for a specific incident. Call this when a new pipeline
+ *  run produces fresh data so stale results aren't shown. */
+export function invalidateIncidentCache(incidentId: string): void {
+  for (const key of Array.from(_getCache.keys())) {
+    if (key.includes(`/incidents/${incidentId}/`)) _getCache.delete(key);
+  }
+}
+
+export class ApiError extends Error {
+  constructor(public status: number, public path: string, message: string) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
 async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${BASE_URL}${path}`, {
-    headers: { "Content-Type": "application/json" },
-    ...init,
-  });
-  if (!res.ok) throw new Error(`API error ${res.status}: ${path}`);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  let res: Response;
+  try {
+    res = await fetch(`${BASE_URL}${path}`, {
+      headers: { "Content-Type": "application/json" },
+      signal: controller.signal,
+      ...init,
+    });
+  } catch (err) {
+    if ((err as Error).name === "AbortError") {
+      throw new ApiError(0, path, `Request timed out after ${REQUEST_TIMEOUT_MS / 1000}s`);
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+
+  if (!res.ok) {
+    // Try to surface the backend error body so callers can show useful messages.
+    let detail = "";
+    try {
+      const body = await res.text();
+      const parsed = body ? JSON.parse(body) : null;
+      detail = parsed?.error ?? body ?? "";
+    } catch {
+      /* ignore body parse failures */
+    }
+    throw new ApiError(res.status, path, `API ${res.status} ${path}${detail ? ` — ${detail}` : ""}`);
+  }
   const contentType = res.headers.get("Content-Type") ?? "";
   if (!contentType.includes("application/json")) {
-    throw new Error(`Non-JSON response (${contentType}) from ${path}`);
+    throw new ApiError(res.status, path, `Non-JSON response (${contentType}) from ${path}`);
   }
   return res.json() as Promise<T>;
+}
+
+interface MockFallbackOptions extends RequestInit {
+  /** Cache successful real-API responses for this path (only valid for GETs). */
+  useCache?: boolean;
 }
 
 async function withMockFallback<T>(
   path: string,
   loadMock: () => Promise<T> | T,
-  init?: RequestInit
+  init?: MockFallbackOptions
 ): Promise<T> {
   if (USE_MOCK) return loadMock();
-  // When USE_MOCK=false, use real API and let errors propagate to the caller
-  return apiFetch<T>(path, init);
+  const { useCache, ...fetchInit } = init ?? {};
+  const cacheable = useCache === true && (!fetchInit.method || fetchInit.method === "GET");
+  if (cacheable && _getCache.has(path)) return _getCache.get(path) as T;
+  const data = await apiFetch<T>(path, fetchInit);
+  if (cacheable) _getCache.set(path, data);
+  return data;
 }
 
 // --- Ingest ---
@@ -36,6 +96,8 @@ export interface IngestRequest {
 }
 
 export async function ingestLogs(req: IngestRequest): Promise<{ correlation_id: string; events_received: number; events_normalized: number }> {
+  // A new ingest invalidates *all* cached incident GETs — old data is stale.
+  _getCache.clear();
   return withMockFallback(
     "/ingest",
     () => {
@@ -116,19 +178,27 @@ export async function orchestrate(correlationId: string): Promise<OrchestrateRes
 // --- Timeline ---
 
 export async function getTimeline(incidentId: string): Promise<TimelineEvent[]> {
-  return withMockFallback(`/incidents/${incidentId}/timeline`, async () => {
-    const mod = await import("../../mock/timeline.json");
-    return mod.default as unknown as TimelineEvent[];
-  });
+  return withMockFallback(
+    `/incidents/${incidentId}/timeline`,
+    async () => {
+      const mod = await import("../../mock/timeline.json");
+      return mod.default as unknown as TimelineEvent[];
+    },
+    { useCache: true }
+  );
 }
 
 // --- Narrative ---
 
 export async function getNarrative(incidentId: string): Promise<NarrativeResponse> {
-  return withMockFallback(`/incidents/${incidentId}/narrative`, async () => {
-    const mod = await import("../../mock/narrative.json");
-    return mod.default as NarrativeResponse;
-  });
+  return withMockFallback(
+    `/incidents/${incidentId}/narrative`,
+    async () => {
+      const mod = await import("../../mock/narrative.json");
+      return mod.default as NarrativeResponse;
+    },
+    { useCache: true }
+  );
 }
 
 // --- IR Assistant chat ---
@@ -260,10 +330,14 @@ export async function sendChatMessage(
 // --- Containment ---
 
 export async function getContainmentPlan(incidentId: string): Promise<ContainmentPlan> {
-  return withMockFallback(`/incidents/${incidentId}/containment`, async () => {
-    const mod = await import("../../mock/containment.json");
-    return mod.default as ContainmentPlan;
-  });
+  return withMockFallback(
+    `/incidents/${incidentId}/containment`,
+    async () => {
+      const mod = await import("../../mock/containment.json");
+      return mod.default as ContainmentPlan;
+    },
+    { useCache: true }
+  );
 }
 
 export async function patchContainmentAction(
@@ -271,6 +345,8 @@ export async function patchContainmentAction(
   actionId: string,
   decision: "approved" | "rejected"
 ): Promise<{ action_id: string; decision: string }> {
+  // Mutating the plan invalidates the cached GET for this incident.
+  _getCache.delete(`/incidents/${incidentId}/containment`);
   return withMockFallback(
     `/incidents/${incidentId}/containment`,
     () => ({ action_id: actionId, decision }),
@@ -284,10 +360,14 @@ export async function patchContainmentAction(
 // --- Classification ---
 
 export async function getClassification(incidentId: string): Promise<MitreClassificationOutput> {
-  return withMockFallback(`/incidents/${incidentId}/classify`, async () => {
-    const mod = await import("../../mock/classification.json");
-    return mod.default as unknown as MitreClassificationOutput;
-  });
+  return withMockFallback(
+    `/incidents/${incidentId}/classify`,
+    async () => {
+      const mod = await import("../../mock/classification.json");
+      return mod.default as unknown as MitreClassificationOutput;
+    },
+    { useCache: true }
+  );
 }
 
 // --- Report ---
