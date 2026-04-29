@@ -5,6 +5,16 @@
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "";
 const USE_MOCK = import.meta.env.VITE_USE_MOCK === "true";
 
+// --- Mock scenario selector ---
+// Tracks which demo scenario is active so mock loaders return the right fixture files.
+// Only relevant when USE_MOCK=true; ignored in production (backend is scenario-aware via incidentId).
+type MockScenario = "rdp" | "phishing";
+let _mockActiveScenario: MockScenario = "rdp";
+
+export function setMockScenario(scenario: MockScenario): void {
+  _mockActiveScenario = scenario;
+}
+
 async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${BASE_URL}${path}`, {
     headers: { "Content-Type": "application/json" },
@@ -117,6 +127,10 @@ export async function orchestrate(correlationId: string): Promise<OrchestrateRes
 
 export async function getTimeline(incidentId: string): Promise<TimelineEvent[]> {
   return withMockFallback(`/incidents/${incidentId}/timeline`, async () => {
+    if (_mockActiveScenario === "phishing") {
+      const mod = await import("../../mock/phishing-timeline.json");
+      return mod.default as unknown as TimelineEvent[];
+    }
     const mod = await import("../../mock/timeline.json");
     return mod.default as unknown as TimelineEvent[];
   });
@@ -126,6 +140,10 @@ export async function getTimeline(incidentId: string): Promise<TimelineEvent[]> 
 
 export async function getNarrative(incidentId: string): Promise<NarrativeResponse> {
   return withMockFallback(`/incidents/${incidentId}/narrative`, async () => {
+    if (_mockActiveScenario === "phishing") {
+      const mod = await import("../../mock/phishing-narrative.json");
+      return mod.default as NarrativeResponse;
+    }
     const mod = await import("../../mock/narrative.json");
     return mod.default as NarrativeResponse;
   });
@@ -141,6 +159,102 @@ export interface ConversationTurn {
 function _mockChatResponse(message: string): ChatResponse {
   const q = message.toLowerCase();
 
+  // ── Phishing scenario responses ──────────────────────────────────────────
+  if (_mockActiveScenario === "phishing") {
+    if (q.includes("account") || q.includes("compromise") || q.includes("credential") || q.includes("user")) {
+      return {
+        incident_id: "INC-DEMO002",
+        message,
+        answer:
+          "**One user account was directly involved in this incident:**\n\n" +
+          "- **john.smith@acme.local** — The spearphishing email was addressed to this user (phish-001). Their credentials were used to access the Finance share (phish-004). The macro executed under their session context, meaning the stage2 payload ran with their user privileges.\n\n" +
+          "There is no confirmed credential theft via LSASS or similar technique in this chain, but the stage2 payload (updater.exe) may have harvested credentials — sandbox analysis is pending.\n\n" +
+          "Confidence: **confirmed** involvement of john.smith (0.93).",
+        citations: [
+          { event_id: "phish-001", description: "Spearphishing attachment opened by john.smith@acme.local" },
+          { event_id: "phish-004", description: "Finance share accessed using john.smith credentials" },
+        ],
+        confidence: 0.91,
+      };
+    }
+
+    if (q.includes("attack path") || q.includes("kill chain") || q.includes("initial access")) {
+      return {
+        incident_id: "INC-DEMO002",
+        message,
+        answer:
+          "**Full attack path (MITRE ATT&CK chain):**\n\n" +
+          "1. **Initial Access** — `john.smith` opened `Q2-Budget-Review.docm` from spearphishing domain [phish-001] — *T1566.001: Spearphishing Attachment* (0.93)\n" +
+          "2. **Execution** — `WINWORD.EXE` spawned `cmd.exe → powershell.exe`, downloading stager from 185.243.96.12 [phish-002] — *T1204.002: Malicious File* (0.96)\n" +
+          "3. **Persistence** — Scheduled task `WindowsUpdate` created to run `updater.exe` at ONLOGON [phish-003] — *T1053.005: Scheduled Task/Job* (0.88)\n" +
+          "4. **Discovery** — Finance share `\\\\SRV-FILES-01\\Finance` enumerated [phish-004] — *T1083: File and Directory Discovery* (0.79)\n" +
+          "5. **Exfiltration** — 127 MB HTTPS upload to typosquatted OneDrive domain [phish-005] — *T1567.002: Exfiltration to Cloud Storage* (0.82)\n\n" +
+          "Total chain duration: **~12 minutes** (13:04 – 13:16 UTC).",
+        citations: [
+          { event_id: "phish-001", description: "Spearphishing attachment opened" },
+          { event_id: "phish-002", description: "WINWORD.EXE macro spawned PowerShell stager" },
+          { event_id: "phish-003", description: "Scheduled task WindowsUpdate created for persistence" },
+          { event_id: "phish-004", description: "Finance share enumeration on SRV-FILES-01" },
+          { event_id: "phish-005", description: "127 MB HTTPS exfiltration to typosquatted OneDrive domain" },
+        ],
+        confidence: 0.876,
+      };
+    }
+
+    if (q.includes("persistence") || q.includes("scheduled") || q.includes("task") || q.includes("updater")) {
+      return {
+        incident_id: "INC-DEMO002",
+        message,
+        answer:
+          "**Persistence mechanism (T1053.005 — Scheduled Task/Job):**\n\n" +
+          "Event [phish-003] records creation of a scheduled task named `WindowsUpdate` via schtasks, pointing to `C:\\\\Users\\\\Public\\\\updater.exe` with an `ONLOGON` trigger.\n\n" +
+          "**Why this is suspicious:**\n" +
+          "- The task name `WindowsUpdate` mimics a legitimate Windows maintenance task to evade casual inspection\n" +
+          "- `C:\\\\Users\\\\Public\\\\` is world-writable — a common attacker staging directory\n" +
+          "- The ONLOGON trigger ensures the payload survives reboots and re-executes whenever any user logs in\n" +
+          "- Sigma rule `SCHTASK-SUSPICIOUS-PATH` matched on the task executable path\n\n" +
+          "**Recommended action:** Delete the task and submit `updater.exe` to sandbox analysis before re-imaging.",
+        citations: [
+          { event_id: "phish-003", description: "Scheduled task WindowsUpdate created — ONLOGON trigger, C:\\Users\\Public\\updater.exe" },
+        ],
+        confidence: 0.88,
+      };
+    }
+
+    if (q.includes("evidence") || q.includes("missing") || q.includes("exfil") || q.includes("onedrive")) {
+      return {
+        incident_id: "INC-DEMO002",
+        message,
+        answer:
+          "**Missing evidence for the exfiltration step (T1567.002 — confidence: 0.82):**\n\n" +
+          "- **No DLP alert** — No Data Loss Prevention policy matched the upload; the content type and data sensitivity of the 127 MB payload are unknown\n" +
+          "- **No process telemetry** — The firewall captured the outbound flow from WS-117, but there is no endpoint process record showing which process opened the HTTPS connection to 91.195.240.117\n" +
+          "- **No staging artefacts observed** — There is a 4m38s gap between Finance share access and exfiltration; archiving or compression activity may have occurred outside sensor coverage\n\n" +
+          "**To raise confidence**, collect: endpoint process telemetry from WS-117 for the 13:11–13:16 window, forensic review of temp/staging directories on WS-117, and DLP logs from the email gateway.",
+        citations: [
+          { event_id: "phish-005", description: "127 MB HTTPS upload to sharepoint-acme-files.onedrive-storage.net" },
+          { event_id: "phish-004", description: "Finance share access 4 min before exfil" },
+        ],
+        confidence: 0.82,
+      };
+    }
+
+    return {
+      incident_id: "INC-DEMO002",
+      message,
+      answer:
+        "Based on the incident graph, this incident involved a **5-stage phishing attack chain** spanning ~12 minutes, delivered to `john.smith@acme.local` on `WS-117` via a macro-enabled Word document.\n\n" +
+        "Try asking:\n" +
+        "- *What accounts were compromised?*\n" +
+        "- *Show the attack path from initial access to exfiltration*\n" +
+        "- *What evidence is missing for the exfiltration step?*\n" +
+        "- *How did the attacker establish persistence?*",
+      citations: [],
+      confidence: 0.6,
+    };
+  }
+
+  // ── RDP scenario responses ────────────────────────────────────────────────
   if (q.includes("account") || q.includes("compromise") || q.includes("credential")) {
     return {
       incident_id: "INC-DEMO-001",
@@ -261,6 +375,10 @@ export async function sendChatMessage(
 
 export async function getContainmentPlan(incidentId: string): Promise<ContainmentPlan> {
   return withMockFallback(`/incidents/${incidentId}/containment`, async () => {
+    if (_mockActiveScenario === "phishing") {
+      const mod = await import("../../mock/phishing-containment.json");
+      return mod.default as ContainmentPlan;
+    }
     const mod = await import("../../mock/containment.json");
     return mod.default as ContainmentPlan;
   });
@@ -285,6 +403,10 @@ export async function patchContainmentAction(
 
 export async function getClassification(incidentId: string): Promise<MitreClassificationOutput> {
   return withMockFallback(`/incidents/${incidentId}/classify`, async () => {
+    if (_mockActiveScenario === "phishing") {
+      const mod = await import("../../mock/phishing-classification.json");
+      return mod.default as unknown as MitreClassificationOutput;
+    }
     const mod = await import("../../mock/classification.json");
     return mod.default as unknown as MitreClassificationOutput;
   });

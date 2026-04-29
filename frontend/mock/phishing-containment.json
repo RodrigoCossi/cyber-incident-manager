@@ -1,0 +1,56 @@
+{
+  "incident_id": "INC-DEMO002",
+  "generated_at": "2025-04-22T13:23:00Z",
+  "actions": [
+    {
+      "action_id": "act-p01",
+      "action_type": "block_ip",
+      "priority": "critical",
+      "target": "91.195.240.117 / sharepoint-acme-files.onedrive-storage.net",
+      "rationale": "Active exfiltration destination observed in phish-005. Blocking severs the exfil channel and prevents any resumed or follow-up data transfer to this C2 endpoint.",
+      "estimated_impact": "No legitimate business traffic to this IP or domain identified. Zero operational impact expected.",
+      "rollback_procedure": "Remove firewall ACL entry for 91.195.240.117 and remove domain from proxy block-list after forensic confirmation that no further attacker infrastructure uses this IP.",
+      "status": "pending"
+    },
+    {
+      "action_id": "act-p02",
+      "action_type": "block_ip",
+      "priority": "critical",
+      "target": "185.243.96.12 (C2 stager server)",
+      "rationale": "PowerShell stager downloaded stage2.ps1 from this IP in phish-002. Blocking prevents re-download or callback from any other infected hosts that may have received the same phishing email.",
+      "estimated_impact": "No legitimate corporate traffic to this IP. Blocking is immediately effective with no business impact.",
+      "rollback_procedure": "Remove firewall ACL entry after threat intelligence confirms the IP is no longer active C2 infrastructure.",
+      "status": "pending"
+    },
+    {
+      "action_id": "act-p03",
+      "action_type": "isolate_host",
+      "priority": "critical",
+      "target": "WS-117",
+      "rationale": "Initial access point (phish-001), macro execution host (phish-002), persistence installation host (phish-003), and exfiltration source (phish-005). Must be isolated before the updater.exe payload can perform further actions or beacon out.",
+      "estimated_impact": "john.smith@acme.local loses workstation access. Provide temporary device or remote access while investigation proceeds.",
+      "rollback_procedure": "Remove network isolation from WS-117 in EDR console only after full forensic triage, malware removal, and re-imaging.",
+      "status": "pending"
+    },
+    {
+      "action_id": "act-p04",
+      "action_type": "reset_credentials",
+      "priority": "high",
+      "target": "john.smith@acme.local",
+      "rationale": "Account used to access Finance share (phish-004). The stage2 payload may have harvested credentials — reset limits lateral movement risk even if credential extraction is unconfirmed.",
+      "estimated_impact": "User must re-authenticate on all devices. Notify user and Service Desk before reset to avoid disruption.",
+      "rollback_procedure": "Not reversible — provide new password via secure out-of-band channel.",
+      "status": "pending"
+    },
+    {
+      "action_id": "act-p05",
+      "action_type": "adjust_conditional_access",
+      "priority": "medium",
+      "target": "Office macro execution policy — all users",
+      "rationale": "The entire attack chain was initiated by a macro-enabled document. Enforcing Attack Surface Reduction rule 'Block Office applications from creating child processes' or disabling macros for internet-sourced files would prevent recurrence of T1204.002.",
+      "estimated_impact": "Users relying on macros in externally received .docm/.xlsm files will be blocked. Finance and Operations teams should be consulted before full rollout.",
+      "rollback_procedure": "Revert Attack Surface Reduction rule or Group Policy macro setting to previous state via GPO console.",
+      "status": "pending"
+    }
+  ]
+}
