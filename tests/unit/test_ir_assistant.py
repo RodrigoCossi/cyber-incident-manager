@@ -249,25 +249,25 @@ class TestIRAssistantRequestValidation:
         req = _make_request(incident_id=None, body={"message": "Hi"})
         resp = ir_assistant(req)
         assert resp.status_code == 400
-        assert "incident id" in json.loads(resp.get_body())["error"]
+        assert "incident_id" in json.loads(resp.get_body())["error"]
 
     def test_invalid_json_body_returns_400(self):
         from backend.ir_assistant.handler import ir_assistant
-        req = _make_request("INC-001", body=ValueError("bad json"))
+        req = _make_request("INC-A1B2C3D4", body=ValueError("bad json"))
         resp = ir_assistant(req)
         assert resp.status_code == 400
         assert "JSON" in json.loads(resp.get_body())["error"]
 
     def test_missing_message_returns_400(self):
         from backend.ir_assistant.handler import ir_assistant
-        req = _make_request("INC-001", body={})
+        req = _make_request("INC-A1B2C3D4", body={})
         resp = ir_assistant(req)
         assert resp.status_code == 400
         assert "message" in json.loads(resp.get_body())["error"]
 
     def test_blank_message_returns_400(self):
         from backend.ir_assistant.handler import ir_assistant
-        req = _make_request("INC-001", body={"message": "   "})
+        req = _make_request("INC-A1B2C3D4", body={"message": "   "})
         resp = ir_assistant(req)
         assert resp.status_code == 400
         assert "message" in json.loads(resp.get_body())["error"]
