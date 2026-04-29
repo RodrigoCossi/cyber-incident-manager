@@ -14,7 +14,7 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 const STATUS_CLASS: Record<string, string> = {
-  idle: "text-gray-500",
+  idle: "text-gray-100",
   running: "text-yellow-400 animate-pulse",
   done: "text-green-400",
   error: "text-red-400",
@@ -92,56 +92,63 @@ export default function Dashboard({ onIncidentReady }: DashboardProps) {
 
   return (
     <div className="max-w-2xl space-y-6">
-      <h1 className="text-2xl font-bold text-blue-400">Dashboard</h1>
+      <h1 className="text-2xl font-bold htb-accent uppercase tracking-wider">Dashboard</h1>
 
       {/* Log upload */}
-      <section className="border border-gray-700 rounded p-4 space-y-3">
-        <h2 className="font-semibold text-gray-300">Upload log file</h2>
+      <section className="border border-htb-border rounded p-4 space-y-3">
+        <h2 className="font-semibold text-gray-100">Upload log file</h2>
         <input
           ref={fileInputRef}
           type="file"
           accept=".json"
           disabled={submitting || isRunning}
           onChange={handleFileUpload}
-          className="text-sm text-gray-400 file:mr-3 file:py-1 file:px-3 file:rounded file:border-0 file:bg-blue-700 file:text-white hover:file:bg-blue-600 disabled:opacity-40"
+          className="text-sm text-gray-100 file:mr-3 file:py-1.5 file:px-3 file:rounded file:border-0 file:bg-htb-green file:text-htb-bg file:font-semibold hover:file:bg-[#B6FF1F] file:cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
         />
-        <p className="text-xs text-gray-500">
+        <p className="text-xs text-gray-100">
           JSON array of raw log events. See <code>data/demo-scenario/</code> for the expected format.
         </p>
       </section>
 
       {/* Scenario selector */}
-      <section className="border border-gray-700 rounded p-4 space-y-3">
-        <h2 className="font-semibold text-gray-300">Or load a pre-built scenario</h2>
+      <section className="border border-htb-border rounded p-4 space-y-3">
+        <h2 className="font-semibold text-gray-100">Or load a pre-built scenario</h2>
         <div className="flex gap-3 items-center flex-wrap">
           <button
             onClick={handleLoadDemo}
             disabled={submitting || isRunning}
-            className="px-4 py-1.5 bg-blue-800 hover:bg-blue-700 disabled:opacity-40 rounded text-sm transition-colors"
+            className="htb-btn-primary disabled:opacity-40 focus:outline-none focus:ring-2 focus:ring-htb-green focus:ring-offset-1 focus:ring-offset-htb-bg"
           >
-            RDP Lateral Movement (demo)
+            {submitting ? (
+              <>
+                <span className="animate-spin inline-block w-3 h-3 border border-htb-bg border-t-transparent rounded-full" />
+                Loading…
+              </>
+            ) : (
+              <>▶ RDP Lateral Movement (demo)</>
+            )}
           </button>
           {correlationId && !isIdle && (
             <button
               onClick={handleReset}
-              className="px-3 py-1.5 bg-gray-700 hover:bg-gray-600 rounded text-sm"
+              className="htb-btn-ghost focus:outline-none focus:ring-2 focus:ring-htb-green focus:ring-offset-1 focus:ring-offset-htb-bg"
             >
               Reset
             </button>
           )}
         </div>
-        <p className="text-xs text-gray-500">
+        <p className="text-xs text-gray-100">
           Loads the RDP lateral movement attack scenario: initial access → execution → credential
           dump → lateral movement → exfiltration.
         </p>
       </section>
 
       {/* Pipeline status */}
-      <section className="border border-gray-700 rounded p-4 space-y-3">
+      <section className="border border-htb-border rounded p-4 space-y-3">
         <div className="flex items-center justify-between">
-          <h2 className="font-semibold text-gray-300">Pipeline status</h2>
+          <h2 className="font-semibold text-gray-100">Pipeline status</h2>
           {correlationId && (
-            <span className="text-xs text-gray-500 font-mono">
+            <span className="text-xs text-gray-100 font-mono">
               {correlationId}
             </span>
           )}
@@ -153,8 +160,8 @@ export default function Dashboard({ onIncidentReady }: DashboardProps) {
             return (
               <li key={stage} className="flex items-center gap-3 text-sm">
                 <span className={`w-4 text-center ${STATUS_CLASS[s]}`}>{STEP_ICON[s]}</span>
-                <span className="w-6 text-gray-600 text-xs">{i + 1}.</span>
-                <span className="w-20 capitalize text-gray-300">{stage}</span>
+                <span className="w-6 text-htb-muted text-xs">{i + 1}.</span>
+                <span className="w-20 capitalize text-gray-100">{stage}</span>
                 <span className={STATUS_CLASS[s]}>{STATUS_LABEL[s]}</span>
               </li>
             );
@@ -168,7 +175,7 @@ export default function Dashboard({ onIncidentReady }: DashboardProps) {
             </p>
             <NavLink
               to={`/incidents/${"INC-" + (correlationId ?? "").substring(0, 8).toUpperCase()}/report`}
-              className="inline-block px-4 py-1.5 bg-green-800 hover:bg-green-700 rounded text-sm text-green-100 transition-colors"
+              className="inline-block px-4 py-1.5 bg-green-800 hover:bg-green-700 rounded text-sm text-green-100 transition-colors focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-1 focus:ring-offset-htb-bg"
             >
               View Report →
             </NavLink>
@@ -180,7 +187,7 @@ export default function Dashboard({ onIncidentReady }: DashboardProps) {
           </p>
         )}
         {isIdle && !correlationId && (
-          <p className="text-gray-600 text-sm">No pipeline running. Upload a file or load a scenario above.</p>
+          <p className="text-htb-muted text-sm">No pipeline running. Upload a file or load a scenario above.</p>
         )}
       </section>
 
