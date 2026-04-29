@@ -17,7 +17,7 @@ import logging
 
 import azure.functions as func
 
-from shared.graph_client import GraphClient
+from shared.graph_client import get_shared_graph
 from shared.blob_client import upload_report
 from report.pdf_builder import build_pdf
 
@@ -35,10 +35,8 @@ def report(req: func.HttpRequest) -> func.HttpResponse:
         return err
     incident_id = req.route_params.get("id")
 
-    graph = None
+    graph = get_shared_graph()
     try:
-        graph = GraphClient()
-
         # 1. Narrative is required — 422 if not yet generated
         narrative = graph.get_narrative(incident_id)
         if narrative is None:
@@ -65,12 +63,6 @@ def report(req: func.HttpRequest) -> func.HttpResponse:
             status_code=500,
             mimetype="application/json",
         )
-    finally:
-        if graph is not None:
-            try:
-                graph.close()
-            except Exception:
-                pass
 
     try:
         # 3. Generate PDF
