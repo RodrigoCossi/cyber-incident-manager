@@ -1,0 +1,22 @@
+// Grant the cyber-incident ingestion service principal access to the
+// 'cyber-incidents' ADX database.
+//
+// HOW TO RUN
+//   1. Open https://dataexplorer.azure.com
+//   2. Add cluster:  https://cyberincidentadxdev.<region>.kusto.windows.net
+//      (find <region> with: az kusto cluster show -n cyberincidentadxdev -g rg-cyber-incident-mvp --query location -o tsv)
+//   3. Select the 'cyber-incidents' database in the left tree.
+//   4. Replace <APP_ID> and <TENANT_ID> below with the values from
+//      `az ad sp create-for-rbac --name cyber-incident-adx-dev --skip-assignment`
+//      (or fetch later with: az ad sp list --display-name cyber-incident-adx-dev --query "[0].appId" -o tsv)
+//      Tenant ID: az account show --query tenantId -o tsv
+//   5. Select all the .add commands below and click Run.
+//
+// Required for backend/shared/adx_client.py to successfully queue ingestion.
+
+.add database ['cyber-incidents'] ingestors ('aadapp=<APP_ID>;<TENANT_ID>') 'cyber-incident ingest SP'
+
+.add database ['cyber-incidents'] viewers   ('aadapp=<APP_ID>;<TENANT_ID>') 'cyber-incident ingest SP'
+
+// Verify (optional)
+.show database ['cyber-incidents'] principals
