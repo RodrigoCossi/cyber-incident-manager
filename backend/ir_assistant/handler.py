@@ -129,14 +129,12 @@ def ir_assistant(req: func.HttpRequest) -> func.HttpResponse:
     # conversation_history: [{role, content}, ...] — kept by frontend (last 10 turns)
     conversation_history: list[dict[str, str]] = body.get("conversation_history") or []
 
-    from shared.graph_client import GraphClient
+    from shared.graph_client import get_shared_graph
     from shared.openai_client import OpenAIClient
     from shared.search_client import SearchClient
 
-    graph = None
+    graph = get_shared_graph()
     try:
-        graph = GraphClient()
-
         # 1. Load incident data from graph
         chain = graph.get_incident_chain(incident_id)
         classification = graph.get_classification(incident_id)
@@ -191,12 +189,6 @@ def ir_assistant(req: func.HttpRequest) -> func.HttpResponse:
             status_code=500,
             mimetype="application/json",
         )
-    finally:
-        if graph is not None:
-            try:
-                graph.close()
-            except Exception:
-                pass
 
     logger.info(
         "IR Assistant answered for %s: %d citation(s), confidence=%.2f",

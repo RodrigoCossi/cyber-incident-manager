@@ -319,7 +319,7 @@ class TestReportHandler:
     """Tests for report.handler.report()."""
 
     @patch("report.handler.upload_report", return_value="https://blob/ir-reports/INC-TEST001/report.pdf")
-    @patch("report.handler.GraphClient")
+    @patch("shared.graph_client.get_shared_graph")
     def test_returns_pdf_200(self, MockGraph, mock_upload):
         from report.handler import report
         g = MockGraph.return_value
@@ -334,7 +334,7 @@ class TestReportHandler:
         assert resp.get_body()[:4] == b"%PDF"
 
     @patch("report.handler.upload_report", return_value=None)
-    @patch("report.handler.GraphClient")
+    @patch("shared.graph_client.get_shared_graph")
     def test_422_when_narrative_missing(self, MockGraph, mock_upload):
         from report.handler import report
         g = MockGraph.return_value
@@ -347,7 +347,7 @@ class TestReportHandler:
         assert "narrative" in body.lower() or "Narrative" in body
 
     @patch("report.handler.upload_report", return_value=None)
-    @patch("report.handler.GraphClient")
+    @patch("shared.graph_client.get_shared_graph")
     def test_200_even_when_blob_upload_fails(self, MockGraph, mock_upload):
         """PDF should still be returned if blob upload fails (non-fatal)."""
         from report.handler import report
@@ -362,7 +362,7 @@ class TestReportHandler:
         assert resp.get_body()[:4] == b"%PDF"
 
     @patch("report.handler.upload_report", return_value=None)
-    @patch("report.handler.GraphClient")
+    @patch("shared.graph_client.get_shared_graph")
     def test_200_with_classification_and_containment_none(self, MockGraph, mock_upload):
         """Both optional fields being None should still produce a valid PDF."""
         from report.handler import report
@@ -377,7 +377,7 @@ class TestReportHandler:
         assert resp.get_body()[:4] == b"%PDF"
 
     @patch("report.handler.upload_report", return_value=None)
-    @patch("report.handler.GraphClient")
+    @patch("shared.graph_client.get_shared_graph")
     def test_500_when_graph_client_raises(self, MockGraph, mock_upload):
         from report.handler import report
         MockGraph.side_effect = Exception("Cosmos connection error")
@@ -387,7 +387,7 @@ class TestReportHandler:
         assert resp.status_code == 500
 
     @patch("report.handler.upload_report", return_value=None)
-    @patch("report.handler.GraphClient")
+    @patch("shared.graph_client.get_shared_graph")
     def test_400_when_incident_id_missing(self, MockGraph, mock_upload):
         """Missing route param should return 400 before touching Cosmos."""
         from report.handler import report
@@ -400,7 +400,7 @@ class TestReportHandler:
         MockGraph.assert_not_called()
 
     @patch("report.handler.upload_report", return_value=None)
-    @patch("report.handler.GraphClient")
+    @patch("shared.graph_client.get_shared_graph")
     def test_content_disposition_header(self, MockGraph, mock_upload):
         from report.handler import report
         g = MockGraph.return_value

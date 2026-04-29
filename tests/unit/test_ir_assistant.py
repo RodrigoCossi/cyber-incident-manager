@@ -283,7 +283,7 @@ class TestIRAssistantNotFound:
         req = _make_request("INC-UNKNOWN", body={"message": "What happened?"})
         mock_graph = _make_graph(chain=[], classification=None)
 
-        with patch("shared.graph_client.GraphClient", return_value=mock_graph), \
+        with patch("shared.graph_client.get_shared_graph", return_value=mock_graph), \
              patch("shared.search_client.SearchClient"), \
              patch("shared.openai_client.OpenAIClient"):
             resp = ir_assistant(req)
@@ -301,7 +301,7 @@ class TestIRAssistantNotFound:
         mock_oai = MagicMock()
         mock_oai.chat.return_value = "No classification yet."
 
-        with patch("shared.graph_client.GraphClient", return_value=mock_graph), \
+        with patch("shared.graph_client.get_shared_graph", return_value=mock_graph), \
              patch("shared.search_client.SearchClient", return_value=_make_search()), \
              patch("shared.openai_client.OpenAIClient", return_value=mock_oai):
             resp = ir_assistant(req)
@@ -316,7 +316,7 @@ class TestIRAssistantNotFound:
         mock_oai = MagicMock()
         mock_oai.chat.return_value = "Classified but no chain available."
 
-        with patch("shared.graph_client.GraphClient", return_value=mock_graph), \
+        with patch("shared.graph_client.get_shared_graph", return_value=mock_graph), \
              patch("shared.search_client.SearchClient", return_value=_make_search()), \
              patch("shared.openai_client.OpenAIClient", return_value=mock_oai):
             resp = ir_assistant(req)
@@ -344,7 +344,7 @@ class TestIRAssistantSuccess:
         mock_oai = MagicMock()
         mock_oai.chat.return_value = answer or _ANSWER_WITH_CITATIONS
 
-        with patch("shared.graph_client.GraphClient", return_value=mock_graph), \
+        with patch("shared.graph_client.get_shared_graph", return_value=mock_graph), \
              patch("shared.search_client.SearchClient", return_value=_make_search()), \
              patch("shared.openai_client.OpenAIClient", return_value=mock_oai):
             return ir_assistant(req), mock_oai, mock_graph
@@ -414,9 +414,10 @@ class TestIRAssistantSuccess:
         call_kwargs = mock_oai.chat.call_args
         assert call_kwargs.kwargs.get("few_shot_messages") is None
 
-    def test_graph_closed_after_success(self):
+    def test_graph_not_closed_after_success(self):
+        """Shared singleton must never be closed."""
         resp, _, mock_graph = self._run()
-        mock_graph.close.assert_called_once()
+        mock_graph.close.assert_not_called()
 
     def test_search_called_with_question(self):
         from backend.ir_assistant.handler import ir_assistant
@@ -426,7 +427,7 @@ class TestIRAssistantSuccess:
         mock_oai.chat.return_value = "No lateral movement found."
         mock_search = _make_search()
 
-        with patch("shared.graph_client.GraphClient", return_value=mock_graph), \
+        with patch("shared.graph_client.get_shared_graph", return_value=mock_graph), \
              patch("shared.search_client.SearchClient", return_value=mock_search), \
              patch("shared.openai_client.OpenAIClient", return_value=mock_oai):
             ir_assistant(req)
@@ -447,7 +448,7 @@ class TestIRAssistantErrors:
         mock_oai = MagicMock()
         mock_oai.chat.side_effect = RuntimeError("OpenAI rate limit exceeded")
 
-        with patch("shared.graph_client.GraphClient", return_value=mock_graph), \
+        with patch("shared.graph_client.get_shared_graph", return_value=mock_graph), \
              patch("shared.search_client.SearchClient", return_value=_make_search()), \
              patch("shared.openai_client.OpenAIClient", return_value=mock_oai):
             resp = ir_assistant(req)
@@ -456,19 +457,20 @@ class TestIRAssistantErrors:
         body = json.loads(resp.get_body())
         assert "incident_id" in body
 
-    def test_graph_closed_on_llm_failure(self):
+    def test_graph_not_closed_on_llm_failure(self):
+        """Shared singleton must never be closed."""
         from backend.ir_assistant.handler import ir_assistant
         req = _make_request("INC-001", body={"message": "Hi"})
         mock_graph = _make_graph()
         mock_oai = MagicMock()
         mock_oai.chat.side_effect = RuntimeError("boom")
 
-        with patch("shared.graph_client.GraphClient", return_value=mock_graph), \
+        with patch("shared.graph_client.get_shared_graph", return_value=mock_graph), \
              patch("shared.search_client.SearchClient", return_value=_make_search()), \
              patch("shared.openai_client.OpenAIClient", return_value=mock_oai):
             ir_assistant(req)
 
-        mock_graph.close.assert_called_once()
+        mock_graph.close.assert_not_called()
 
     def test_returns_500_on_graph_failure(self):
         from backend.ir_assistant.handler import ir_assistant
@@ -476,7 +478,7 @@ class TestIRAssistantErrors:
         mock_graph = MagicMock()
         mock_graph.get_incident_chain.side_effect = ConnectionError("Gremlin unavailable")
 
-        with patch("shared.graph_client.GraphClient", return_value=mock_graph), \
+        with patch("shared.graph_client.get_shared_graph", return_value=mock_graph), \
              patch("shared.search_client.SearchClient"), \
              patch("shared.openai_client.OpenAIClient"):
             resp = ir_assistant(req)
