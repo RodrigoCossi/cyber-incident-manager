@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   getNarrative,
   getClassification,
@@ -83,8 +83,19 @@ export default function MitreHeatmap({ incidentId }: Props) {
   const [overallConfidence, setOverallConfidence] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [notReady, setNotReady] = useState(false);
+  const retryRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  function stopRetry() {
+    if (retryRef.current !== null) { clearInterval(retryRef.current); retryRef.current = null; }
+  }
 
   useEffect(() => {
+    setLoading(true);
+    setError(null);
+    setNotReady(false);
+    stopRetry();
+
     async function load() {
       try {
         const [narrative, classification] = await Promise.all([
@@ -92,6 +103,8 @@ export default function MitreHeatmap({ incidentId }: Props) {
           getClassification(incidentId),
         ]);
 
+        stopRetry();
+        setNotReady(false);
         setOverallConfidence(classification.overall_confidence);
 
         // Index classification steps by technique_id for O(1) lookup
@@ -131,13 +144,22 @@ export default function MitreHeatmap({ incidentId }: Props) {
         );
 
         setEntries(merged);
-      } catch {
-        setError("Failed to load MITRE heatmap data.");
-      } finally {
         setLoading(false);
+      } catch (err) {
+        const is404 = err instanceof Error && err.message.includes("404");
+        if (is404) {
+          setNotReady(true);
+          setLoading(false);
+          if (retryRef.current === null) retryRef.current = setInterval(load, 5000);
+        } else {
+          stopRetry();
+          setError("Failed to load MITRE heatmap data.");
+          setLoading(false);
+        }
       }
     }
     load();
+    return stopRetry;
   }, [incidentId]);
 
   // Group by tactic key (already kebab-case from API)
@@ -160,6 +182,17 @@ export default function MitreHeatmap({ incidentId }: Props) {
   if (error) {
     return (
       <div className="text-red-400 border border-red-800 rounded p-4 text-sm">{error}</div>
+    );
+  }
+
+  if (notReady) {
+    return (
+      <div className="border border-htb-border rounded p-6 text-center space-y-3">
+        <p className="text-yellow-400 text-sm animate-pulse">
+          ◉ Pipeline is still processing — waiting for narrate step to complete…
+        </p>
+        <p className="text-htb-muted text-xs">Heatmap will load automatically. This usually takes 1–3 minutes.</p>
+      </div>
     );
   }
 

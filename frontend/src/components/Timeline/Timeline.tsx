@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getTimeline, TimelineEvent } from "../../api/client";
 
 // MITRE tactic display metadata
@@ -113,72 +113,62 @@ function EventDetail({ evt }: { evt: TimelineEvent }) {
 
 interface Props {
   incidentId: string;
-  /** True while the backend pipeline still has stages running. When set, a 404
-   *  from the timeline endpoint is treated as "data not ready yet" and the
-   *  component auto-retries every 3 s instead of locking into an error state. */
-  pipelineRunning?: boolean;
 }
 
-export default function Timeline({ incidentId, pipelineRunning = false }: Props) {
+export default function Timeline({ incidentId }: Props) {
   const [events, setEvents] = useState<TimelineEvent[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [filter, setFilter] = useState<FilterTab>("all");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [waitingForPipeline, setWaitingForPipeline] = useState(false);
-  const [reloadCounter, setReloadCounter] = useState(0);
+  const [notReady, setNotReady] = useState(false);
+  const retryRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  const reload = useCallback(() => setReloadCounter((c) => c + 1), []);
+  function stopRetry() {
+    if (retryRef.current !== null) {
+      clearInterval(retryRef.current);
+      retryRef.current = null;
+    }
+  }
 
   useEffect(() => {
-    let cancelled = false;
     setLoading(true);
     setError(null);
-    setWaitingForPipeline(false);
-    getTimeline(incidentId)
-      .then((data) => {
-        if (cancelled) return;
-        // Sort chronologically
-        const sorted = [...data].sort(
-          (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
-        );
-        setEvents(sorted);
-      })
-      .catch((err: unknown) => {
-        if (cancelled) return;
-        const status = (err as { status?: number })?.status;
-        const msg = (err as Error)?.message ?? String(err);
-        if (status === 404 && pipelineRunning) {
-          // Pipeline still working — show a friendly waiting state and auto-retry.
-          setWaitingForPipeline(true);
-          setEvents([]);
-        } else if (status === 404) {
-          setError(
-            "No timeline data yet. The pipeline may still be running — check the Dashboard for status, then click Reload here."
+    setNotReady(false);
+    stopRetry();
+
+    function load() {
+      getTimeline(incidentId)
+        .then((data) => {
+          stopRetry();
+          setNotReady(false);
+          setError(null);
+          const sorted = [...data].sort(
+            (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
           );
-        } else {
-          setError(`Failed to load timeline events. ${msg}`);
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [incidentId, reloadCounter, pipelineRunning]);
+          setEvents(sorted);
+          setLoading(false);
+        })
+        .catch((err: unknown) => {
+          const is404 = err instanceof Error && err.message.includes("404");
+          if (is404) {
+            setNotReady(true);
+            setLoading(false);
+            // Auto-retry every 5 s until data is ready.
+            if (retryRef.current === null) {
+              retryRef.current = setInterval(load, 5000);
+            }
+          } else {
+            stopRetry();
+            setError("Failed to load timeline events.");
+            setLoading(false);
+          }
+        });
+    }
 
-  // Auto-retry every 3 s while the pipeline is still running and we don't have data.
-  useEffect(() => {
-    if (!waitingForPipeline || !pipelineRunning) return;
-    const t = setInterval(reload, 3000);
-    return () => clearInterval(t);
-  }, [waitingForPipeline, pipelineRunning, reload]);
-
-  // When the pipeline finishes, force one final reload so we pick up the data.
-  useEffect(() => {
-    if (!pipelineRunning && waitingForPipeline) reload();
-  }, [pipelineRunning, waitingForPipeline, reload]);
+    load();
+    return stopRetry;
+  }, [incidentId]);
 
   const filtered = events.filter((e) => {
     if (filter === "attack") return !!e.mitre_tactic;
@@ -205,37 +195,21 @@ export default function Timeline({ incidentId, pipelineRunning = false }: Props)
     );
   }
 
-  if (waitingForPipeline) {
+  if (error) {
     return (
-      <div className="border border-yellow-800 bg-yellow-900/20 rounded p-4 text-sm space-y-2 max-w-2xl">
-        <div className="flex items-center gap-2 text-yellow-300 font-semibold">
-          <span className="inline-block w-2 h-2 rounded-full bg-yellow-400 animate-pulse" />
-          Pipeline still running
-        </div>
-        <p className="text-gray-100">
-          Timeline data isn't ready yet — the correlate &amp; classify stages must finish first.
-          This page will refresh automatically every 3 seconds.
-        </p>
-        <button
-          onClick={reload}
-          className="mt-1 px-3 py-1 text-xs bg-htb-surface-2 hover:bg-htb-border rounded text-gray-100 transition-colors"
-        >
-          Reload now
-        </button>
-      </div>
+      <div className="text-red-400 border border-red-800 rounded p-4 text-sm">{error}</div>
     );
   }
 
-  if (error) {
+  if (notReady) {
     return (
-      <div className="space-y-3 max-w-2xl">
-        <div className="text-red-400 border border-red-800 rounded p-4 text-sm">{error}</div>
-        <button
-          onClick={reload}
-          className="px-3 py-1.5 text-xs bg-htb-surface-2 hover:bg-htb-border rounded text-gray-100 transition-colors"
-        >
-          Reload
-        </button>
+      <div className="border border-htb-border rounded p-6 text-center space-y-3">
+        <p className="text-yellow-400 text-sm animate-pulse">
+          ◉ Pipeline is still processing — waiting for the correlate step to complete…
+        </p>
+        <p className="text-htb-muted text-xs">
+          Timeline will load automatically. This usually takes 1–3 minutes.
+        </p>
       </div>
     );
   }

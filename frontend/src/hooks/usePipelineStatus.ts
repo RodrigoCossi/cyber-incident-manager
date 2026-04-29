@@ -10,11 +10,9 @@ export const INITIAL_STATUS: PipelineStatusMap = {
   narrate: "idle",
 };
 
-const POLL_INTERVAL_MS = 1500;
-// Tolerate transient errors / "not yet persisted" 404s before giving up.
-const MAX_CONSECUTIVE_ERRORS = 8;
-// Hard safety cap so we don't poll forever if the backend goes silent.
-const MAX_POLL_DURATION_MS = 5 * 60 * 1000;
+const POLL_INTERVAL_MS = 2000;
+// How many "not found yet" (404) retries before giving up — orchestrate can take ~2 min.
+const MAX_NOT_FOUND_RETRIES = 90; // 90 × 2s = 3 minutes
 
 function isTerminal(s: PipelineStatusMap): boolean {
   return Object.values(s).every((v) => v === "done" || v === "idle") &&
@@ -28,6 +26,7 @@ function hasError(s: PipelineStatusMap): boolean {
 export function usePipelineStatus(correlationId: string | null) {
   const [status, setStatus] = useState<PipelineStatusMap>(INITIAL_STATUS);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const notFoundCount = useRef(0);
 
   function stopPolling() {
     if (intervalRef.current !== null) {
@@ -39,39 +38,34 @@ export function usePipelineStatus(correlationId: string | null) {
   useEffect(() => {
     if (!correlationId) {
       setStatus(INITIAL_STATUS);
+      notFoundCount.current = 0;
       return;
     }
 
-    let consecutiveErrors = 0;
-    const startedAt = Date.now();
+    notFoundCount.current = 0;
 
     async function poll() {
-      // Safety: bail out after MAX_POLL_DURATION_MS regardless of state.
-      if (Date.now() - startedAt > MAX_POLL_DURATION_MS) {
-        stopPolling();
-        return;
-      }
-
       try {
         const next = await getPipelineStatus(correlationId!);
-        consecutiveErrors = 0;
+        notFoundCount.current = 0;
         setStatus(next);
         if (isTerminal(next) || hasError(next)) stopPolling();
-      } catch {
-        // Backend may return 404 until the orchestrator persists the first
-        // status record. Keep polling through transient errors; only mark a
-        // running stage as "error" after several consecutive failures.
-        consecutiveErrors += 1;
-        if (consecutiveErrors >= MAX_CONSECUTIVE_ERRORS) {
-          setStatus((prev) => {
-            const runningKey = (Object.keys(prev) as (keyof PipelineStatusMap)[]).find(
-              (k) => prev[k] === "running"
-            );
-            if (!runningKey) return prev;
-            return { ...prev, [runningKey]: "error" as StageStatus };
-          });
-          stopPolling();
+      } catch (err) {
+        const isNotFound = err instanceof Error && err.message.includes("404");
+        if (isNotFound && notFoundCount.current < MAX_NOT_FOUND_RETRIES) {
+          // Orchestrate hasn't written status yet — keep polling.
+          notFoundCount.current += 1;
+          return;
         }
+        // Real error or timeout: mark the currently-running stage (if any) as error.
+        stopPolling();
+        setStatus((prev) => {
+          const runningKey = (Object.keys(prev) as (keyof PipelineStatusMap)[]).find(
+            (k) => prev[k] === "running"
+          );
+          if (!runningKey) return prev;
+          return { ...prev, [runningKey]: "error" as StageStatus };
+        });
       }
     }
 
