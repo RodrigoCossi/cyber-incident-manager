@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   getContainmentPlan,
   patchContainmentAction,
@@ -63,39 +63,47 @@ export default function ContainmentPanel({ incidentId }: Props) {
   const [actions, setActions] = useState<ContainmentAction[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [notReady, setNotReady] = useState(false);
+  const retryRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const [auditLog, setAuditLog] = useState<AuditEntry[]>([]);
   const [deciding, setDeciding] = useState<string | null>(null);
+
+  function stopRetry() {
+    if (retryRef.current !== null) { clearInterval(retryRef.current); retryRef.current = null; }
+  }
 
   useEffect(() => {
     setLoading(true);
     setError(null);
-    getContainmentPlan(incidentId)
-      .then((plan) => {
-        const sorted = [...plan.actions].sort(
-          (a, b) => (PRIORITY_ORDER[a.priority] ?? 9) - (PRIORITY_ORDER[b.priority] ?? 9)
-        );
-        setActions(sorted);
-      })
-      .catch((err: unknown) => {
-        const status = (err as { status?: number })?.status;
-        const msg = (err as Error)?.message ?? String(err);
-        if (status === 422) {
-          setError(
-            "Classification step hasn't finished yet. Wait for the pipeline to complete on the Dashboard, then return to this tab."
+    setNotReady(false);
+    stopRetry();
+
+    function load() {
+      getContainmentPlan(incidentId)
+        .then((plan) => {
+          stopRetry();
+          setNotReady(false);
+          const sorted = [...plan.actions].sort(
+            (a, b) => (PRIORITY_ORDER[a.priority] ?? 9) - (PRIORITY_ORDER[b.priority] ?? 9)
           );
-        } else if (status === 0) {
-          setError(
-            "Request timed out. Generating a containment plan calls GPT-4o and can take 10–20 seconds on the first load — please reload and try again."
-          );
-        } else if (status === 404) {
-          setError(
-            "Incident not found. Run the pipeline from the Dashboard first."
-          );
-        } else {
-          setError(msg ?? "Failed to load containment plan");
-        }
-      })
-      .finally(() => setLoading(false));
+          setActions(sorted);
+          setLoading(false);
+        })
+        .catch((err: Error) => {
+          const is404 = err.message?.includes("404");
+          if (is404) {
+            setNotReady(true);
+            setLoading(false);
+            if (retryRef.current === null) retryRef.current = setInterval(load, 5000);
+          } else {
+            stopRetry();
+            setError(err.message ?? "Failed to load containment plan");
+            setLoading(false);
+          }
+        });
+    }
+    load();
+    return stopRetry;
   }, [incidentId]);
 
   async function decide(action: ContainmentAction, decision: "approved" | "rejected") {
@@ -128,30 +136,21 @@ export default function ContainmentPanel({ incidentId }: Props) {
 
   if (loading) {
     return (
-      <div className="space-y-4 max-w-2xl">
-        <div className="flex items-center gap-3 text-sm text-yellow-300">
-          <span className="inline-block w-2 h-2 rounded-full bg-yellow-400 animate-pulse" />
-          <span>
-            Generating containment plan with GPT-4o — first load can take 10–20 seconds.
-            Subsequent loads are instant (cached).
-          </span>
-        </div>
-        <div className="space-y-3 animate-pulse">
-          <div className="h-7 bg-htb-border rounded w-48" />
-          <div className="h-3 bg-htb-surface-2 rounded w-36" />
-          <div className="h-10 bg-htb-surface-2 rounded" />
-          {[1, 2, 3].map((i) => (
-            <div key={i} className="border border-htb-border rounded p-4 bg-black space-y-2">
-              <div className="flex justify-between">
-                <div className="h-4 bg-htb-border rounded w-36" />
-                <div className="h-5 bg-htb-border rounded w-16" />
-              </div>
-              <div className="h-3 bg-htb-surface-2 rounded w-52" />
-              <div className="h-3 bg-htb-surface-2 rounded w-72" />
-              <div className="h-3 bg-htb-surface-2 rounded w-64" />
+      <div className="space-y-3 max-w-2xl animate-pulse">
+        <div className="h-7 bg-htb-border rounded w-48" />
+        <div className="h-3 bg-htb-surface-2 rounded w-36" />
+        <div className="h-10 bg-htb-surface-2 rounded" />
+        {[1, 2, 3].map((i) => (
+          <div key={i} className="border border-htb-border rounded p-4 bg-black space-y-2">
+            <div className="flex justify-between">
+              <div className="h-4 bg-htb-border rounded w-36" />
+              <div className="h-5 bg-htb-border rounded w-16" />
             </div>
-          ))}
-        </div>
+            <div className="h-3 bg-htb-surface-2 rounded w-52" />
+            <div className="h-3 bg-htb-surface-2 rounded w-72" />
+            <div className="h-3 bg-htb-surface-2 rounded w-64" />
+          </div>
+        ))}
       </div>
     );
   }
@@ -163,6 +162,17 @@ export default function ContainmentPanel({ incidentId }: Props) {
       <div className="max-w-2xl text-center py-10 space-y-2">
         <p className="text-red-400 font-semibold text-lg">Failed to load containment plan</p>
         <p className="text-gray-100 text-sm">{error}</p>
+      </div>
+    );
+  }
+
+  if (notReady) {
+    return (
+      <div className="border border-htb-border rounded p-6 text-center space-y-3 max-w-2xl">
+        <p className="text-yellow-400 text-sm animate-pulse">
+          ◉ Pipeline is still processing — waiting for containment plan to be generated…
+        </p>
+        <p className="text-htb-muted text-xs">This page will load automatically. This usually takes 1–3 minutes.</p>
       </div>
     );
   }

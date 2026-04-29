@@ -180,6 +180,11 @@ export default function Dashboard({
           })}
         </ol>
 
+        {correlationId && isIdle && !submitting && (
+          <p className="text-yellow-400 text-sm animate-pulse">
+            ◉ Starting pipeline… waiting for orchestrator to begin.
+          </p>
+        )}
         {isDone && (
           <div className="space-y-2">
             <p className="text-green-400 text-sm pt-1">
