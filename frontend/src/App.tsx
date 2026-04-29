@@ -1,14 +1,17 @@
 import { useState, useEffect, useCallback } from "react";
 import { Routes, Route, NavLink, useNavigate } from "react-router-dom";
 import Dashboard from "./components/Dashboard/Dashboard";
-import Timeline from "./components/Timeline/Timeline";
-import MitreHeatmap from "./components/MitreHeatmap/MitreHeatmap";
-import IrChat from "./components/IrChat/IrChat";
-import ContainmentPanel from "./components/ContainmentPanel/ContainmentPanel";
-import ReportDownload from "./components/ReportDownload/ReportDownload";
-import ErrorBoundary from "./components/ErrorBoundary";
 import { usePipelineStatus } from "./hooks/usePipelineStatus";
 import { clearCache } from "./api/client";
+
+// Lazy-load route components so the initial bundle only includes Dashboard.
+// Each tab chunk is fetched on first navigation (~50–150 ms once, then cached by browser).
+const Timeline = lazy(() => import("./components/Timeline/Timeline"));
+const MitreHeatmap = lazy(() => import("./components/MitreHeatmap/MitreHeatmap"));
+const IrChat = lazy(() => import("./components/IrChat/IrChat"));
+const ContainmentPanel = lazy(() => import("./components/ContainmentPanel/ContainmentPanel"));
+const ReportDownload = lazy(() => import("./components/ReportDownload/ReportDownload"));
+const ErrorBoundary = lazy(() => import("./components/ErrorBoundary"));
 
 const STORAGE_KEY = "cyberim_active_incident_id";
 const CORRELATION_KEY = "cyberim_active_correlation_id";
@@ -100,7 +103,7 @@ export default function App() {
       </nav>
 
       <main className="p-6 pt-[52px]">
-        <ErrorBoundary>
+        <Suspense fallback={<div className="text-htb-muted text-sm pt-8">Loading…</div>}>
           <Routes>
             <Route
               path="/"
@@ -122,7 +125,7 @@ export default function App() {
             <Route path="/incidents/:id/containment" element={<ContainmentPanel incidentId={activeIncidentId} />} />
             <Route path="/incidents/:id/report" element={<ReportDownload incidentId={activeIncidentId} />} />
           </Routes>
-        </ErrorBoundary>
+        </Suspense>
       </main>
     </div>
   );

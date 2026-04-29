@@ -92,10 +92,8 @@ async function withMockFallback<T>(
   loadMock: () => Promise<T> | T,
   init?: MockFallbackOptions
 ): Promise<T> {
-  if (USE_MOCK) return loadMock();
   const { useCache, ...fetchInit } = init ?? {};
   const cacheable = useCache === true && (!fetchInit.method || fetchInit.method === "GET");
-
   // 1. Resolved cache hit — return immediately
   if (cacheable && _getCache.has(path)) return _getCache.get(path) as T;
 
