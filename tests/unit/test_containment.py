@@ -313,7 +313,7 @@ class TestContainmentGetHandler:
         mock_graph = MagicMock()
         mock_graph.get_containment.return_value = _VALID_PLAN
 
-        with patch("shared.graph_client.GraphClient", return_value=mock_graph), \
+        with patch("shared.graph_client.get_shared_graph", return_value=mock_graph), \
              patch("shared.openai_client.OpenAIClient") as mock_oai:
             resp = containment_get(req)
 
@@ -329,7 +329,7 @@ class TestContainmentGetHandler:
         mock_graph.get_containment.return_value = None
         mock_graph.get_classification.return_value = None
 
-        with patch("shared.graph_client.GraphClient", return_value=mock_graph):
+        with patch("shared.graph_client.get_shared_graph", return_value=mock_graph):
             resp = containment_get(req)
 
         assert resp.status_code == 422
@@ -345,7 +345,7 @@ class TestContainmentGetHandler:
         mock_oai_instance = MagicMock()
         mock_oai_instance.chat.return_value = json.dumps(_VALID_PLAN)
 
-        with patch("shared.graph_client.GraphClient", return_value=mock_graph), \
+        with patch("shared.graph_client.get_shared_graph", return_value=mock_graph), \
              patch("shared.openai_client.OpenAIClient", return_value=mock_oai_instance):
             resp = containment_get(req)
 
@@ -365,7 +365,7 @@ class TestContainmentGetHandler:
         mock_oai_instance = MagicMock()
         mock_oai_instance.chat.return_value = "not valid json {"
 
-        with patch("shared.graph_client.GraphClient", return_value=mock_graph), \
+        with patch("shared.graph_client.get_shared_graph", return_value=mock_graph), \
              patch("shared.openai_client.OpenAIClient", return_value=mock_oai_instance):
             resp = containment_get(req)
 
@@ -421,7 +421,7 @@ class TestContainmentPatchHandler:
         mock_graph = MagicMock()
         mock_graph.get_containment.return_value = None
 
-        with patch("shared.graph_client.GraphClient", return_value=mock_graph):
+        with patch("shared.graph_client.get_shared_graph", return_value=mock_graph):
             resp = containment_patch(req)
 
         assert resp.status_code == 404
@@ -433,7 +433,7 @@ class TestContainmentPatchHandler:
         mock_graph = MagicMock()
         mock_graph.update_containment_action.return_value = None
 
-        with patch("shared.graph_client.GraphClient", return_value=mock_graph):
+        with patch("shared.graph_client.get_shared_graph", return_value=mock_graph):
             resp = containment_patch(req)
 
         assert resp.status_code == 404
@@ -451,7 +451,7 @@ class TestContainmentPatchHandler:
         mock_graph = MagicMock()
         mock_graph.update_containment_action.return_value = updated_action
 
-        with patch("shared.graph_client.GraphClient", return_value=mock_graph):
+        with patch("shared.graph_client.get_shared_graph", return_value=mock_graph):
             resp = containment_patch(req)
 
         assert resp.status_code == 200
