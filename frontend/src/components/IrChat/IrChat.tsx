@@ -107,13 +107,13 @@ export default function IrChat({ incidentId }: Props) {
             className={`text-xs px-2 py-0.5 rounded-full border font-mono ${
               IS_LIVE
                 ? "border-green-600 text-green-400 bg-green-950"
-                : "border-gray-600 text-gray-100 bg-htb-surface-2"
+                : "border-gray-600 text-gray-500 bg-htb-surface-2"
             }`}
           >
             {IS_LIVE ? "● Live" : "○ Demo"}
           </span>
         </div>
-        <span className="text-xs text-htb-muted font-mono">
+        <span className="text-xs text-gray-600 font-mono">
           {incidentId}
         </span>
       </div>
@@ -125,7 +125,7 @@ export default function IrChat({ incidentId }: Props) {
             key={q}
             onClick={() => send(q)}
             disabled={loading}
-            className="text-xs px-2 py-1 bg-htb-surface-2 border border-htb-border rounded hover:border-htb-green hover:text-gray-200 text-gray-200 disabled:opacity-40 transition-colors focus:outline-none focus:ring-2 focus:ring-htb-green focus:ring-offset-1 focus:ring-offset-htb-bg"
+            className="text-xs px-2 py-1 bg-htb-surface-2 border border-htb-border rounded hover:border-htb-green hover:text-gray-200 text-gray-400 disabled:opacity-40 transition-colors focus:outline-none focus:ring-2 focus:ring-htb-green focus:ring-offset-1 focus:ring-offset-htb-bg"
           >
             {q}
           </button>
@@ -135,7 +135,7 @@ export default function IrChat({ incidentId }: Props) {
       {/* Message history */}
       <div className="flex-1 overflow-y-auto border border-htb-border rounded-lg p-4 space-y-4 text-sm bg-htb-surface">
         {messages.length === 0 && (
-          <div className="flex flex-col items-center justify-center h-full text-htb-muted space-y-2">
+          <div className="flex flex-col items-center justify-center h-full text-gray-600 space-y-2">
             <svg className="w-10 h-10 opacity-30" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5}
                 d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
@@ -185,7 +185,7 @@ export default function IrChat({ incidentId }: Props) {
                         <strong className="font-semibold text-white">{children}</strong>
                       ),
                       em: ({ children }) => (
-                        <em className="text-gray-100 not-italic">{children}</em>
+                        <em className="text-gray-300 not-italic">{children}</em>
                       ),
                       code: ({ children }) => (
                         <code className="bg-gray-700 px-1 py-0.5 rounded text-xs font-mono text-blue-300">
@@ -211,9 +211,9 @@ export default function IrChat({ incidentId }: Props) {
               {/* Citations */}
               {m.citations && m.citations.length > 0 && (
                 <div className="mt-2 pt-2 border-t border-htb-border space-y-1">
-                  <p className="text-xs text-gray-100 uppercase tracking-wide font-semibold">Evidence</p>
+                  <p className="text-xs text-gray-500 uppercase tracking-wide font-semibold">Evidence</p>
                   {m.citations.map((c) => (
-                    <p key={c.event_id} className="text-xs text-gray-200">
+                    <p key={c.event_id} className="text-xs text-gray-400">
                       <span className="text-htb-green font-mono">[{c.event_id}]</span>{" "}
                       {c.description}
                     </p>

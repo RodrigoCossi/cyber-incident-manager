@@ -63,20 +63,20 @@ export default function ReportDownload({ incidentId: propId }: Props) {
       <div className="space-y-4 max-w-2xl animate-pulse">
         <div className="h-8 w-48 bg-htb-surface-2 rounded" />
         <div className="h-3 w-32 bg-htb-surface-2 rounded" />
-        <div className="border border-htb-border rounded p-4 space-y-2">
+        <div className="border border-htb-border rounded p-4 bg-black space-y-2">
           <div className="h-4 w-40 bg-htb-border rounded" />
           <div className="h-3 w-full bg-htb-surface-2 rounded" />
           <div className="h-3 w-5/6 bg-htb-surface-2 rounded" />
           <div className="h-3 w-4/6 bg-htb-surface-2 rounded" />
           <div className="h-3 w-3/6 bg-htb-surface-2 rounded" />
         </div>
-        <div className="border border-htb-border rounded p-4 space-y-2">
+        <div className="border border-htb-border rounded p-4 bg-black space-y-2">
           <div className="h-4 w-32 bg-htb-border rounded" />
           {[1, 2, 3].map((i) => (
             <div key={i} className="h-3 w-full bg-htb-surface-2 rounded" />
           ))}
         </div>
-        <div className="border border-htb-border rounded p-4 space-y-2">
+        <div className="border border-htb-border rounded p-4 bg-black space-y-2">
           <div className="h-4 w-36 bg-htb-border rounded" />
           <div className="h-3 w-11/12 bg-htb-surface-2 rounded" />
           <div className="h-3 w-4/5 bg-htb-surface-2 rounded" />
@@ -101,14 +101,14 @@ export default function ReportDownload({ incidentId: propId }: Props) {
         </div>
       ) : narrative ? (
         <div className="space-y-5">
-          <section className="border border-htb-border rounded-md p-5 space-y-3 bg-htb-surface-2/40">
+          <section className="border border-htb-border rounded-md p-5 space-y-3 bg-black">
             <h2 className="text-sm font-semibold uppercase tracking-wider text-htb-green">Executive Summary</h2>
             <p className="text-[15px] leading-relaxed text-gray-100 whitespace-pre-wrap">
               {narrative.executive_summary}
             </p>
           </section>
 
-          <section className="border border-htb-border rounded-md p-5 space-y-3 bg-htb-surface-2/40">
+          <section className="border border-htb-border rounded-md p-5 space-y-3 bg-black">
             <h2 className="text-sm font-semibold uppercase tracking-wider text-htb-green">MITRE Timeline</h2>
             {narrative.mitre_timeline.length === 0 ? (
               <p className="text-sm text-htb-muted">No timeline data.</p>
@@ -148,7 +148,7 @@ export default function ReportDownload({ incidentId: propId }: Props) {
             )}
           </section>
 
-          <section className="border border-htb-border rounded-md p-5 space-y-3 bg-htb-surface-2/40">
+          <section className="border border-htb-border rounded-md p-5 space-y-3 bg-black">
             <h2 className="text-sm font-semibold uppercase tracking-wider text-htb-green">Recommendations</h2>
             <ul className="space-y-2 text-[15px] leading-relaxed">
               {narrative.recommendations.map((r, i) => {

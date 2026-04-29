@@ -228,7 +228,7 @@ export default function MitreHeatmap({ incidentId }: Props) {
                 return (
                   <div
                     key={td.key}
-                    className="rounded bg-htb-surface-2/40 border border-htb-border/30 flex items-center justify-center text-gray-700 text-xs"
+                    className="rounded bg-black border border-htb-border/30 flex items-center justify-center text-gray-700 text-xs"
                     style={{ minHeight: "72px" }}
                   >
                     —
