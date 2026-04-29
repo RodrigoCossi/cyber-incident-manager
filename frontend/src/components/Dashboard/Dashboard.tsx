@@ -128,7 +128,7 @@ export default function Dashboard({
         .catch(() => { /* keep polling */ });
     }
     check();
-    dataCheckRef.current = setInterval(check, 4000);
+    dataCheckRef.current = setInterval(check, 1500);
     return () => { if (dataCheckRef.current) { clearInterval(dataCheckRef.current); dataCheckRef.current = null; } };
   }, [isDone, correlationId]);
 

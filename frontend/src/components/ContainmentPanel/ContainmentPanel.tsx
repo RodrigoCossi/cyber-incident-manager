@@ -94,7 +94,7 @@ export default function ContainmentPanel({ incidentId }: Props) {
           if (is404) {
             setNotReady(true);
             setLoading(false);
-            if (retryRef.current === null) retryRef.current = setInterval(load, 5000);
+            if (retryRef.current === null) retryRef.current = setInterval(load, 2000);
           } else {
             stopRetry();
             setError(err.message ?? "Failed to load containment plan");

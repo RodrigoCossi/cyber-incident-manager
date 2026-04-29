@@ -155,9 +155,9 @@ export default function Timeline({ incidentId }: Props) {
           if (is404) {
             setNotReady(true);
             setLoading(false);
-            // Auto-retry every 5 s until data is ready.
+            // Auto-retry every 2 s until data is ready.
             if (retryRef.current === null) {
-              retryRef.current = setInterval(load, 5000);
+              retryRef.current = setInterval(load, 2000);
             }
           } else {
             stopRetry();

@@ -150,7 +150,7 @@ export default function MitreHeatmap({ incidentId }: Props) {
         if (is404) {
           setNotReady(true);
           setLoading(false);
-          if (retryRef.current === null) retryRef.current = setInterval(load, 5000);
+          if (retryRef.current === null) retryRef.current = setInterval(load, 2000);
         } else {
           stopRetry();
           setError("Failed to load MITRE heatmap data.");
