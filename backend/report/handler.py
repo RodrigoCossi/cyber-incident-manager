@@ -17,9 +17,7 @@ import logging
 
 import azure.functions as func
 
-from shared.graph_client import GraphClient
 from shared.blob_client import upload_report
-from report.pdf_builder import build_pdf
 
 bp = func.Blueprint()
 logger = logging.getLogger(__name__)
@@ -34,6 +32,9 @@ def report(req: func.HttpRequest) -> func.HttpResponse:
     if err:
         return err
     incident_id = req.route_params.get("id")
+
+    from shared.graph_client import GraphClient  # lazy — avoids SDK at load time
+    from report.pdf_builder import build_pdf  # lazy — avoids reportlab at load time
 
     graph = None
     try:

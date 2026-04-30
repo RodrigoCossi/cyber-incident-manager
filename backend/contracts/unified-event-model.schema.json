@@ -1,0 +1,69 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "unified-event-model",
+  "title": "Unified Event Model (UEM)",
+  "description": "Canonical schema for all normalized security events entering the pipeline. Every log source must map to this schema before processing. Defined in Sprint 1 task S1-A2.",
+  "type": "object",
+  "required": ["event_id", "timestamp", "source_system", "event_type", "severity"],
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "description": "Globally unique identifier for this event (UUID v4)"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO 8601 UTC timestamp of the event"
+    },
+    "source_system": {
+      "type": "string",
+      "enum": ["WindowsSecurity", "Sysmon", "DefenderForEndpoint", "Firewall", "EntraID", "Manual"],
+      "description": "Origin log source"
+    },
+    "event_type": {
+      "type": "string",
+      "enum": ["authentication", "process_creation", "network_connection", "alert", "file_operation", "credential_access", "lateral_movement"],
+      "description": "Normalized event category"
+    },
+    "severity": {
+      "type": "string",
+      "enum": ["low", "medium", "high", "critical"]
+    },
+    "correlation_id": {
+      "type": "string",
+      "description": "Batch identifier assigned by the Ingestion Agent"
+    },
+    "entities": {
+      "type": "object",
+      "properties": {
+        "user": { "type": "string" },
+        "host": { "type": "string" },
+        "process": { "type": "string" },
+        "ip_source": { "type": "string" },
+        "ip_destination": { "type": "string" },
+        "file": { "type": "string" },
+        "domain": { "type": "string" }
+      }
+    },
+    "raw_data": {
+      "type": "object",
+      "description": "Original log entry preserved verbatim"
+    },
+    "tags": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "MITRE tactic/technique labels added by the Threat Analysis Agent (e.g. T1059.001)"
+    },
+    "relationships": {
+      "type": "array",
+      "description": "Pre-computed links to other event_ids",
+      "items": {
+        "type": "object",
+        "properties": {
+          "related_event_id": { "type": "string" },
+          "relationship_type": { "type": "string" }
+        }
+      }
+    }
+  }
+}
