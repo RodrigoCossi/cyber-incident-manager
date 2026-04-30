@@ -30,7 +30,7 @@ from ir_assistant.handler import bp as ir_assistant_bp
 from report.handler import bp as report_bp
 from timeline.handler import bp as timeline_bp
 
-app = func.FunctionApp(http_auth_level=func.AuthLevel.FUNCTION)
+app = func.FunctionApp(http_auth_level=func.AuthLevel.ANONYMOUS)
 
 app.register_functions(ingest_bp)
 app.register_functions(correlate_bp)

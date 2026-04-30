@@ -25,8 +25,6 @@ import logging
 import azure.functions as func
 
 from shared.blob_client import read_batch
-from shared.graph_client import GraphClient
-from shared.openai_client import OpenAIClient
 from .chain_reasoning import find_ambiguous_clusters, reason_ambiguous_clusters
 from .entity_resolution import resolve_entities
 from .graph_builder import build_vertices, build_edges
@@ -93,6 +91,7 @@ def correlate(req: func.HttpRequest) -> func.HttpResponse:
     )
 
     # --- S2-A1 + S2-A2: Build Cosmos DB Gremlin graph ---
+    from shared.graph_client import GraphClient  # lazy — avoids SDK at load time
     graph = GraphClient()
     try:
         # Dedicated index vertex written first so timeline handler can always
@@ -118,12 +117,14 @@ def correlate(req: func.HttpRequest) -> func.HttpResponse:
             len(ambiguous),
         )
         try:
+            from shared.openai_client import OpenAIClient  # lazy — avoids azure SDK at load time
             llm_client = OpenAIClient()
             llm_chains = reason_ambiguous_clusters(ambiguous, client=llm_client)
         except Exception as exc:
             logger.warning("S2-A3 OpenAI client init failed: %s", exc)
 
         if llm_chains:
+            from shared.graph_client import GraphClient  # noqa: F811 — rebind for LLM chains
             graph = GraphClient()
             try:
                 edges_created += apply_chain_edges(llm_chains, graph, incident_id, correlation_id)
