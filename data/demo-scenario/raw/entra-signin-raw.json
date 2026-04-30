@@ -1,0 +1,237 @@
+[
+  {
+    "id": "entra-signin-00001",
+    "userDisplayName": "SVC Backup Account",
+    "userPrincipalName": "svc_backup@acme.com",
+    "appDisplayName": "Microsoft Azure",
+    "resourceDisplayName": "Azure Active Directory",
+    "ipAddress": "185.220.101.45",
+    "clientAppUsed": "Browser",
+    "status": {
+      "errorCode": 50074,
+      "failureReason": "Strong Authentication is required",
+      "additionalDetails": "MFA required by conditional access policy"
+    },
+    "conditionalAccessStatus": "failure",
+    "riskLevel": "medium",
+    "riskDetail": "anonymizedIPAddress",
+    "riskEventTypes": ["anonymizedIPAddress"],
+    "location": {
+      "city": "Unknown",
+      "countryOrRegion": "RU",
+      "geoCoordinates": {}
+    },
+    "deviceDetail": {
+      "browser": "Chrome 120.0",
+      "operatingSystem": "Windows 10"
+    },
+    "note": "First cloud login attempt — MFA challenge fired but attacker has no second factor"
+  },
+  {
+    "id": "entra-signin-00002",
+    "userDisplayName": "SVC Backup Account",
+    "userPrincipalName": "svc_backup@acme.com",
+    "appDisplayName": "Microsoft Azure",
+    "resourceDisplayName": "Azure Active Directory",
+    "ipAddress": "185.220.101.45",
+    "clientAppUsed": "Browser",
+    "status": {
+      "errorCode": 50076,
+      "failureReason": "Strong Authentication is required and user did not satisfy it",
+      "additionalDetails": "User did not complete MFA within time limit"
+    },
+    "conditionalAccessStatus": "failure",
+    "riskLevel": "high",
+    "riskDetail": "anonymizedIPAddress",
+    "riskEventTypes": ["anonymizedIPAddress", "unfamiliarFeatures"],
+    "location": {
+      "city": "Unknown",
+      "countryOrRegion": "RU",
+      "geoCoordinates": {}
+    },
+    "deviceDetail": {
+      "browser": "Chrome 120.0",
+      "operatingSystem": "Windows 10"
+    },
+    "note": "MFA timed out — attacker cannot complete second factor, pivot to legacy auth"
+  },
+  {
+    "id": "entra-signin-00003",
+    "userDisplayName": "SVC Backup Account",
+    "userPrincipalName": "svc_backup@acme.com",
+    "appDisplayName": "Microsoft Exchange Online",
+    "resourceDisplayName": "Office 365 Exchange Online",
+    "ipAddress": "185.220.101.45",
+    "clientAppUsed": "Other clients",
+    "status": {
+      "errorCode": 0,
+      "failureReason": null,
+      "additionalDetails": "MFA requirement satisfied by claim in the token"
+    },
+    "conditionalAccessStatus": "notApplied",
+    "riskLevel": "high",
+    "riskDetail": "anonymizedIPAddress",
+    "riskEventTypes": ["anonymizedIPAddress", "unfamiliarFeatures", "maliciousIPAddress"],
+    "location": {
+      "city": "Unknown",
+      "countryOrRegion": "RU",
+      "geoCoordinates": {}
+    },
+    "deviceDetail": {
+      "browser": "Unknown",
+      "operatingSystem": "Unknown"
+    },
+    "note": "SUCCESS via legacy authentication — conditional access policy not applied. Attacker bypassed MFA using basic auth protocol (IMAP/SMTP). This is T1078 + T1550."
+  },
+  {
+    "id": "entra-signin-00004",
+    "userDisplayName": "SVC Backup Account",
+    "userPrincipalName": "svc_backup@acme.com",
+    "appDisplayName": "SharePoint Online",
+    "resourceDisplayName": "Office 365 SharePoint Online",
+    "ipAddress": "185.220.101.45",
+    "clientAppUsed": "Other clients",
+    "status": {
+      "errorCode": 0,
+      "failureReason": null
+    },
+    "conditionalAccessStatus": "notApplied",
+    "riskLevel": "high",
+    "riskDetail": "anonymizedIPAddress",
+    "riskEventTypes": ["anonymizedIPAddress"],
+    "location": {
+      "city": "Unknown",
+      "countryOrRegion": "RU",
+      "geoCoordinates": {}
+    },
+    "accessedResources": [
+      "https://acme.sharepoint.com/sites/Finance/Shared Documents",
+      "https://acme.sharepoint.com/sites/HR/Shared Documents"
+    ],
+    "note": "Attacker accessed Finance and HR SharePoint document libraries using the bypassed session"
+  },
+  {
+    "id": "entra-signin-00005",
+    "userDisplayName": "SVC Backup Account",
+    "userPrincipalName": "svc_backup@acme.com",
+    "appDisplayName": "Azure Portal",
+    "resourceDisplayName": "Windows Azure Service Management API",
+    "ipAddress": "185.220.101.45",
+    "clientAppUsed": "Browser",
+    "status": {
+      "errorCode": 0,
+      "failureReason": null
+    },
+    "conditionalAccessStatus": "notApplied",
+    "riskLevel": "high",
+    "riskDetail": "anonymizedIPAddress",
+    "riskEventTypes": ["anonymizedIPAddress", "maliciousIPAddress"],
+    "location": {
+      "city": "Unknown",
+      "countryOrRegion": "RU",
+      "geoCoordinates": {}
+    },
+    "note": "Attacker accessed Azure Portal — potential cloud infrastructure reconnaissance or backdoor creation attempt"
+  },
+  {
+    "id": "entra-signin-00006",
+    "userDisplayName": "ACME Admin",
+    "userPrincipalName": "admin@acme.com",
+    "appDisplayName": "Microsoft Azure",
+    "resourceDisplayName": "Azure Active Directory",
+    "ipAddress": "185.220.101.45",
+    "clientAppUsed": "Browser",
+    "status": {
+      "errorCode": 50126,
+      "failureReason": "Invalid username or password",
+      "additionalDetails": "The username or password is incorrect"
+    },
+    "conditionalAccessStatus": "notApplied",
+    "riskLevel": "high",
+    "riskDetail": "anonymizedIPAddress",
+    "riskEventTypes": ["anonymizedIPAddress", "maliciousIPAddress"],
+    "location": {
+      "city": "Unknown",
+      "countryOrRegion": "RU",
+      "geoCoordinates": {}
+    },
+    "note": "Same attacker IP trying admin account — credential stuffing using dumped credentials from lsass.dmp"
+  },
+  {
+    "id": "entra-risk-00007",
+    "alertType": "IdentityProtection",
+    "userDisplayName": "SVC Backup Account",
+    "userPrincipalName": "svc_backup@acme.com",
+    "riskLevel": "high",
+    "riskState": "atRisk",
+    "riskEventType": "anonymizedIPAddress",
+    "riskDetail": "User signed in from an anonymized IP address (Tor network). This is a strong indicator of malicious activity.",
+    "detectedDateTime": "2026-04-19T08:27:00Z",
+    "lastUpdatedDateTime": "2026-04-19T08:27:00Z",
+    "mitreTechniques": ["T1078", "T1550"],
+    "recommendedAction": "Block user, revoke sessions, require password reset",
+    "note": "Entra Identity Protection auto-detected the Tor sign-in and raised a high-risk alert"
+  },
+  {
+    "id": "entra-signin-00008",
+    "userDisplayName": "SVC Backup Account",
+    "userPrincipalName": "svc_backup@acme.com",
+    "appDisplayName": "Microsoft Azure",
+    "resourceDisplayName": "Azure Active Directory",
+    "ipAddress": "185.220.101.45",
+    "clientAppUsed": "Other clients",
+    "status": {
+      "errorCode": 70011,
+      "failureReason": "The refresh token has expired due to inactivity",
+      "additionalDetails": "Session revoked by administrator due to risk detection"
+    },
+    "conditionalAccessStatus": "failure",
+    "riskLevel": "high",
+    "riskState": "remediated",
+    "note": "Entra auto-remediation revoked the risky session after Identity Protection alert — attacker's cloud access cut off"
+  },
+  {
+    "id": "entra-signin-00009",
+    "userDisplayName": "John Doe",
+    "userPrincipalName": "john.doe@acme.com",
+    "appDisplayName": "Microsoft Teams",
+    "resourceDisplayName": "Microsoft Teams",
+    "ipAddress": "10.0.2.20",
+    "clientAppUsed": "Mobile Apps and Desktop clients",
+    "status": {
+      "errorCode": 0,
+      "failureReason": null
+    },
+    "conditionalAccessStatus": "success",
+    "riskLevel": "none",
+    "riskDetail": "none",
+    "location": {
+      "city": "Paris",
+      "countryOrRegion": "FR",
+      "geoCoordinates": {}
+    },
+    "note": "Normal employee morning login to Teams from known corporate IP — no risk"
+  },
+  {
+    "id": "entra-signin-00010",
+    "userDisplayName": "Alice Smith",
+    "userPrincipalName": "alice.smith@acme.com",
+    "appDisplayName": "Microsoft Outlook",
+    "resourceDisplayName": "Office 365 Exchange Online",
+    "ipAddress": "86.75.30.9",
+    "clientAppUsed": "Mobile Apps and Desktop clients",
+    "status": {
+      "errorCode": 0,
+      "failureReason": null
+    },
+    "conditionalAccessStatus": "success",
+    "riskLevel": "none",
+    "riskDetail": "none",
+    "location": {
+      "city": "Paris",
+      "countryOrRegion": "FR",
+      "geoCoordinates": {}
+    },
+    "note": "Alice checking email on mobile phone from home — normal activity, MFA passed"
+  }
+]
