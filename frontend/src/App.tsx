@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, lazy, Suspense } from "react";
 import { Routes, Route, NavLink, useNavigate } from "react-router-dom";
 import Dashboard from "./components/Dashboard/Dashboard";
 import { usePipelineStatus } from "./hooks/usePipelineStatus";
