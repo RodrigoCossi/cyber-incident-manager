@@ -44,18 +44,20 @@ export default function Dashboard({
 }: DashboardProps) {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [submittingSource, setSubmittingSource] = useState<"file" | "demo" | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   // Idempotency guard: prevents StrictMode double-mount from firing the pipeline twice.
   const submittedRef = useRef(false);
   // Lets us abort the in-flight POST /orchestrate request when the user cancels.
   const orchestrateAbortRef = useRef<AbortController | null>(null);
 
-  async function submitEvents(events: unknown[], sourceSystem: string) {
+  async function submitEvents(events: unknown[], sourceSystem: string, source: "file" | "demo") {
     if (submittedRef.current) return;
     submittedRef.current = true;
     setError(null);
     setCorrelationId(null);
     setSubmitting(true);
+    setSubmittingSource(source);
     try {
       const result = await ingestLogs({ source_system: sourceSystem, events });
       setCorrelationId(result.correlation_id);
@@ -74,6 +76,7 @@ export default function Dashboard({
       setError(String(err));
     } finally {
       setSubmitting(false);
+      setSubmittingSource(null);
       submittedRef.current = false;
     }
   }
@@ -84,7 +87,7 @@ export default function Dashboard({
     try {
       const text = await file.text();
       const events = JSON.parse(text) as unknown[];
-      await submitEvents(events, "");
+      await submitEvents(events, "", "file");
     } catch (err) {
       setError(`Failed to parse file: ${String(err)}`);
     } finally {
@@ -93,7 +96,7 @@ export default function Dashboard({
   }
 
   async function handleLoadDemo() {
-    await submitEvents(demoEvents, "WindowsSecurity");
+    await submitEvents(demoEvents, "WindowsSecurity", "demo");
   }
 
   function handleReset() {
@@ -103,6 +106,7 @@ export default function Dashboard({
     orchestrateAbortRef.current = null;
     submittedRef.current = false;
     setSubmitting(false);
+    setSubmittingSource(null);
     setCorrelationId(null);
     setError(null);
   }
@@ -132,14 +136,31 @@ export default function Dashboard({
       {/* Log upload */}
       <section className="border border-htb-border rounded p-4 space-y-3">
         <h2 className="font-semibold text-gray-100">Upload log file</h2>
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept=".json"
-          disabled={inProgress}
-          onChange={handleFileUpload}
-          className="text-sm text-gray-100 file:mr-3 file:py-1.5 file:px-3 file:rounded file:border-0 file:bg-htb-green file:text-htb-bg file:font-semibold hover:file:bg-[#B6FF1F] file:cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-        />
+        <div className="flex items-center gap-3">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".json"
+            disabled={inProgress}
+            onChange={handleFileUpload}
+            className="hidden"
+          />
+          <button
+            type="button"
+            disabled={inProgress}
+            onClick={() => fileInputRef.current?.click()}
+            className="htb-btn-primary disabled:opacity-40 focus:outline-none focus:ring-2 focus:ring-htb-green focus:ring-offset-1 focus:ring-offset-htb-bg"
+          >
+            {submittingSource === "file" ? (
+              <>
+                <span className="animate-spin inline-block w-3 h-3 border border-htb-bg border-t-transparent rounded-full" />
+                Processing…
+              </>
+            ) : (
+              <>Choose File</>
+            )}
+          </button>
+        </div>
         <p className="text-xs text-gray-100">
           JSON array of raw log events. Source system is detected automatically. See <code>data/demo-scenario/raw/</code> for examples.
         </p>
@@ -154,7 +175,7 @@ export default function Dashboard({
             disabled={inProgress}
             className="htb-btn-primary disabled:opacity-40 focus:outline-none focus:ring-2 focus:ring-htb-green focus:ring-offset-1 focus:ring-offset-htb-bg"
           >
-            {inProgress ? (
+            {submittingSource === "demo" || (inProgress && submittingSource === null) ? (
               <>
                 <span className="animate-spin inline-block w-3 h-3 border border-htb-bg border-t-transparent rounded-full" />
                 Running…

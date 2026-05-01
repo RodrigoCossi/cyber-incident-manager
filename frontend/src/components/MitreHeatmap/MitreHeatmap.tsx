@@ -100,7 +100,7 @@ function buildEntries(
   }
   return narrative.mitre_timeline.map((n: MitreTimelineEntry) => {
     const step = stepByTechnique.get(n.technique_id);
-    const tactic = n.tactic.toLowerCase().replace(/\s+/g, "-");
+    const tactic = n.tactic.toLowerCase().replace(/[\s_]+/g, "-");
     return {
       technique_id: n.technique_id,
       technique_name: n.technique_name,
