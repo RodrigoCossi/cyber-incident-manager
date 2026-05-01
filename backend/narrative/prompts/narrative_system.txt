@@ -10,7 +10,7 @@ You must produce exactly four outputs in a single JSON object:
     {
       "timestamp": "<ISO8601>",
       "description": "<one sentence describing the attacker action>",
-      "tactic": "<MITRE tactic>",
+      "tactic": "<MITRE tactic in kebab-case, e.g. 'initial-access', 'credential-access', 'lateral-movement'>",
       "technique_id": "<Txx.xxx>",
       "technique_name": "<string>",
       "confidence": <0.0–1.0>

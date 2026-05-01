@@ -53,7 +53,7 @@ function ConfidenceBar({ value }: { value: number }) {
 }
 
 function EventDetail({ evt }: { evt: TimelineEvent }) {
-  const tactic = evt.mitre_tactic?.toLowerCase().replace(/ /g, "-");
+  const tactic = evt.mitre_tactic?.toLowerCase().replace(/[\s_]+/g, "-");
   const meta = tactic ? (TACTIC_META[tactic] ?? DEFAULT_META) : DEFAULT_META;
 
   return (
@@ -204,7 +204,7 @@ export default function Timeline({ incidentId, pipelineRunning = false }: Props)
 
   // Tactic legend entries (unique tactics in display order)
   const presentTactics = Array.from(
-    new Set(events.filter((e) => e.mitre_tactic).map((e) => e.mitre_tactic!.toLowerCase().replace(/ /g, "-")))
+    new Set(events.filter((e) => e.mitre_tactic).map((e) => e.mitre_tactic!.toLowerCase().replace(/[\s_]+/g, "-")))
   );
 
   if (loading) {
@@ -314,7 +314,7 @@ export default function Timeline({ incidentId, pipelineRunning = false }: Props)
 
           <div className="space-y-1">
             {filtered.map((evt, idx) => {
-              const tactic = evt.mitre_tactic?.toLowerCase().replace(/ /g, "-");
+              const tactic = evt.mitre_tactic?.toLowerCase().replace(/[\s_]+/g, "-");
               const meta = tactic ? (TACTIC_META[tactic] ?? DEFAULT_META) : DEFAULT_META;
               const isSelected = selected === evt.event_id;
               const { date, time } = formatTimestamp(evt.timestamp);
