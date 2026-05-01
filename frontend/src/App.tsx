@@ -1,5 +1,5 @@
-import { useState, useEffect } from "react";
-import { Routes, Route, NavLink } from "react-router-dom";
+import { useState, useEffect, useCallback } from "react";
+import { Routes, Route, NavLink, useNavigate } from "react-router-dom";
 import Dashboard from "./components/Dashboard/Dashboard";
 import Timeline from "./components/Timeline/Timeline";
 import MitreHeatmap from "./components/MitreHeatmap/MitreHeatmap";
@@ -8,12 +8,14 @@ import ContainmentPanel from "./components/ContainmentPanel/ContainmentPanel";
 import ReportDownload from "./components/ReportDownload/ReportDownload";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { usePipelineStatus } from "./hooks/usePipelineStatus";
+import { clearCache } from "./api/client";
 
 const STORAGE_KEY = "cyberim_active_incident_id";
 const CORRELATION_KEY = "cyberim_active_correlation_id";
 const FALLBACK_INCIDENT_ID = "INC-DEMO-001";
 
 export default function App() {
+  const navigate = useNavigate();
   const [activeIncidentId, setActiveIncidentId] = useState<string>(
     () => localStorage.getItem(STORAGE_KEY) ?? FALLBACK_INCIDENT_ID
   );
@@ -34,6 +36,16 @@ export default function App() {
     if (activeCorrelationId) localStorage.setItem(CORRELATION_KEY, activeCorrelationId);
     else localStorage.removeItem(CORRELATION_KEY);
   }, [activeCorrelationId]);
+
+  /** Reset to a clean slate — wipes localStorage + in-memory cache, navigates to Dashboard. */
+  const handleNewIncident = useCallback(() => {
+    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(CORRELATION_KEY);
+    clearCache();
+    setActiveIncidentId(FALLBACK_INCIDENT_ID);
+    setActiveCorrelationId(null);
+    navigate("/");
+  }, [navigate]);
 
   const isPipelineRunning = Object.values(pipelineStatus).some((s) => s === "running");
 
@@ -73,6 +85,13 @@ export default function App() {
               PIPELINE RUNNING
             </span>
           )}
+          <button
+            onClick={handleNewIncident}
+            title="Clear current incident and start fresh"
+            className="uppercase tracking-wider text-[10px] text-htb-muted hover:text-htb-green border border-htb-border hover:border-htb-green px-2 py-0.5 rounded transition-colors duration-150"
+          >
+            New Incident
+          </button>
           <span className="hidden md:inline">
             <span className="inline-block w-2 h-2 rounded-full bg-htb-green mr-1.5 shadow-htb-glow animate-pulse" />
             AGENT ONLINE

@@ -368,6 +368,7 @@ def threat_analysis(req: func.HttpRequest) -> func.HttpResponse:
             json.dumps(result),
             status_code=200,
             mimetype="application/json",
+            headers={"Cache-Control": "private, max-age=300"},
         )
     except jsonschema.ValidationError as exc:
         logger.error("Classification output failed schema validation: %s", exc.message)
@@ -418,4 +419,5 @@ def threat_analysis_get(req: func.HttpRequest) -> func.HttpResponse:
         json.dumps(result),
         status_code=200,
         mimetype="application/json",
+        headers={"Cache-Control": "private, max-age=300"},
     )

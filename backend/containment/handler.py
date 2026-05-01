@@ -98,6 +98,7 @@ def containment_get(req: func.HttpRequest) -> func.HttpResponse:
                 json.dumps(cached),
                 status_code=200,
                 mimetype="application/json",
+                headers={"Cache-Control": "private, max-age=300"},
             )
 
         # 2. Load MITRE classification
@@ -159,6 +160,7 @@ def containment_get(req: func.HttpRequest) -> func.HttpResponse:
         json.dumps(result),
         status_code=200,
         mimetype="application/json",
+        headers={"Cache-Control": "private, max-age=300"},
     )
 
 
