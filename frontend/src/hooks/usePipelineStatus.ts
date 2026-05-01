@@ -25,6 +25,13 @@ const STAGE_TIMEOUT_MS: Record<keyof PipelineStatusMap, number> = {
 
 const STAGE_ORDER: (keyof PipelineStatusMap)[] = ["ingest", "correlate", "classify", "narrate"];
 
+// Module-level maps keyed by correlationId so timers persist across component
+// remounts (page navigation, React StrictMode double-invocation, etc.).
+// Without this, the staleness timeout resets every time the Dashboard unmounts
+// and remounts, creating an infinite "running" display when the backend is stuck.
+const _stageStartedAt = new Map<string, Partial<Record<keyof PipelineStatusMap, number>>>();
+const _pollStartedAt = new Map<string, number>();
+
 function isTerminal(s: PipelineStatusMap): boolean {
   return Object.values(s).every((v) => v === "done" || v === "idle") &&
     s.narrate === "done";
@@ -56,9 +63,6 @@ function advanceIdleAfterDone(s: PipelineStatusMap): PipelineStatusMap {
 export function usePipelineStatus(correlationId: string | null) {
   const [status, setStatus] = useState<PipelineStatusMap>(INITIAL_STATUS);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  // Track when each stage last transitioned TO "running" so we can surface a
-  // timeout error if it stays running longer than STAGE_TIMEOUT_MS.
-  const stageStartedAt = useRef<Partial<Record<keyof PipelineStatusMap, number>>>({});
 
   function stopPolling() {
     if (intervalRef.current !== null) {
@@ -70,16 +74,35 @@ export function usePipelineStatus(correlationId: string | null) {
   useEffect(() => {
     if (!correlationId) {
       setStatus(INITIAL_STATUS);
-      stageStartedAt.current = {};
+      // Clear module-level tracking so a fresh run starts clean.
+      _stageStartedAt.delete("__prev__");
+      _pollStartedAt.delete("__prev__");
       return;
     }
 
+    // Initialise module-level tracking for this correlationId if not already set.
+    if (!_pollStartedAt.has(correlationId)) {
+      _pollStartedAt.set(correlationId, Date.now());
+    }
+    if (!_stageStartedAt.has(correlationId)) {
+      _stageStartedAt.set(correlationId, {});
+    }
+
     let consecutiveErrors = 0;
-    const startedAt = Date.now();
+    // Guard against stale async poll() calls resolving after the effect is
+    // cleaned up (e.g. user cancelled mid-poll). Without this, an in-flight
+    // poll can overwrite the INITIAL_STATUS reset with stale "running" data,
+    // leaving the UI stuck even after clicking Cancel.
+    let cancelled = false;
 
     async function poll() {
+      if (cancelled) return;
+
+      const pollStart = _pollStartedAt.get(correlationId!)!;
+      const stageStart = _stageStartedAt.get(correlationId!)!;
+
       // Hard safety cap — mark the stuck stage as error so the UI unfreezes.
-      if (Date.now() - startedAt > MAX_POLL_DURATION_MS) {
+      if (Date.now() - pollStart > MAX_POLL_DURATION_MS) {
         setStatus((prev) => {
           const runningKey = (Object.keys(prev) as (keyof PipelineStatusMap)[]).find(
             (k) => prev[k] === "running"
@@ -92,14 +115,15 @@ export function usePipelineStatus(correlationId: string | null) {
 
       try {
         const next = await getPipelineStatus(correlationId!);
+        if (cancelled) return;
         consecutiveErrors = 0;
 
         // Track when each stage first becomes "running".
         (Object.keys(next) as (keyof PipelineStatusMap)[]).forEach((k) => {
-          if (next[k] === "running" && stageStartedAt.current[k] === undefined) {
-            stageStartedAt.current[k] = Date.now();
+          if (next[k] === "running" && stageStart[k] === undefined) {
+            stageStart[k] = Date.now();
           } else if (next[k] !== "running") {
-            delete stageStartedAt.current[k];
+            delete stageStart[k];
           }
         });
 
@@ -107,8 +131,8 @@ export function usePipelineStatus(correlationId: string | null) {
         const stalledKey = (Object.keys(next) as (keyof PipelineStatusMap)[]).find(
           (k) =>
             next[k] === "running" &&
-            stageStartedAt.current[k] !== undefined &&
-            Date.now() - stageStartedAt.current[k]! > STAGE_TIMEOUT_MS[k]
+            stageStart[k] !== undefined &&
+            Date.now() - stageStart[k]! > STAGE_TIMEOUT_MS[k]
         );
         if (stalledKey) {
           setStatus({ ...next, [stalledKey]: "error" as StageStatus });
@@ -120,6 +144,7 @@ export function usePipelineStatus(correlationId: string | null) {
         setStatus(advanced);
         if (isTerminal(advanced) || hasError(advanced)) stopPolling();
       } catch {
+        if (cancelled) return;
         // Backend may return 404 until the orchestrator persists the first
         // status record. Keep polling through transient errors; only mark a
         // running stage as "error" after several consecutive failures.
@@ -139,7 +164,10 @@ export function usePipelineStatus(correlationId: string | null) {
 
     poll();
     intervalRef.current = setInterval(poll, POLL_INTERVAL_MS);
-    return stopPolling;
+    return () => {
+      cancelled = true;
+      stopPolling();
+    };
   }, [correlationId]);
 
   return status;

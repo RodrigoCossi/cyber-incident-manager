@@ -12,7 +12,7 @@
     "duration_seconds": 8,
     "rule_matched": "ALLOW-RDP-INBOUND",
     "session_state": "CLOSED",
-    "note": "Short-lived session — authentication failed, connection dropped"
+    "note": "Short-lived session \u00e2\u20ac\u201d authentication failed, connection dropped"
   },
   {
     "action": "ALLOW",
@@ -29,7 +29,7 @@
     "session_state": "ESTABLISHED",
     "geo_country": "RU",
     "ip_reputation": "TOR_EXIT_NODE",
-    "note": "Long-lived RDP session from Tor exit node — sustained attacker session"
+    "note": "Long-lived RDP session from Tor exit node \u00e2\u20ac\u201d sustained attacker session"
   },
   {
     "action": "ALLOW",
@@ -45,7 +45,8 @@
     "rule_matched": "ALLOW-OUTBOUND-WEB",
     "session_state": "CLOSED",
     "ip_reputation": "TOR_EXIT_NODE",
-    "note": "Outbound to same attacker IP on non-standard port 8080 — C2 beacon"
+    "note": "Outbound to same attacker IP on non-standard port 8080 \u00e2\u20ac\u201d C2 beacon",
+    "hostname": "WS-042"
   },
   {
     "action": "ALLOW",
@@ -61,7 +62,8 @@
     "rule_matched": "ALLOW-OUTBOUND-WEB",
     "session_state": "CLOSED",
     "ip_reputation": "TOR_EXIT_NODE",
-    "note": "204KB download from attacker-controlled server — tool staging"
+    "note": "204KB download from attacker-controlled server \u00e2\u20ac\u201d tool staging",
+    "hostname": "WS-042"
   },
   {
     "action": "ALLOW",
@@ -76,7 +78,8 @@
     "duration_seconds": 1168,
     "rule_matched": "ALLOW-INTERNAL-RDP",
     "session_state": "ESTABLISHED",
-    "note": "RDP from workstation WS-042 (10.0.1.42) to DB server SRV-DB-01 (10.0.1.50) — unusual workstation-to-server RDP"
+    "note": "RDP from workstation WS-042 (10.0.1.42) to DB server SRV-DB-01 (10.0.1.50) \u00e2\u20ac\u201d unusual workstation-to-server RDP",
+    "hostname": "WS-042"
   },
   {
     "action": "ALLOW",
@@ -94,7 +97,9 @@
     "session_state": "CLOSED",
     "domain_age_days": 14,
     "ip_reputation": "SUSPICIOUS",
-    "note": "50MB HTTPS upload to newly registered domain — high-confidence exfiltration"
+    "note": "50MB HTTPS upload to newly registered domain \u00e2\u20ac\u201d high-confidence exfiltration",
+    "dst_domain": "cdn-delivery-fast.net",
+    "hostname": "WS-042"
   },
   {
     "action": "ALLOW",
@@ -112,7 +117,9 @@
     "session_state": "CLOSED",
     "domain_age_days": 14,
     "ip_reputation": "SUSPICIOUS",
-    "note": "200MB HTTPS upload from DB server to same suspicious domain — finance database exfiltration"
+    "note": "200MB HTTPS upload from DB server to same suspicious domain \u00e2\u20ac\u201d finance database exfiltration",
+    "dst_domain": "cdn-delivery-fast.net",
+    "hostname": "SRV-DB-01"
   },
   {
     "action": "ALLOW",
@@ -128,7 +135,8 @@
     "bytes_sent": 68,
     "bytes_received": 84,
     "duration_seconds": 0,
-    "note": "DNS resolution of exfiltration domain — first time this domain seen in environment"
+    "note": "DNS resolution of exfiltration domain \u00e2\u20ac\u201d first time this domain seen in environment",
+    "hostname": "WS-042"
   },
   {
     "action": "ALLOW",
@@ -143,7 +151,7 @@
     "duration_seconds": 0,
     "rule_matched": "ALLOW-RDP-INBOUND",
     "session_state": "CLOSED",
-    "note": "TCP FIN — attacker closed the RDP session after completing attack"
+    "note": "TCP FIN \u00e2\u20ac\u201d attacker closed the RDP session after completing attack"
   },
   {
     "action": "ALLOW",
@@ -159,7 +167,9 @@
     "duration_seconds": 12,
     "rule_matched": "ALLOW-OUTBOUND-HTTPS",
     "session_state": "CLOSED",
-    "note": "Normal HTTPS browsing — user alice.smith accessing Microsoft portal"
+    "note": "Normal HTTPS browsing \u00e2\u20ac\u201d user alice.smith accessing Microsoft portal",
+    "dst_domain": "microsoft.com",
+    "hostname": "WS-101"
   },
   {
     "action": "ALLOW",
@@ -175,6 +185,8 @@
     "duration_seconds": 240,
     "rule_matched": "ALLOW-OUTBOUND-HTTPS",
     "session_state": "CLOSED",
-    "note": "Windows Update download — large bytes_received is expected and normal here"
+    "note": "Windows Update download \u00e2\u20ac\u201d large bytes_received is expected and normal here",
+    "dst_domain": "windowsupdate.microsoft.com",
+    "hostname": "WS-101"
   }
 ]
