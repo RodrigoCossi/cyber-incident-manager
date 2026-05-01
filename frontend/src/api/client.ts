@@ -16,12 +16,25 @@ const REQUEST_TIMEOUT_MS = 60_000;
 // re-running expensive Cosmos Gremlin queries on every mount.
 const _getCache = new Map<string, unknown>();
 
+// In-flight deduplication: if two callers request the same cacheable path
+// simultaneously, they share one pending promise instead of firing two requests.
+const _pendingCache = new Map<string, Promise<unknown>>();
+
 /** Drop cached GETs for a specific incident. Call this when a new pipeline
  *  run produces fresh data so stale results aren't shown. */
 export function invalidateIncidentCache(incidentId: string): void {
   for (const key of Array.from(_getCache.keys())) {
     if (key.includes(`/incidents/${incidentId}/`)) _getCache.delete(key);
   }
+  for (const key of Array.from(_pendingCache.keys())) {
+    if (key.includes(`/incidents/${incidentId}/`)) _pendingCache.delete(key);
+  }
+}
+
+/** Wipe the entire in-memory GET cache (e.g. on "New Incident" reset). */
+export function clearCache(): void {
+  _getCache.clear();
+  _pendingCache.clear();
 }
 
 export class ApiError extends Error {
@@ -82,10 +95,23 @@ async function withMockFallback<T>(
   if (USE_MOCK) return loadMock();
   const { useCache, ...fetchInit } = init ?? {};
   const cacheable = useCache === true && (!fetchInit.method || fetchInit.method === "GET");
+
+  // 1. Resolved cache hit — return immediately
   if (cacheable && _getCache.has(path)) return _getCache.get(path) as T;
-  const data = await apiFetch<T>(path, fetchInit);
-  if (cacheable) _getCache.set(path, data);
-  return data;
+
+  // 2. In-flight deduplication — share the pending promise
+  if (cacheable && _pendingCache.has(path)) return _pendingCache.get(path) as Promise<T>;
+
+  // 3. Fire the real request, track it in _pendingCache while in-flight
+  const request = apiFetch<T>(path, fetchInit).then((data) => {
+    if (cacheable) _getCache.set(path, data);
+    return data;
+  }).finally(() => {
+    _pendingCache.delete(path);
+  });
+
+  if (cacheable) _pendingCache.set(path, request as Promise<unknown>);
+  return request;
 }
 
 // --- Ingest ---
@@ -96,9 +122,7 @@ export interface IngestRequest {
 }
 
 export async function ingestLogs(req: IngestRequest): Promise<{ correlation_id: string; events_received: number; events_normalized: number }> {
-  // A new ingest invalidates *all* cached incident GETs — old data is stale.
-  _getCache.clear();
-  return withMockFallback(
+  const result = await withMockFallback(
     "/ingest",
     () => {
       const correlationId = `mock-cid-${Date.now()}`;
@@ -111,6 +135,10 @@ export async function ingestLogs(req: IngestRequest): Promise<{ correlation_id: 
     },
     { method: "POST", body: JSON.stringify(req) }
   );
+  // Invalidate only the incident produced by this ingest — other incidents' cache stays valid.
+  const newIncidentId = "INC-" + result.correlation_id.substring(0, 8).toUpperCase();
+  invalidateIncidentCache(newIncidentId);
+  return result;
 }
 
 // --- Pipeline status (polling) ---

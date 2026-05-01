@@ -124,4 +124,5 @@ def get_timeline(req: func.HttpRequest) -> func.HttpResponse:
         json.dumps(data),
         status_code=status_code,
         mimetype="application/json",
+        headers={"Cache-Control": "private, max-age=300"} if status_code == 200 else {},
     )

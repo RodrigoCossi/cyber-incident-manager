@@ -130,6 +130,7 @@ def narrative(req: func.HttpRequest) -> func.HttpResponse:
                 json.dumps(cached),
                 status_code=200,
                 mimetype="application/json",
+                headers={"Cache-Control": "private, max-age=300"},
             )
 
         # 2. Load stored classification (written by Threat Analysis Agent)
@@ -179,4 +180,5 @@ def narrative(req: func.HttpRequest) -> func.HttpResponse:
         json.dumps(result),
         status_code=200,
         mimetype="application/json",
+        headers={"Cache-Control": "private, max-age=300"},
     )
