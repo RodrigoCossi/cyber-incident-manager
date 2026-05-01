@@ -84,7 +84,7 @@ export default function Dashboard({
     try {
       const text = await file.text();
       const events = JSON.parse(text) as unknown[];
-      await submitEvents(events, "Manual");
+      await submitEvents(events, "");
     } catch (err) {
       setError(`Failed to parse file: ${String(err)}`);
     } finally {
@@ -141,7 +141,7 @@ export default function Dashboard({
           className="text-sm text-gray-100 file:mr-3 file:py-1.5 file:px-3 file:rounded file:border-0 file:bg-htb-green file:text-htb-bg file:font-semibold hover:file:bg-[#B6FF1F] file:cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
         />
         <p className="text-xs text-gray-100">
-          JSON array of raw log events. See <code>data/demo-scenario/</code> for the expected format.
+          JSON array of raw log events. Source system is detected automatically. See <code>data/demo-scenario/raw/</code> for examples.
         </p>
       </section>
 

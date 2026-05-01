@@ -70,16 +70,17 @@ echo.
 echo [2/4] Deploying backend to Azure Function App...
 echo       Target: cyber-incident-func-dev
 
-call .venv\Scripts\activate.bat
-pushd backend
+call "%~dp0.venv\Scripts\activate.bat"
+cd /d "%~dp0backend"
 func azure functionapp publish cyber-incident-func-dev --python
 if %ERRORLEVEL% NEQ 0 (
     echo ERROR: Backend deployment failed.
     echo        Make sure the Function App cyber-incident-func-dev exists
     echo        and you have Contributor access.
-    popd & pause & exit /b 1
+    cd /d "%~dp0"
+    pause & exit /b 1
 )
-popd
+cd /d "%~dp0"
 echo       Backend deployed.
 
 :: ---------------------------------------------------------------

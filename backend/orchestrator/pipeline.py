@@ -318,7 +318,14 @@ def run_full_pipeline(
 
     # --- Step 1: Load events ---
     if events is None:
-        events = load_events(correlation_id)  # raises ValueError if empty
+        try:
+            events = load_events(correlation_id)
+        except ValueError:
+            # Ingest ran but wrote 0 events (all parse errors, or blob write failed).
+            # Persist an error state so the frontend stops polling immediately.
+            pipeline_status["ingest"] = "error"
+            _persist_status(correlation_id, pipeline_status)
+            raise
 
     # --- Step 2: Correlate ---
     pipeline_status["correlate"] = "running"

@@ -15,7 +15,9 @@
     "conditionalAccessStatus": "failure",
     "riskLevel": "medium",
     "riskDetail": "anonymizedIPAddress",
-    "riskEventTypes": ["anonymizedIPAddress"],
+    "riskEventTypes": [
+      "anonymizedIPAddress"
+    ],
     "location": {
       "city": "Unknown",
       "countryOrRegion": "RU",
@@ -25,7 +27,8 @@
       "browser": "Chrome 120.0",
       "operatingSystem": "Windows 10"
     },
-    "note": "First cloud login attempt — MFA challenge fired but attacker has no second factor"
+    "note": "First cloud login attempt \u00e2\u20ac\u201d MFA challenge fired but attacker has no second factor",
+    "createdDateTime": "2026-04-19T08:22:00Z"
   },
   {
     "id": "entra-signin-00002",
@@ -43,7 +46,10 @@
     "conditionalAccessStatus": "failure",
     "riskLevel": "high",
     "riskDetail": "anonymizedIPAddress",
-    "riskEventTypes": ["anonymizedIPAddress", "unfamiliarFeatures"],
+    "riskEventTypes": [
+      "anonymizedIPAddress",
+      "unfamiliarFeatures"
+    ],
     "location": {
       "city": "Unknown",
       "countryOrRegion": "RU",
@@ -53,7 +59,8 @@
       "browser": "Chrome 120.0",
       "operatingSystem": "Windows 10"
     },
-    "note": "MFA timed out — attacker cannot complete second factor, pivot to legacy auth"
+    "note": "MFA timed out \u00e2\u20ac\u201d attacker cannot complete second factor, pivot to legacy auth",
+    "createdDateTime": "2026-04-19T08:23:30Z"
   },
   {
     "id": "entra-signin-00003",
@@ -71,7 +78,11 @@
     "conditionalAccessStatus": "notApplied",
     "riskLevel": "high",
     "riskDetail": "anonymizedIPAddress",
-    "riskEventTypes": ["anonymizedIPAddress", "unfamiliarFeatures", "maliciousIPAddress"],
+    "riskEventTypes": [
+      "anonymizedIPAddress",
+      "unfamiliarFeatures",
+      "maliciousIPAddress"
+    ],
     "location": {
       "city": "Unknown",
       "countryOrRegion": "RU",
@@ -81,7 +92,8 @@
       "browser": "Unknown",
       "operatingSystem": "Unknown"
     },
-    "note": "SUCCESS via legacy authentication — conditional access policy not applied. Attacker bypassed MFA using basic auth protocol (IMAP/SMTP). This is T1078 + T1550."
+    "note": "SUCCESS via legacy authentication \u00e2\u20ac\u201d conditional access policy not applied. Attacker bypassed MFA using basic auth protocol (IMAP/SMTP). This is T1078 + T1550.",
+    "createdDateTime": "2026-04-19T08:24:45Z"
   },
   {
     "id": "entra-signin-00004",
@@ -98,7 +110,9 @@
     "conditionalAccessStatus": "notApplied",
     "riskLevel": "high",
     "riskDetail": "anonymizedIPAddress",
-    "riskEventTypes": ["anonymizedIPAddress"],
+    "riskEventTypes": [
+      "anonymizedIPAddress"
+    ],
     "location": {
       "city": "Unknown",
       "countryOrRegion": "RU",
@@ -108,7 +122,8 @@
       "https://acme.sharepoint.com/sites/Finance/Shared Documents",
       "https://acme.sharepoint.com/sites/HR/Shared Documents"
     ],
-    "note": "Attacker accessed Finance and HR SharePoint document libraries using the bypassed session"
+    "note": "Attacker accessed Finance and HR SharePoint document libraries using the bypassed session",
+    "createdDateTime": "2026-04-19T08:35:10Z"
   },
   {
     "id": "entra-signin-00005",
@@ -125,13 +140,17 @@
     "conditionalAccessStatus": "notApplied",
     "riskLevel": "high",
     "riskDetail": "anonymizedIPAddress",
-    "riskEventTypes": ["anonymizedIPAddress", "maliciousIPAddress"],
+    "riskEventTypes": [
+      "anonymizedIPAddress",
+      "maliciousIPAddress"
+    ],
     "location": {
       "city": "Unknown",
       "countryOrRegion": "RU",
       "geoCoordinates": {}
     },
-    "note": "Attacker accessed Azure Portal — potential cloud infrastructure reconnaissance or backdoor creation attempt"
+    "note": "Attacker accessed Azure Portal \u00e2\u20ac\u201d potential cloud infrastructure reconnaissance or backdoor creation attempt",
+    "createdDateTime": "2026-04-19T08:40:22Z"
   },
   {
     "id": "entra-signin-00006",
@@ -149,13 +168,17 @@
     "conditionalAccessStatus": "notApplied",
     "riskLevel": "high",
     "riskDetail": "anonymizedIPAddress",
-    "riskEventTypes": ["anonymizedIPAddress", "maliciousIPAddress"],
+    "riskEventTypes": [
+      "anonymizedIPAddress",
+      "maliciousIPAddress"
+    ],
     "location": {
       "city": "Unknown",
       "countryOrRegion": "RU",
       "geoCoordinates": {}
     },
-    "note": "Same attacker IP trying admin account — credential stuffing using dumped credentials from lsass.dmp"
+    "note": "Same attacker IP trying admin account \u00e2\u20ac\u201d credential stuffing using dumped credentials from lsass.dmp",
+    "createdDateTime": "2026-04-19T08:32:05Z"
   },
   {
     "id": "entra-risk-00007",
@@ -168,9 +191,14 @@
     "riskDetail": "User signed in from an anonymized IP address (Tor network). This is a strong indicator of malicious activity.",
     "detectedDateTime": "2026-04-19T08:27:00Z",
     "lastUpdatedDateTime": "2026-04-19T08:27:00Z",
-    "mitreTechniques": ["T1078", "T1550"],
+    "mitreTechniques": [
+      "T1078",
+      "T1550"
+    ],
     "recommendedAction": "Block user, revoke sessions, require password reset",
-    "note": "Entra Identity Protection auto-detected the Tor sign-in and raised a high-risk alert"
+    "note": "Entra Identity Protection auto-detected the Tor sign-in and raised a high-risk alert",
+    "createdDateTime": "2026-04-19T08:27:00Z",
+    "source_system": "EntraID"
   },
   {
     "id": "entra-signin-00008",
@@ -188,7 +216,8 @@
     "conditionalAccessStatus": "failure",
     "riskLevel": "high",
     "riskState": "remediated",
-    "note": "Entra auto-remediation revoked the risky session after Identity Protection alert — attacker's cloud access cut off"
+    "note": "Entra auto-remediation revoked the risky session after Identity Protection alert \u00e2\u20ac\u201d attacker's cloud access cut off",
+    "createdDateTime": "2026-04-19T09:05:00Z"
   },
   {
     "id": "entra-signin-00009",
@@ -210,7 +239,8 @@
       "countryOrRegion": "FR",
       "geoCoordinates": {}
     },
-    "note": "Normal employee morning login to Teams from known corporate IP — no risk"
+    "note": "Normal employee morning login to Teams from known corporate IP \u00e2\u20ac\u201d no risk",
+    "createdDateTime": "2026-04-19T08:55:00Z"
   },
   {
     "id": "entra-signin-00010",
@@ -232,6 +262,7 @@
       "countryOrRegion": "FR",
       "geoCoordinates": {}
     },
-    "note": "Alice checking email on mobile phone from home — normal activity, MFA passed"
+    "note": "Alice checking email on mobile phone from home \u00e2\u20ac\u201d normal activity, MFA passed",
+    "createdDateTime": "2026-04-19T08:58:00Z"
   }
 ]
