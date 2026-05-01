@@ -1,6 +1,6 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { NavLink } from "react-router-dom";
-import { ingestLogs, orchestrate } from "../../api/client";
+import { getContainmentPlan, getTimeline, ingestLogs, orchestrate } from "../../api/client";
 import { INITIAL_STATUS, PipelineStatusMap } from "../../hooks/usePipelineStatus";
 import demoEvents from "../../mock/demo-events.json";
 
@@ -63,8 +63,14 @@ export default function Dashboard({
       onIncidentReady(incidentId);
 
       // Fire-and-forget: start the analysis pipeline. Status polling handles progress display.
+      // Suppress timeout errors — orchestrate runs 45-90s but the pipeline continues in the
+      // backend regardless of whether the HTTP connection is still open.
       orchestrate(result.correlation_id).catch((err) => {
-        setError(`Pipeline failed to start: ${String(err)}`);
+        const isTimeout = String(err).toLowerCase().includes("timed out") ||
+          String(err).toLowerCase().includes("timeout");
+        if (!isTimeout) {
+          setError(`Pipeline failed to start: ${String(err)}`);
+        }
       });
     } catch (err) {
       setError(String(err));
@@ -101,6 +107,33 @@ export default function Dashboard({
   const isDone = pipelineStatus.narrate === "done";
   const hasError = Object.values(pipelineStatus).some((s) => s === "error");
   const isIdle = pipelineStatus === INITIAL_STATUS || Object.values(pipelineStatus).every((s) => s === "idle");
+
+  // Verify that timeline data is actually available before showing "Pipeline complete".
+  const [dataReady, setDataReady] = useState(false);
+  const dataCheckRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  useEffect(() => {
+    if (!isDone || !correlationId) {
+      setDataReady(false);
+      if (dataCheckRef.current) { clearInterval(dataCheckRef.current); dataCheckRef.current = null; }
+      return;
+    }
+    const incidentId = "INC-" + correlationId.substring(0, 8).toUpperCase();
+    function check() {
+      getTimeline(incidentId)
+        .then(() => {
+          setDataReady(true);
+          if (dataCheckRef.current) { clearInterval(dataCheckRef.current); dataCheckRef.current = null; }
+          // Prefetch containment plan in the background so the GPT-4o call happens
+          // now (while user reads Timeline) instead of when they click the tab.
+          getContainmentPlan(incidentId).catch(() => { /* non-fatal — tab will retry */ });
+        })
+        .catch(() => { /* keep polling */ });
+    }
+    check();
+    dataCheckRef.current = setInterval(check, 1500);
+    return () => { if (dataCheckRef.current) { clearInterval(dataCheckRef.current); dataCheckRef.current = null; } };
+  }, [isDone, correlationId]);
 
   return (
     <div className="max-w-2xl space-y-6">
@@ -185,10 +218,10 @@ export default function Dashboard({
             ◉ Starting pipeline… waiting for orchestrator to begin.
           </p>
         )}
-        {isDone && (
+        {isDone && dataReady && (
           <div className="space-y-2">
             <p className="text-green-400 text-sm pt-1">
-              Pipeline complete — navigate to Timeline or MITRE Heatmap to review results.
+              ✓ Pipeline complete — navigate to Timeline or MITRE Heatmap to review results.
             </p>
             <NavLink
               to={`/incidents/${"INC-" + (correlationId ?? "").substring(0, 8).toUpperCase()}/report`}
@@ -197,6 +230,11 @@ export default function Dashboard({
               View Report →
             </NavLink>
           </div>
+        )}
+        {isDone && !dataReady && (
+          <p className="text-yellow-400 text-sm pt-1 animate-pulse">
+            ◉ Pipeline complete — indexing graph data, Timeline will be ready shortly…
+          </p>
         )}
         {hasError && (
           <p className="text-red-400 text-sm pt-1">

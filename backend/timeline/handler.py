@@ -111,17 +111,15 @@ def get_timeline(req: func.HttpRequest) -> func.HttpResponse:
         return err
     incident_id = req.route_params.get("id")
 
-    from shared.graph_client import GraphClient
+    from shared.graph_client import get_shared_graph
     from shared.blob_client import read_batch
 
-    graph = GraphClient()
-    try:
-        data, status_code = _run_timeline(incident_id, graph, read_batch)
-    finally:
-        graph.close()
+    graph = get_shared_graph()
+    data, status_code = _run_timeline(incident_id, graph, read_batch)
 
     return func.HttpResponse(
         json.dumps(data),
         status_code=status_code,
         mimetype="application/json",
+        headers={"Cache-Control": "private, max-age=300"} if status_code == 200 else {},
     )

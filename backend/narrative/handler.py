@@ -118,24 +118,23 @@ def narrative(req: func.HttpRequest) -> func.HttpResponse:
         return err
     incident_id = req.route_params.get("id")
 
-    from shared.graph_client import GraphClient
+    from shared.graph_client import get_shared_graph
 
-    graph = GraphClient()
-    try:
-        # 1. Return cached narrative if already generated
-        cached = graph.get_narrative(incident_id)
-        if cached:
-            logger.info("Returning cached narrative for %s", incident_id)
-            return func.HttpResponse(
-                json.dumps(cached),
-                status_code=200,
-                mimetype="application/json",
-            )
+    graph = get_shared_graph()
 
-        # 2. Load stored classification (written by Threat Analysis Agent)
-        classification = graph.get_classification(incident_id)
-    finally:
-        graph.close()
+    # 1. Return cached narrative if already generated
+    cached = graph.get_narrative(incident_id)
+    if cached:
+        logger.info("Returning cached narrative for %s", incident_id)
+        return func.HttpResponse(
+            json.dumps(cached),
+            status_code=200,
+            mimetype="application/json",
+            headers={"Cache-Control": "private, max-age=300"},
+        )
+
+    # 2. Load stored classification (written by Threat Analysis Agent)
+    classification = graph.get_classification(incident_id)
 
     if classification is None:
         return func.HttpResponse(
@@ -169,9 +168,7 @@ def narrative(req: func.HttpRequest) -> func.HttpResponse:
 
     # 4. Cache in graph (non-fatal) and return
     try:
-        graph2 = GraphClient()
-        graph2.store_narrative(incident_id, result)
-        graph2.close()
+        graph.store_narrative(incident_id, result)
     except Exception as exc:
         logger.warning("Failed to cache narrative for %s (non-fatal): %s", incident_id, exc)
 
@@ -179,4 +176,5 @@ def narrative(req: func.HttpRequest) -> func.HttpResponse:
         json.dumps(result),
         status_code=200,
         mimetype="application/json",
+        headers={"Cache-Control": "private, max-age=300"},
     )

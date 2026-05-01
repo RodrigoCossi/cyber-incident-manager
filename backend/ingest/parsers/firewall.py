@@ -57,7 +57,8 @@ def parse(raw: dict[str, Any]) -> dict[str, Any]:
 
     severity = _severity(raw_data)
 
-    # Extract entities
+    # Extract entities — check raw_data first, then fall back to a pre-supplied entities dict.
+    pre_entities: dict = raw.get("entities") or {}
     entities: dict[str, str] = {}
     for uem_field, raw_fields in [
         ("ip_source",      ["src_ip", "source_ip", "SourceIP"]),
@@ -71,6 +72,10 @@ def parse(raw: dict[str, Any]) -> dict[str, Any]:
             if val and val not in ("-", ""):
                 entities[uem_field] = str(val)
                 break
+        else:
+            fallback = pre_entities.get(uem_field)
+            if fallback and str(fallback) not in ("-", ""):
+                entities[uem_field] = str(fallback)
 
     return make_event(
         source_system="Firewall",
