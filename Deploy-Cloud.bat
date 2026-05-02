@@ -70,17 +70,16 @@ echo.
 echo [2/4] Deploying backend to Azure Function App...
 echo       Target: cyber-incident-func-dev
 
-call "%~dp0.venv\Scripts\activate.bat"
-cd /d "%~dp0backend"
-func azure functionapp publish cyber-incident-func-dev --python
+powershell -NoProfile -ExecutionPolicy Bypass -Command ^
+    "Push-Location '%~dp0backend';" ^
+    "func azure functionapp publish cyber-incident-func-dev --python;" ^
+    "if ($LASTEXITCODE -ne 0) { exit 1 }"
 if %ERRORLEVEL% NEQ 0 (
     echo ERROR: Backend deployment failed.
     echo        Make sure the Function App cyber-incident-func-dev exists
     echo        and you have Contributor access.
-    cd /d "%~dp0"
     pause & exit /b 1
 )
-cd /d "%~dp0"
 echo       Backend deployed.
 
 :: ---------------------------------------------------------------
