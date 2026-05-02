@@ -32,7 +32,8 @@ logger = logging.getLogger(__name__)
 # ── Prompt and schema loaded once at cold-start ────────────────────────────────
 
 _PROMPTS_DIR = pathlib.Path(__file__).parent / "prompts"
-_CONTRACTS_DIR = pathlib.Path(__file__).parent.parent.parent / "contracts"
+# contracts/ is copied into backend/ for deployment; go up 2 levels (threat_analysis → backend → contracts)
+_CONTRACTS_DIR = pathlib.Path(__file__).parent.parent / "contracts"
 
 _SYSTEM_PROMPT: str = (_PROMPTS_DIR / "system_message.txt").read_text(encoding="utf-8")
 
@@ -40,9 +41,17 @@ _FEW_SHOT_EXAMPLES: list[dict[str, Any]] = json.loads(
     (_PROMPTS_DIR / "few_shot_examples.json").read_text(encoding="utf-8")
 )
 
-_OUTPUT_SCHEMA: dict[str, Any] = json.loads(
-    (_CONTRACTS_DIR / "mitre-classification-output.schema.json").read_text(encoding="utf-8")
-)
+# Loaded lazily to avoid module-level crash if file is unexpectedly missing
+_OUTPUT_SCHEMA: dict[str, Any] | None = None
+
+
+def _get_output_schema() -> dict[str, Any]:
+    global _OUTPUT_SCHEMA
+    if _OUTPUT_SCHEMA is None:
+        _OUTPUT_SCHEMA = json.loads(
+            (_CONTRACTS_DIR / "mitre-classification-output.schema.json").read_text(encoding="utf-8")
+        )
+    return _OUTPUT_SCHEMA
 
 # Build the few-shot message list once: alternating user/assistant turns
 _FEW_SHOT_MESSAGES: list[dict[str, str]] = []
@@ -121,7 +130,7 @@ def _build_user_message(
 
 def _validate_output(result: dict[str, Any]) -> None:
     """Raise jsonschema.ValidationError if the classification output is invalid."""
-    jsonschema.validate(instance=result, schema=_OUTPUT_SCHEMA)
+    jsonschema.validate(instance=result, schema=_get_output_schema())
 
 
 def _stamp_timestamp(result: dict[str, Any], incident_id: str) -> dict[str, Any]:
@@ -327,14 +336,12 @@ def classify_events(
 @bp.function_name("threat_analysis")
 @bp.route(route="incidents/{id}/classify", methods=["POST"])
 def threat_analysis(req: func.HttpRequest) -> func.HttpResponse:
-    """POST /incidents/{id}/classify — Run MITRE ATT&CK classification on event chain.
-
-    Body may omit 'events'; in that case events are loaded from Blob Storage by
-    resolving the incident's correlation_id from the Cosmos DB graph (S2-B1).
-    After classification the result is written back to the graph so downstream
-    agents can retrieve it via GET without re-running the LLM pipeline.
-    """
-    incident_id = req.route_params.get("id", "unknown")
+    """POST /incidents/{id}/classify — Run MITRE ATT&CK classification on event chain."""
+    from shared.validation import validate_incident_id
+    err = validate_incident_id(req.route_params.get("id"))
+    if err:
+        return err
+    incident_id = req.route_params.get("id")
 
     try:
         body = req.get_json()

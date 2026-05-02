@@ -32,6 +32,19 @@ def ingest(req: func.HttpRequest) -> func.HttpResponse:
 
     raw_events: list = body["events"]
 
+    # Optional batch-level source_system override: inject into events that lack their own.
+    # Normally source_system is auto-detected per-event by the parser dispatcher.
+    # Use this when uploading raw logs that have no identifying fields (e.g. custom formats).
+    batch_source = body.get("source_system")
+    if batch_source:
+        injected = []
+        for ev in raw_events:
+            if isinstance(ev, dict) and not ev.get("source_system"):
+                injected.append({**ev, "source_system": batch_source})
+            else:
+                injected.append(ev)
+        raw_events = injected
+
     _MAX_EVENTS_PER_BATCH = 10_000
     if len(raw_events) > _MAX_EVENTS_PER_BATCH:
         return func.HttpResponse(

@@ -12,5 +12,13 @@
     "id": "Microsoft.Azure.Functions.ExtensionBundle",
     "version": "[4.*, 5.0.0)"
   },
-  "functionTimeout": "00:05:00"
+  "functionTimeout": "00:10:00",
+  "cors": {
+    "allowedOrigins": [
+      "http://localhost:5173",
+      "http://localhost:5174",
+      "https://cyber-incident-manager.azurewebsites.net"
+    ],
+    "supportCredentials": false
+  }
 }

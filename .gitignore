@@ -26,6 +26,7 @@ ENV/
 
 # ── Azure Functions ───────────────────────────────────────────────────────────
 local.settings.json
+kudu-state.json
 .python_packages/
 bin/
 obj/
@@ -42,6 +43,7 @@ dist/
 .cache/
 .parcel-cache/
 *.local
+*.local.md
 
 # ── Environment / Secrets ─────────────────────────────────────────────────────
 .env

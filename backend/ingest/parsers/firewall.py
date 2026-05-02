@@ -7,7 +7,7 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
-from shared.uem import make_event
+from shared.uem import make_event, parse_timestamp
 
 # Bytes thresholds for exfiltration detection
 _EXFIL_CRITICAL_BYTES = 100 * 1024 * 1024   # 100 MB
@@ -72,6 +72,10 @@ def parse(raw: dict[str, Any]) -> dict[str, Any]:
                 entities[uem_field] = str(val)
                 break
 
+    timestamp = parse_timestamp(
+        raw_data.get("timestamp") or raw_data.get("time") or raw.get("timestamp")
+    )
+
     return make_event(
         source_system="Firewall",
         event_type="network_connection",
@@ -81,4 +85,5 @@ def parse(raw: dict[str, Any]) -> dict[str, Any]:
         tags=raw.get("tags", []),
         relationships=raw.get("relationships", []),
         event_id=raw.get("event_id") or str(uuid.uuid4()),
+        timestamp=timestamp,
     )

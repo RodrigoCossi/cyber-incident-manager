@@ -4,7 +4,7 @@ Fixtures are drawn from the demo dataset raw_data field formats.
 """
 import pytest
 from backend.ingest.parsers import parse_event, PARSERS
-from backend.ingest.parsers import windows_security, sysmon, defender, firewall
+from backend.ingest.parsers import windows_security, sysmon, defender, firewall, entra
 
 
 # ---------------------------------------------------------------------------
@@ -252,6 +252,86 @@ class TestFirewallParser:
 
 
 # ---------------------------------------------------------------------------
+# EntraID parser
+# ---------------------------------------------------------------------------
+
+class TestEntraParser:
+
+    def _raw(self, risk_level: str = "none", error_code: int = 0, **extra) -> dict:
+        return {
+            "event_id": "entra-test-001",
+            "source_system": "EntraID",
+            "raw_data": {
+                "userPrincipalName": "svc_backup@acme.com",
+                "ipAddress": "185.220.101.45",
+                "appDisplayName": "Microsoft Azure",
+                "resourceDisplayName": "Azure Active Directory",
+                "clientAppUsed": "Browser",
+                "status": {"errorCode": error_code},
+                "conditionalAccessStatus": "success",
+                "riskLevel": risk_level,
+                **extra,
+            },
+            "tags": [],
+            "relationships": [],
+        }
+
+    def test_successful_high_risk_is_critical(self):
+        result = entra.parse(self._raw(risk_level="high", error_code=0))
+        assert result["severity"] == "critical"
+
+    def test_failed_high_risk_is_high(self):
+        result = entra.parse(self._raw(risk_level="high", error_code=50074))
+        assert result["severity"] == "high"
+
+    def test_no_risk_is_low(self):
+        result = entra.parse(self._raw(risk_level="none", error_code=0))
+        assert result["severity"] == "low"
+
+    def test_medium_risk_is_medium(self):
+        result = entra.parse(self._raw(risk_level="medium", error_code=50076))
+        assert result["severity"] == "medium"
+
+    def test_ca_not_applied_success_medium_risk_elevated(self):
+        result = entra.parse(self._raw(
+            risk_level="medium", error_code=0, conditionalAccessStatus="notApplied"
+        ))
+        assert result["severity"] == "high"
+
+    def test_default_event_type_is_authentication(self):
+        result = entra.parse(self._raw())
+        assert result["event_type"] == "authentication"
+
+    def test_identity_protection_alert_type(self):
+        result = entra.parse(self._raw(alertType="IdentityProtection"))
+        assert result["event_type"] == "alert"
+
+    def test_sharepoint_resource_is_file_operation(self):
+        result = entra.parse(self._raw(resourceDisplayName="Office 365 SharePoint Online"))
+        assert result["event_type"] == "file_operation"
+
+    def test_entity_user_extracted(self):
+        result = entra.parse(self._raw())
+        assert result["entities"]["user"] == "svc_backup@acme.com"
+
+    def test_entity_ip_source_extracted(self):
+        result = entra.parse(self._raw())
+        assert result["entities"]["ip_source"] == "185.220.101.45"
+
+    def test_source_system_is_entraid(self):
+        result = entra.parse(self._raw())
+        assert result["source_system"] == "EntraID"
+
+    def test_event_id_preserved(self):
+        result = entra.parse(self._raw())
+        assert result["event_id"] == "entra-test-001"
+
+    def test_raw_data_preserved(self):
+        result = entra.parse(self._raw(risk_level="high"))
+        assert result["raw_data"]["riskLevel"] == "high"
+
+
+# ---------------------------------------------------------------------------
 # parse_event dispatcher
 # ---------------------------------------------------------------------------
 
@@ -302,15 +382,63 @@ class TestParseEventDispatcher:
         with pytest.raises((ValueError, AttributeError)):
             parse_event(42)
 
+    def test_routes_entraid(self):
+        raw = {
+            "event_id": "entra-x",
+            "source_system": "EntraID",
+            "raw_data": {
+                "userPrincipalName": "user@acme.com",
+                "ipAddress": "1.2.3.4",
+                "status": {"errorCode": 0},
+                "riskLevel": "none",
+            },
+            "tags": [], "relationships": [],
+        }
+        result = parse_event(raw)
+        assert result["source_system"] == "EntraID"
+
     def test_raises_for_unknown_source(self):
         with pytest.raises(ValueError, match="No parser registered"):
             parse_event({"source_system": "UnknownSource", "raw_data": {}})
 
-    def test_raises_for_missing_source(self):
-        with pytest.raises(ValueError, match="missing 'source_system'"):
-            parse_event({"raw_data": {"EventID": 4624}})
+    def test_raises_for_unrecognised_raw_event(self):
+        # No source_system and no distinctive fields → cannot auto-detect
+        with pytest.raises(ValueError):
+            parse_event({"timestamp": "2026-01-01T00:00:00Z", "value": 42})
 
-    def test_all_four_parsers_registered(self):
+    def test_autodetects_defender_raw(self):
+        raw = {"alertId": "da-001", "title": "Test", "severity": "High",
+               "category": "Execution", "detectorId": "test-detector"}
+        result = parse_event(raw)
+        assert result["source_system"] == "DefenderForEndpoint"
+
+    def test_autodetects_sysmon_raw(self):
+        raw = {"EventID": 1, "Image": "cmd.exe", "CommandLine": "cmd /c whoami",
+               "ProcessGuid": "{abc-123}", "User": "SYSTEM"}
+        result = parse_event(raw)
+        assert result["source_system"] == "Sysmon"
+
+    def test_autodetects_windows_security_raw(self):
+        raw = {"EventID": 4624, "LogonType": 3, "SubjectUserName": "svc_backup",
+               "WorkstationName": "WS-042", "IpAddress": "10.0.0.1"}
+        result = parse_event(raw)
+        assert result["source_system"] == "WindowsSecurity"
+
+    def test_autodetects_firewall_raw(self):
+        raw = {"action": "allow", "direction": "outbound", "protocol": "TCP",
+               "src_ip": "10.0.0.1", "dst_ip": "185.220.101.45",
+               "src_port": 49200, "dst_port": 443}
+        result = parse_event(raw)
+        assert result["source_system"] == "Firewall"
+
+    def test_autodetects_entra_raw(self):
+        raw = {"id": "signin-001", "userPrincipalName": "user@acme.com",
+               "ipAddress": "1.2.3.4", "status": {"errorCode": 0},
+               "conditionalAccessStatus": "success", "riskLevel": "none"}
+        result = parse_event(raw)
+        assert result["source_system"] == "EntraID"
+
+    def test_all_five_parsers_registered(self):
         assert set(PARSERS.keys()) == {
-            "WindowsSecurity", "Sysmon", "DefenderForEndpoint", "Firewall"
+            "WindowsSecurity", "Sysmon", "DefenderForEndpoint", "Firewall", "EntraID"
         }

@@ -15,27 +15,104 @@ export function setMockScenario(scenario: MockScenario): void {
   _mockActiveScenario = scenario;
 }
 
+// Hard timeout for any single backend request. Prevents the UI from hanging
+// forever when the Functions host is cold-starting or a Cosmos query stalls.
+// Containment generation runs GPT-4o synchronously on the first GET, which on
+// a cold Functions host can take 20-40 s — keep this generous.
+const REQUEST_TIMEOUT_MS = 60_000;
+
+// In-memory cache of successful GET responses, keyed by full request path.
+// Tab navigation (Timeline → MITRE → Timeline) becomes instant instead of
+// re-running expensive Cosmos Gremlin queries on every mount.
+const _getCache = new Map<string, unknown>();
+
+/** Drop cached GETs for a specific incident. Call this when a new pipeline
+ *  run produces fresh data so stale results aren't shown. */
+export function invalidateIncidentCache(incidentId: string): void {
+  for (const key of Array.from(_getCache.keys())) {
+    if (key.includes(`/incidents/${incidentId}/`)) _getCache.delete(key);
+  }
+}
+
+/** Synchronously read a cached GET response if present. Components use this
+ *  as `useState` initial value so revisiting a tab is instant (no loading
+ *  flash) when data has already been fetched in this session. */
+export function peekCache<T = unknown>(path: string): T | undefined {
+  return _getCache.get(path) as T | undefined;
+}
+
+// --- Cache key builders (single source of truth, mirrors the paths used by
+// the GET helpers below). Components import these to call peekCache without
+// hard-coding URL strings.
+export const cacheKeys = {
+  timeline:    (incidentId: string) => `/incidents/${incidentId}/timeline`,
+  narrative:   (incidentId: string) => `/incidents/${incidentId}/narrative`,
+  containment: (incidentId: string) => `/incidents/${incidentId}/containment`,
+  classify:    (incidentId: string) => `/incidents/${incidentId}/classify`,
+};
+
+export class ApiError extends Error {
+  constructor(public status: number, public path: string, message: string) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
 async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${BASE_URL}${path}`, {
-    headers: { "Content-Type": "application/json" },
-    ...init,
-  });
-  if (!res.ok) throw new Error(`API error ${res.status}: ${path}`);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  let res: Response;
+  try {
+    res = await fetch(`${BASE_URL}${path}`, {
+      headers: { "Content-Type": "application/json" },
+      signal: controller.signal,
+      ...init,
+    });
+  } catch (err) {
+    if ((err as Error).name === "AbortError") {
+      throw new ApiError(0, path, `Request timed out after ${REQUEST_TIMEOUT_MS / 1000}s`);
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+
+  if (!res.ok) {
+    // Try to surface the backend error body so callers can show useful messages.
+    let detail = "";
+    try {
+      const body = await res.text();
+      const parsed = body ? JSON.parse(body) : null;
+      detail = parsed?.error ?? body ?? "";
+    } catch {
+      /* ignore body parse failures */
+    }
+    throw new ApiError(res.status, path, `API ${res.status} ${path}${detail ? ` — ${detail}` : ""}`);
+  }
   const contentType = res.headers.get("Content-Type") ?? "";
   if (!contentType.includes("application/json")) {
-    throw new Error(`Non-JSON response (${contentType}) from ${path}`);
+    throw new ApiError(res.status, path, `Non-JSON response (${contentType}) from ${path}`);
   }
   return res.json() as Promise<T>;
+}
+
+interface MockFallbackOptions extends RequestInit {
+  /** Cache successful real-API responses for this path (only valid for GETs). */
+  useCache?: boolean;
 }
 
 async function withMockFallback<T>(
   path: string,
   loadMock: () => Promise<T> | T,
-  init?: RequestInit
+  init?: MockFallbackOptions
 ): Promise<T> {
   if (USE_MOCK) return loadMock();
-  // When USE_MOCK=false, use real API and let errors propagate to the caller
-  return apiFetch<T>(path, init);
+  const { useCache, ...fetchInit } = init ?? {};
+  const cacheable = useCache === true && (!fetchInit.method || fetchInit.method === "GET");
+  if (cacheable && _getCache.has(path)) return _getCache.get(path) as T;
+  const data = await apiFetch<T>(path, fetchInit);
+  if (cacheable) _getCache.set(path, data);
+  return data;
 }
 
 // --- Ingest ---
@@ -46,6 +123,8 @@ export interface IngestRequest {
 }
 
 export async function ingestLogs(req: IngestRequest): Promise<{ correlation_id: string; events_received: number; events_normalized: number }> {
+  // A new ingest invalidates *all* cached incident GETs — old data is stale.
+  _getCache.clear();
   return withMockFallback(
     "/ingest",
     () => {
@@ -96,57 +175,66 @@ export async function getPipelineStatus(correlationId: string): Promise<Pipeline
 }
 
 // --- Orchestrate ---
-
-export interface OrchestrateResponse {
-  correlation_id: string;
-  incident_id: string;
-  pipeline_status: PipelineStatusMap;
-  timing_ms: Record<string, number>;
-  chains_detected: number;
-  events_processed: number;
-  status: string;
-}
-
-export async function orchestrate(correlationId: string): Promise<OrchestrateResponse> {
-  return withMockFallback(
-    "/orchestrate",
-    () => ({
-      correlation_id: correlationId,
-      incident_id: "INC-" + correlationId.substring(0, 8).toUpperCase(),
-      pipeline_status: { ingest: "done", correlate: "done", classify: "done", narrate: "done" },
-      timing_ms: {},
-      chains_detected: 5,
-      events_processed: 20,
-      status: "completed",
-    }),
-    { method: "POST", body: JSON.stringify({ correlation_id: correlationId }) }
-  );
+// Fire-and-forget. Accepts an optional AbortSignal so the caller can cancel
+// the in-flight HTTP request when the user hits "Cancel". Aborting only closes
+// the client connection; the backend Function may continue running until it
+// reaches its own timeout (no backend cancel endpoint exists today).
+export function orchestrate(correlationId: string, signal?: AbortSignal): void {
+  if (USE_MOCK) {
+    // In mock mode, just record the start time so status polling simulates progress.
+    _mockPipelineStartTimes.set(correlationId, Date.now());
+    return;
+  }
+  // The orchestrator runs the full GPT-4o pipeline (60–180 s). We MUST NOT use
+  // apiFetch here because its 60 s AbortController fires before the pipeline
+  // finishes, surfacing a misleading "Pipeline failed to start" error even when
+  // the backend succeeds. No timeout — status polling on
+  // GET /ingest/status/{id} reports progress and catches real failures.
+  fetch(`${BASE_URL}/orchestrate`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ correlation_id: correlationId }),
+    signal,
+  }).catch((err) => {
+    if ((err as { name?: string })?.name === "AbortError") return; // user-initiated cancel
+    // Network-level failure (backend completely unreachable). Not actionable
+    // from here — the status polling will transition to "error" state.
+    console.warn("[orchestrate] fetch failed:", err);
+  });
 }
 
 // --- Timeline ---
 
 export async function getTimeline(incidentId: string): Promise<TimelineEvent[]> {
-  return withMockFallback(`/incidents/${incidentId}/timeline`, async () => {
-    if (_mockActiveScenario === "phishing") {
-      const mod = await import("../../mock/phishing-timeline.json");
+  return withMockFallback(
+    `/incidents/${incidentId}/timeline`,
+    async () => {
+      if (_mockActiveScenario === "phishing") {
+        const mod = await import("../../mock/phishing-timeline.json");
+        return mod.default as unknown as TimelineEvent[];
+      }
+      const mod = await import("../../mock/timeline.json");
       return mod.default as unknown as TimelineEvent[];
-    }
-    const mod = await import("../../mock/timeline.json");
-    return mod.default as unknown as TimelineEvent[];
-  });
+    },
+    { useCache: true }
+  );
 }
 
 // --- Narrative ---
 
 export async function getNarrative(incidentId: string): Promise<NarrativeResponse> {
-  return withMockFallback(`/incidents/${incidentId}/narrative`, async () => {
-    if (_mockActiveScenario === "phishing") {
-      const mod = await import("../../mock/phishing-narrative.json");
+  return withMockFallback(
+    `/incidents/${incidentId}/narrative`,
+    async () => {
+      if (_mockActiveScenario === "phishing") {
+        const mod = await import("../../mock/phishing-narrative.json");
+        return mod.default as NarrativeResponse;
+      }
+      const mod = await import("../../mock/narrative.json");
       return mod.default as NarrativeResponse;
-    }
-    const mod = await import("../../mock/narrative.json");
-    return mod.default as NarrativeResponse;
-  });
+    },
+    { useCache: true }
+  );
 }
 
 // --- IR Assistant chat ---
@@ -374,14 +462,18 @@ export async function sendChatMessage(
 // --- Containment ---
 
 export async function getContainmentPlan(incidentId: string): Promise<ContainmentPlan> {
-  return withMockFallback(`/incidents/${incidentId}/containment`, async () => {
-    if (_mockActiveScenario === "phishing") {
-      const mod = await import("../../mock/phishing-containment.json");
+  return withMockFallback(
+    `/incidents/${incidentId}/containment`,
+    async () => {
+      if (_mockActiveScenario === "phishing") {
+        const mod = await import("../../mock/phishing-containment.json");
+        return mod.default as ContainmentPlan;
+      }
+      const mod = await import("../../mock/containment.json");
       return mod.default as ContainmentPlan;
-    }
-    const mod = await import("../../mock/containment.json");
-    return mod.default as ContainmentPlan;
-  });
+    },
+    { useCache: true }
+  );
 }
 
 export async function patchContainmentAction(
@@ -389,6 +481,8 @@ export async function patchContainmentAction(
   actionId: string,
   decision: "approved" | "rejected"
 ): Promise<{ action_id: string; decision: string }> {
+  // Mutating the plan invalidates the cached GET for this incident.
+  _getCache.delete(`/incidents/${incidentId}/containment`);
   return withMockFallback(
     `/incidents/${incidentId}/containment`,
     () => ({ action_id: actionId, decision }),
@@ -402,14 +496,18 @@ export async function patchContainmentAction(
 // --- Classification ---
 
 export async function getClassification(incidentId: string): Promise<MitreClassificationOutput> {
-  return withMockFallback(`/incidents/${incidentId}/classify`, async () => {
-    if (_mockActiveScenario === "phishing") {
-      const mod = await import("../../mock/phishing-classification.json");
+  return withMockFallback(
+    `/incidents/${incidentId}/classify`,
+    async () => {
+      if (_mockActiveScenario === "phishing") {
+        const mod = await import("../../mock/phishing-classification.json");
+        return mod.default as unknown as MitreClassificationOutput;
+      }
+      const mod = await import("../../mock/classification.json");
       return mod.default as unknown as MitreClassificationOutput;
-    }
-    const mod = await import("../../mock/classification.json");
-    return mod.default as unknown as MitreClassificationOutput;
-  });
+    },
+    { useCache: true }
+  );
 }
 
 // --- Report ---
@@ -455,7 +553,7 @@ export async function downloadReportBlob(incidentId: string): Promise<Blob> {
 
 export interface TimelineEvent {
   event_id: string;
-  timestamp: string;
+  timestamp: string | null;
   source_system: string;
   event_type: string;
   severity: "low" | "medium" | "high" | "critical";

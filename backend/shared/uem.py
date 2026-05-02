@@ -4,13 +4,14 @@ Defined in Sprint 1 task S1-A2.
 """
 import json
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 import jsonschema
 
-_SCHEMA_PATH = Path(__file__).parents[2] / "contracts" / "unified-event-model.schema.json"
+# contracts/ is copied into backend/ for deployment; go up 1 level (shared → backend → contracts)
+_SCHEMA_PATH = Path(__file__).parent.parent / "contracts" / "unified-event-model.schema.json"
 _schema: dict | None = None
 
 
@@ -66,6 +67,16 @@ def assign_correlation_id(events: list[dict[str, Any]], correlation_id: str | No
     return cid
 
 
+def parse_timestamp(val: str | None) -> datetime | None:
+    """Parse an ISO 8601 string into a datetime, returning None if absent or unparseable."""
+    if not val:
+        return None
+    try:
+        return datetime.fromisoformat(val.replace("Z", "+00:00"))
+    except (ValueError, AttributeError):
+        return None
+
+
 def make_event(
     source_system: str,
     event_type: str,
@@ -80,11 +91,13 @@ def make_event(
     """Build a minimal valid UEM event dict.
 
     All required fields are populated automatically when not supplied.
-    The caller is responsible for setting source-specific fields in raw_data.
+    timestamp=None means the source log had no timestamp; the field is set to null
+    rather than faking the ingest time.
     """
+    ts_value = timestamp.strftime("%Y-%m-%dT%H:%M:%SZ") if timestamp is not None else None
     return {
         "event_id": event_id or str(uuid.uuid4()),
-        "timestamp": (timestamp or datetime.now(timezone.utc)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "timestamp": ts_value,
         "source_system": source_system,
         "event_type": event_type,
         "severity": severity,

@@ -77,13 +77,11 @@ def _validate_containment_plan(result: dict[str, Any]) -> None:
 @bp.route(route="incidents/{id}/containment", methods=["GET"])
 def containment_get(req: func.HttpRequest) -> func.HttpResponse:
     """GET /incidents/{id}/containment — Retrieve the generated containment plan."""
+    from shared.validation import validate_incident_id
+    err = validate_incident_id(req.route_params.get("id"))
+    if err:
+        return err
     incident_id = req.route_params.get("id")
-    if not incident_id:
-        return func.HttpResponse(
-            json.dumps({"error": "incident id is required"}),
-            status_code=400,
-            mimetype="application/json",
-        )
 
     from shared.graph_client import GraphClient
     from shared.openai_client import OpenAIClient
@@ -168,13 +166,11 @@ def containment_get(req: func.HttpRequest) -> func.HttpResponse:
 @bp.route(route="incidents/{id}/containment", methods=["PATCH"])
 def containment_patch(req: func.HttpRequest) -> func.HttpResponse:
     """PATCH /incidents/{id}/containment — Approve or reject a containment action."""
+    from shared.validation import validate_incident_id
+    err = validate_incident_id(req.route_params.get("id"))
+    if err:
+        return err
     incident_id = req.route_params.get("id")
-    if not incident_id:
-        return func.HttpResponse(
-            json.dumps({"error": "incident id is required"}),
-            status_code=400,
-            mimetype="application/json",
-        )
 
     try:
         body = req.get_json()
@@ -187,8 +183,14 @@ def containment_patch(req: func.HttpRequest) -> func.HttpResponse:
 
     action_id = body.get("action_id")
     decision = body.get("decision")
-    # approved_by is optional — defaults to "analyst" when omitted or blank
-    approved_by = str(body.get("approved_by") or "analyst").strip() or "analyst"
+    # Read analyst identity from header — not from request body (prevents impersonation).
+    # Falls back to body field then "analyst" for local dev / environments without identity headers.
+    approved_by = (
+        req.headers.get("X-MS-CLIENT-PRINCIPAL-NAME")
+        or req.headers.get("X-Analyst-Id")
+        or str(body.get("approved_by") or "analyst").strip()
+        or "analyst"
+    )
 
     if len(approved_by) > 256:
         return func.HttpResponse(
