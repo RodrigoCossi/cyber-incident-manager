@@ -30,7 +30,8 @@ const SEVERITY_COLOR: Record<string, string> = {
 
 type FilterTab = "all" | "attack" | "noise";
 
-function formatTimestamp(iso: string): { date: string; time: string } {
+function formatTimestamp(iso: string | null): { date: string; time: string } {
+  if (!iso) return { date: "Unknown", time: "—" };
   const d = new Date(iso);
   return {
     date: d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }),
@@ -130,7 +131,7 @@ export default function Timeline({ incidentId, pipelineRunning = false }: Props)
   // Hydrate from in-memory cache so revisiting this tab is instant.
   const cached = peekCache<TimelineEvent[]>(cacheKeys.timeline(incidentId));
   const cachedSorted = cached
-    ? [...cached].sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime())
+    ? [...cached].sort((a, b) => (a.timestamp ? new Date(a.timestamp).getTime() : Infinity) - (b.timestamp ? new Date(b.timestamp).getTime() : Infinity))
     : [];
   const [events, setEvents] = useState<TimelineEvent[]>(cachedSorted);
   const [selected, setSelected] = useState<string | null>(null);
@@ -154,7 +155,7 @@ export default function Timeline({ incidentId, pipelineRunning = false }: Props)
         if (cancelled) return;
         // Sort chronologically
         const sorted = [...data].sort(
-          (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
+          (a, b) => (a.timestamp ? new Date(a.timestamp).getTime() : Infinity) - (b.timestamp ? new Date(b.timestamp).getTime() : Infinity)
         );
         setEvents(sorted);
       })

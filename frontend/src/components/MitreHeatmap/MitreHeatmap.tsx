@@ -4,7 +4,6 @@ import {
   getClassification,
   peekCache,
   cacheKeys,
-  MitreTimelineEntry,
   ClassificationStep,
   SigmaRuleMatch,
   NarrativeResponse,
@@ -42,17 +41,24 @@ function confidenceText(confidence: number): string {
   return "text-red-400";
 }
 
+interface HeatmapInstance {
+  timestamp: string;
+  description: string;
+  confidence: number;
+}
+
 // Internal merged type combining narrative + classification data for the detail panel
 interface HeatmapEntry {
   technique_id: string;
   technique_name: string;
   tactic: string;
-  confidence: number;
-  description: string;
-  timestamp: string;
+  confidence: number;          // max across all instances
+  description: string;         // first instance
+  timestamp: string;           // first instance
   rationale?: string;
   missing_evidence?: string[];
   sigma_matches?: SigmaRuleMatch[];
+  instances: HeatmapInstance[];
 }
 
 function formatTimestamp(iso: string): string {
@@ -98,21 +104,35 @@ function buildEntries(
       }
     }
   }
-  return narrative.mitre_timeline.map((n: MitreTimelineEntry) => {
-    const step = stepByTechnique.get(n.technique_id);
+
+  // Group by (tactic, technique_id) so the matrix shows one cell per technique.
+  // All instances are preserved in the `instances` array for the drill-down panel.
+  const groups = new Map<string, HeatmapEntry>();
+  for (const n of narrative.mitre_timeline) {
     const tactic = n.tactic.toLowerCase().replace(/[\s_]+/g, "-");
-    return {
-      technique_id: n.technique_id,
-      technique_name: n.technique_name,
-      tactic,
-      confidence: n.confidence,
-      description: n.description,
-      timestamp: n.timestamp,
-      rationale: step?.rationale,
-      missing_evidence: step?.missing_evidence,
-      sigma_matches: sigmaByTechnique.get(n.technique_id),
-    };
-  });
+    const key = `${tactic}::${n.technique_id}`;
+    const instance: HeatmapInstance = { timestamp: n.timestamp, description: n.description, confidence: n.confidence };
+    if (groups.has(key)) {
+      const entry = groups.get(key)!;
+      entry.instances.push(instance);
+      if (n.confidence > entry.confidence) entry.confidence = n.confidence;
+    } else {
+      const step = stepByTechnique.get(n.technique_id);
+      groups.set(key, {
+        technique_id: n.technique_id,
+        technique_name: n.technique_name,
+        tactic,
+        confidence: n.confidence,
+        description: n.description,
+        timestamp: n.timestamp,
+        rationale: step?.rationale,
+        missing_evidence: step?.missing_evidence,
+        sigma_matches: sigmaByTechnique.get(n.technique_id),
+        instances: [instance],
+      });
+    }
+  }
+  return Array.from(groups.values());
 }
 
 export default function MitreHeatmap({ incidentId }: Props) {
@@ -315,11 +335,32 @@ export default function MitreHeatmap({ incidentId }: Props) {
           {/* Confidence bar */}
           <ConfidenceBar value={selected.confidence} />
 
-          {/* Detection description */}
-          <div>
-            <p className="text-gray-200 text-xs font-semibold uppercase tracking-wider mb-1">Detection</p>
-            <p className="text-gray-200 text-sm">{selected.description}</p>
-          </div>
+          {/* Detection — single instance shows inline; multiple instances get their own rows */}
+          {selected.instances.length === 1 ? (
+            <div>
+              <p className="text-gray-200 text-xs font-semibold uppercase tracking-wider mb-1">Detection</p>
+              <p className="text-gray-200 text-sm">{selected.description}</p>
+            </div>
+          ) : (
+            <div>
+              <p className="text-gray-200 text-xs font-semibold uppercase tracking-wider mb-2">
+                Instances ({selected.instances.length})
+              </p>
+              <div className="space-y-2">
+                {selected.instances.map((inst, i) => (
+                  <div key={i} className="border border-htb-border/50 rounded px-3 py-2 space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-xs text-gray-300">{formatTimestamp(inst.timestamp)}</span>
+                      <span className={`font-mono text-xs font-semibold ${confidenceText(inst.confidence)}`}>
+                        {Math.round(inst.confidence * 100)}%
+                      </span>
+                    </div>
+                    <p className="text-gray-200 text-xs leading-snug">{inst.description}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* Rationale from classification agent */}
           {selected.rationale && (
@@ -366,11 +407,13 @@ export default function MitreHeatmap({ incidentId }: Props) {
             </div>
           )}
 
-          {/* Timestamp footer */}
-          <div className="text-xs text-htb-muted border-t border-gray-800 pt-2">
-            First observed:{" "}
-            <span className="text-gray-200 font-mono">{formatTimestamp(selected.timestamp)}</span>
-          </div>
+          {/* Timestamp footer — only for single-instance; multi-instance shows timestamps inline */}
+          {selected.instances.length === 1 && (
+            <div className="text-xs text-htb-muted border-t border-gray-800 pt-2">
+              First observed:{" "}
+              <span className="text-gray-200 font-mono">{formatTimestamp(selected.timestamp)}</span>
+            </div>
+          )}
         </div>
       )}
 

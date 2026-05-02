@@ -4,10 +4,9 @@ Maps Entra sign-in and Identity Protection alert fields to UEM format.
 """
 from __future__ import annotations
 import uuid
-from datetime import datetime, timezone
 from typing import Any
 
-from shared.uem import make_event
+from shared.uem import make_event, parse_timestamp
 
 # Entra riskLevel → UEM base severity
 _RISK_SEVERITY: dict[str, str] = {
@@ -73,18 +72,9 @@ def parse(raw: dict[str, Any]) -> dict[str, Any]:
                 entities[uem_field] = str(val)
                 break
 
-    # Prefer timestamp embedded in the raw event over the outer wrapper
-    ts_str = (
-        raw_data.get("createdDateTime")
-        or raw_data.get("detectedDateTime")
-        or raw.get("timestamp")
+    timestamp = parse_timestamp(
+        raw_data.get("createdDateTime") or raw_data.get("detectedDateTime") or raw.get("timestamp")
     )
-    timestamp: datetime | None = None
-    if ts_str:
-        try:
-            timestamp = datetime.fromisoformat(ts_str.replace("Z", "+00:00"))
-        except (ValueError, AttributeError):
-            timestamp = None
 
     return make_event(
         source_system="EntraID",
