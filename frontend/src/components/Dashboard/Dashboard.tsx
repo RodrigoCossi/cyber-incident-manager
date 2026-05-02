@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { NavLink } from "react-router-dom";
 import { ingestLogs, orchestrate } from "../../api/client";
 import { INITIAL_STATUS, PipelineStatusMap } from "../../hooks/usePipelineStatus";
@@ -74,9 +74,9 @@ export default function Dashboard({
       orchestrate(result.correlation_id, controller.signal);
     } catch (err) {
       setError(String(err));
+      setSubmittingSource(null);
     } finally {
       setSubmitting(false);
-      setSubmittingSource(null);
       submittedRef.current = false;
     }
   }
@@ -114,6 +114,11 @@ export default function Dashboard({
   const isRunning = Object.values(pipelineStatus).some((s) => s === "running");
   const isDone = pipelineStatus.narrate === "done";
   const hasError = Object.values(pipelineStatus).some((s) => s === "error");
+
+  // Clear the active source once the pipeline finishes or errors.
+  useEffect(() => {
+    if (isDone || hasError) setSubmittingSource(null);
+  }, [isDone, hasError]);
   const isIdle = pipelineStatus === INITIAL_STATUS || Object.values(pipelineStatus).every((s) => s === "idle");
 
   // Show ingest=running from the moment the user submits until the polled
@@ -154,7 +159,7 @@ export default function Dashboard({
             {submittingSource === "file" ? (
               <>
                 <span className="animate-spin inline-block w-3 h-3 border border-htb-bg border-t-transparent rounded-full" />
-                Processing…
+                Running…
               </>
             ) : (
               <>Choose File</>
@@ -175,7 +180,7 @@ export default function Dashboard({
             disabled={inProgress}
             className="htb-btn-primary disabled:opacity-40 focus:outline-none focus:ring-2 focus:ring-htb-green focus:ring-offset-1 focus:ring-offset-htb-bg"
           >
-            {submittingSource === "demo" || (inProgress && submittingSource === null) ? (
+            {submittingSource === "demo" ? (
               <>
                 <span className="animate-spin inline-block w-3 h-3 border border-htb-bg border-t-transparent rounded-full" />
                 Running…
