@@ -28,7 +28,8 @@
       "Read(//tmp/**)",
       "Bash(python -m pytest tests/unit/test_containment.py -v)",
       "Bash(python tests/eval/assistant_relevance.py)",
-      "Bash(python tests/eval/narrative_quality.py)"
+      "Bash(python tests/eval/narrative_quality.py)",
+      "Bash(python -m pytest tests/unit/test_parsers.py -v --tb=short)"
     ]
   }
 }
