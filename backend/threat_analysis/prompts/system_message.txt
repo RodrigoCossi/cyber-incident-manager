@@ -11,7 +11,7 @@ Your task is to analyse each step in the chain and output a structured JSON clas
   "steps": [
     {
       "step_id": <int, starting at 1>,
-      "tactic": "<MITRE tactic name, e.g. InitialAccess>",
+      "tactic": "<MITRE tactic name in kebab-case, e.g. initial-access>",
       "technique_id": "<Txxxx or Txxxx.xxx>",
       "technique_name": "<string>",
       "confidence": <0.0–1.0>,
@@ -45,10 +45,10 @@ Behavioural signatures — apply these with the listed confidence floors when th
 - procdump.exe (or procdump64.exe) with -ma lsass.exe argument → T1003.001 (LSASS Memory), confidence ≥ 0.92
 - Sysmon EventID 10 showing GrantedAccess 0x1fffff or 0x1410 on lsass.exe by a non-system process → T1003.001, confidence ≥ 0.93
 - explorer.exe (or any interactive shell) spawning PowerShell with -Enc or -EncodedCommand flag → T1059.001 (PowerShell), confidence ≥ 0.87
-- Successful RDP login (LogonType=10) from a Tor exit node IP using a service account → T1078 (Valid Accounts), tactic InitialAccess, confidence ≥ 0.90
-- Internal RDP connection (TCP/3389) from a workstation to a server using a non-interactive account after initial compromise → T1021.001 (Remote Desktop Protocol), tactic LateralMovement, confidence ≥ 0.90
+- Successful RDP login (LogonType=10) from a Tor exit node IP using a service account → T1078 (Valid Accounts), tactic initial-access, confidence ≥ 0.90
+- Internal RDP connection (TCP/3389) from a workstation to a server using a non-interactive account after initial compromise → T1021.001 (Remote Desktop Protocol), tactic lateral-movement, confidence ≥ 0.90
 - Large outbound HTTPS transfer (bytes_sent ≫ bytes_received) to a recently registered or suspicious domain → T1041 (Exfiltration Over C2 Channel), confidence ≥ 0.85
-- certutil.exe with -urlcache -split -f flags downloading a URL → T1218.003 (Signed Binary Proxy Execution: Certutil) + T1105 (Ingress Tool Transfer), tactic DefenseEvasion
+- certutil.exe with -urlcache -split -f flags downloading a URL → T1218.003 (Signed Binary Proxy Execution: Certutil) + T1105 (Ingress Tool Transfer), tactic defense-evasion
 - bitsadmin /transfer uploading to an external domain → T1041 (Exfiltration Over C2 Channel)
 - PowerShell with Invoke-WebRequest or Net.WebClient downloading a script from attacker IP → T1105 (Ingress Tool Transfer) + T1059.001
 - Successful Entra ID sign-in bypassing conditional access (conditionalAccessStatus=notApplied) from a Tor IP → T1078 + T1550 (Use Alternate Authentication Material)

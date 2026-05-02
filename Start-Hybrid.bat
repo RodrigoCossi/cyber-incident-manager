@@ -11,7 +11,7 @@ echo.
 echo  Use this for:
 echo    - Day-to-day feature development
 echo    - Testing backend changes against real Azure data
-echo    - Full pipeline runs (ingest -> correlate -> classify -> narrate)
+echo    - Full pipeline runs (ingest -^> correlate -^> classify -^> narrate)
 echo.
 echo  Requires:
 echo    - First-Time-Setup.bat completed

@@ -221,12 +221,7 @@ export default function IrChat({ incidentId }: Props) {
                 </div>
               )}
 
-              {/* Confidence badge */}
-              {m.confidence !== undefined && (
-                <p className={`text-xs mt-1.5 ${confidenceTier(m.confidence).color}`}>
-                  {confidenceTier(m.confidence).label} · {Math.round(m.confidence * 100)}%
-                </p>
-              )}
+
             </div>
           </div>
         ))}

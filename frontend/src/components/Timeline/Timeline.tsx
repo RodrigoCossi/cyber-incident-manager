@@ -1,18 +1,22 @@
 import { useCallback, useEffect, useState } from "react";
-import { getTimeline, TimelineEvent } from "../../api/client";
+import { getTimeline, peekCache, cacheKeys, TimelineEvent } from "../../api/client";
 
 // MITRE tactic display metadata
 const TACTIC_META: Record<string, { color: string; dot: string; label: string }> = {
-  "initial-access":    { color: "bg-red-800",    dot: "bg-red-500",    label: "Initial Access" },
-  execution:           { color: "bg-orange-700",  dot: "bg-orange-400", label: "Execution" },
-  "credential-access": { color: "bg-yellow-700",  dot: "bg-yellow-400", label: "Credential Access" },
-  "lateral-movement":  { color: "bg-purple-700",  dot: "bg-purple-400", label: "Lateral Movement" },
-  exfiltration:        { color: "bg-pink-800",     dot: "bg-pink-400",   label: "Exfiltration" },
-  persistence:         { color: "bg-teal-700",     dot: "bg-teal-400",   label: "Persistence" },
-  discovery:           { color: "bg-sky-700",      dot: "bg-sky-400",    label: "Discovery" },
-  collection:          { color: "bg-indigo-700",   dot: "bg-indigo-400", label: "Collection" },
-  "command-and-control":{ color: "bg-violet-700",  dot: "bg-violet-400", label: "C2" },
-  impact:              { color: "bg-rose-900",     dot: "bg-rose-500",   label: "Impact" },
+  "reconnaissance":        { color: "bg-gray-700",    dot: "bg-gray-400",   label: "Reconnaissance" },
+  "resource-development":  { color: "bg-gray-700",    dot: "bg-gray-400",   label: "Resource Dev" },
+  "initial-access":        { color: "bg-red-800",     dot: "bg-red-500",    label: "Initial Access" },
+  "execution":             { color: "bg-orange-700",  dot: "bg-orange-400", label: "Execution" },
+  "persistence":           { color: "bg-teal-700",    dot: "bg-teal-400",   label: "Persistence" },
+  "privilege-escalation":  { color: "bg-green-800",   dot: "bg-green-400",  label: "Priv Escalation" },
+  "defense-evasion":       { color: "bg-lime-800",    dot: "bg-lime-400",   label: "Defense Evasion" },
+  "credential-access":     { color: "bg-yellow-700",  dot: "bg-yellow-400", label: "Credential Access" },
+  "discovery":             { color: "bg-sky-700",     dot: "bg-sky-400",    label: "Discovery" },
+  "lateral-movement":      { color: "bg-purple-700",  dot: "bg-purple-400", label: "Lateral Movement" },
+  "collection":            { color: "bg-indigo-700",  dot: "bg-indigo-400", label: "Collection" },
+  "command-and-control":   { color: "bg-violet-700",  dot: "bg-violet-400", label: "C2" },
+  "exfiltration":          { color: "bg-pink-800",    dot: "bg-pink-400",   label: "Exfiltration" },
+  "impact":                { color: "bg-rose-900",    dot: "bg-rose-500",   label: "Impact" },
 };
 
 const DEFAULT_META = { color: "bg-gray-700", dot: "bg-gray-500", label: "Noise" };
@@ -49,7 +53,10 @@ function ConfidenceBar({ value }: { value: number }) {
 }
 
 function EventDetail({ evt }: { evt: TimelineEvent }) {
-  const tactic = evt.mitre_tactic?.toLowerCase().replace(/ /g, "-");
+  const tactic = evt.mitre_tactic
+    ?.replace(/([a-z])([A-Z])/g, "$1-$2") // split PascalCase
+    .toLowerCase()
+    .replace(/[\s_]+/g, "-");
   const meta = tactic ? (TACTIC_META[tactic] ?? DEFAULT_META) : DEFAULT_META;
 
   return (
@@ -120,10 +127,15 @@ interface Props {
 }
 
 export default function Timeline({ incidentId, pipelineRunning = false }: Props) {
-  const [events, setEvents] = useState<TimelineEvent[]>([]);
+  // Hydrate from in-memory cache so revisiting this tab is instant.
+  const cached = peekCache<TimelineEvent[]>(cacheKeys.timeline(incidentId));
+  const cachedSorted = cached
+    ? [...cached].sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime())
+    : [];
+  const [events, setEvents] = useState<TimelineEvent[]>(cachedSorted);
   const [selected, setSelected] = useState<string | null>(null);
   const [filter, setFilter] = useState<FilterTab>("all");
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!cached);
   const [error, setError] = useState<string | null>(null);
   const [waitingForPipeline, setWaitingForPipeline] = useState(false);
   const [reloadCounter, setReloadCounter] = useState(0);
@@ -132,7 +144,9 @@ export default function Timeline({ incidentId, pipelineRunning = false }: Props)
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
+    const hasCache = peekCache<TimelineEvent[]>(cacheKeys.timeline(incidentId)) !== undefined;
+    // Only show the loading skeleton when we have nothing to display yet.
+    if (!hasCache) setLoading(true);
     setError(null);
     setWaitingForPipeline(false);
     getTimeline(incidentId)
@@ -153,9 +167,11 @@ export default function Timeline({ incidentId, pipelineRunning = false }: Props)
           setWaitingForPipeline(true);
           setEvents([]);
         } else if (status === 404) {
-          setError(
-            "No timeline data yet. The pipeline may still be running — check the Dashboard for status, then click Reload here."
-          );
+          // No data yet for this incident. Most common reason: the user
+          // landed on Timeline before running a pipeline. Don't show a red
+          // error — show an empty state that points back to the Dashboard.
+          setEvents([]);
+          setError(null);
         } else {
           setError(`Failed to load timeline events. ${msg}`);
         }
@@ -191,7 +207,7 @@ export default function Timeline({ incidentId, pipelineRunning = false }: Props)
 
   // Tactic legend entries (unique tactics in display order)
   const presentTactics = Array.from(
-    new Set(events.filter((e) => e.mitre_tactic).map((e) => e.mitre_tactic!.toLowerCase().replace(/ /g, "-")))
+    new Set(events.filter((e) => e.mitre_tactic).map((e) => e.mitre_tactic!.toLowerCase().replace(/[\s_]+/g, "-")))
   );
 
   if (loading) {
@@ -301,7 +317,10 @@ export default function Timeline({ incidentId, pipelineRunning = false }: Props)
 
           <div className="space-y-1">
             {filtered.map((evt, idx) => {
-              const tactic = evt.mitre_tactic?.toLowerCase().replace(/ /g, "-");
+              const tactic = evt.mitre_tactic
+                ?.replace(/([a-z])([A-Z])/g, "$1-$2") // split PascalCase
+                .toLowerCase()
+                .replace(/[\s_]+/g, "-");
               const meta = tactic ? (TACTIC_META[tactic] ?? DEFAULT_META) : DEFAULT_META;
               const isSelected = selected === evt.event_id;
               const { date, time } = formatTimestamp(evt.timestamp);
