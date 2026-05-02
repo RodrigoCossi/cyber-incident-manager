@@ -10,7 +10,8 @@ from typing import Any
 
 import jsonschema
 
-_SCHEMA_PATH = Path(__file__).parents[2] / "contracts" / "unified-event-model.schema.json"
+# contracts/ is copied into backend/ for deployment; go up 1 level (shared → backend → contracts)
+_SCHEMA_PATH = Path(__file__).parent.parent / "contracts" / "unified-event-model.schema.json"
 _schema: dict | None = None
 
 

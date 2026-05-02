@@ -160,6 +160,14 @@ def run_correlate(
 
     graph = GraphClient()
     try:
+        # Store a dedicated index vertex FIRST so the timeline handler can
+        # reliably resolve incident_id → correlation_id even if entity vertex
+        # writes are partial or in a different partition.
+        graph.upsert_vertex("IncidentIndex", {
+            "id": f"incident-index-{incident_id}",
+            "incident_id": incident_id,
+            "correlation_id": correlation_id,
+        })
         vertices_created = build_vertices(entity_map, incident_id, correlation_id, graph)
         edges_created = build_edges(events, entity_map, graph)
         edges_created += apply_chain_edges(chains, graph, incident_id, correlation_id)
@@ -310,7 +318,14 @@ def run_full_pipeline(
 
     # --- Step 1: Load events ---
     if events is None:
-        events = load_events(correlation_id)  # raises ValueError if empty
+        try:
+            events = load_events(correlation_id)
+        except ValueError:
+            # Ingest ran but wrote 0 events (all parse errors, or blob write failed).
+            # Persist an error state so the frontend stops polling immediately.
+            pipeline_status["ingest"] = "error"
+            _persist_status(correlation_id, pipeline_status)
+            raise
 
     # --- Step 2: Correlate ---
     pipeline_status["correlate"] = "running"

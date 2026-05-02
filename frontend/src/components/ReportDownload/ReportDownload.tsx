@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
-import { getNarrative, downloadReportBlob, NarrativeResponse } from "../../api/client";
+import { getNarrative, downloadReportBlob, peekCache, cacheKeys, NarrativeResponse } from "../../api/client";
 
 interface Props {
   incidentId: string;
@@ -10,20 +10,31 @@ export default function ReportDownload({ incidentId: propId }: Props) {
   const { id: urlId } = useParams<{ id: string }>();
   // Prefer the URL param so direct navigation and TC-03 work correctly
   const incidentId = urlId ?? propId;
-  const [narrative, setNarrative] = useState<NarrativeResponse | null>(null);
-  const [loading, setLoading] = useState(true);
+  // Hydrate from cache to avoid the loading flash on tab re-entry.
+  const cachedNarrative = peekCache<NarrativeResponse>(cacheKeys.narrative(incidentId)) ?? null;
+  const [narrative, setNarrative] = useState<NarrativeResponse | null>(cachedNarrative);
+  const [loading, setLoading] = useState(!cachedNarrative);
   const [narrativeError, setNarrativeError] = useState<string | null>(null);
 
   const [downloading, setDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState<string | null>(null);
 
   useEffect(() => {
-    setNarrative(null);
+    const cached = peekCache<NarrativeResponse>(cacheKeys.narrative(incidentId));
+    if (!cached) {
+      setNarrative(null);
+      setLoading(true);
+    } else {
+      setNarrative(cached);
+      setLoading(false);
+    }
     setNarrativeError(null);
-    setLoading(true);
     getNarrative(incidentId)
       .then(setNarrative)
-      .catch((err) => setNarrativeError(String(err)))
+      .catch((err) => {
+        // Don't blank the cached preview on a transient error.
+        if (!cached) setNarrativeError(String(err));
+      })
       .finally(() => setLoading(false));
   }, [incidentId]);
 

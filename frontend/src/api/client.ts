@@ -24,6 +24,23 @@ export function invalidateIncidentCache(incidentId: string): void {
   }
 }
 
+/** Synchronously read a cached GET response if present. Components use this
+ *  as `useState` initial value so revisiting a tab is instant (no loading
+ *  flash) when data has already been fetched in this session. */
+export function peekCache<T = unknown>(path: string): T | undefined {
+  return _getCache.get(path) as T | undefined;
+}
+
+// --- Cache key builders (single source of truth, mirrors the paths used by
+// the GET helpers below). Components import these to call peekCache without
+// hard-coding URL strings.
+export const cacheKeys = {
+  timeline:    (incidentId: string) => `/incidents/${incidentId}/timeline`,
+  narrative:   (incidentId: string) => `/incidents/${incidentId}/narrative`,
+  containment: (incidentId: string) => `/incidents/${incidentId}/containment`,
+  classify:    (incidentId: string) => `/incidents/${incidentId}/classify`,
+};
+
 export class ApiError extends Error {
   constructor(public status: number, public path: string, message: string) {
     super(message);
@@ -148,31 +165,32 @@ export async function getPipelineStatus(correlationId: string): Promise<Pipeline
 }
 
 // --- Orchestrate ---
-
-export interface OrchestrateResponse {
-  correlation_id: string;
-  incident_id: string;
-  pipeline_status: PipelineStatusMap;
-  timing_ms: Record<string, number>;
-  chains_detected: number;
-  events_processed: number;
-  status: string;
-}
-
-export async function orchestrate(correlationId: string): Promise<OrchestrateResponse> {
-  return withMockFallback(
-    "/orchestrate",
-    () => ({
-      correlation_id: correlationId,
-      incident_id: "INC-" + correlationId.substring(0, 8).toUpperCase(),
-      pipeline_status: { ingest: "done", correlate: "done", classify: "done", narrate: "done" },
-      timing_ms: {},
-      chains_detected: 5,
-      events_processed: 20,
-      status: "completed",
-    }),
-    { method: "POST", body: JSON.stringify({ correlation_id: correlationId }) }
-  );
+// Fire-and-forget. Accepts an optional AbortSignal so the caller can cancel
+// the in-flight HTTP request when the user hits "Cancel". Aborting only closes
+// the client connection; the backend Function may continue running until it
+// reaches its own timeout (no backend cancel endpoint exists today).
+export function orchestrate(correlationId: string, signal?: AbortSignal): void {
+  if (USE_MOCK) {
+    // In mock mode, just record the start time so status polling simulates progress.
+    _mockPipelineStartTimes.set(correlationId, Date.now());
+    return;
+  }
+  // The orchestrator runs the full GPT-4o pipeline (60–180 s). We MUST NOT use
+  // apiFetch here because its 60 s AbortController fires before the pipeline
+  // finishes, surfacing a misleading "Pipeline failed to start" error even when
+  // the backend succeeds. No timeout — status polling on
+  // GET /ingest/status/{id} reports progress and catches real failures.
+  fetch(`${BASE_URL}/orchestrate`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ correlation_id: correlationId }),
+    signal,
+  }).catch((err) => {
+    if ((err as { name?: string })?.name === "AbortError") return; // user-initiated cancel
+    // Network-level failure (backend completely unreachable). Not actionable
+    // from here — the status polling will transition to "error" state.
+    console.warn("[orchestrate] fetch failed:", err);
+  });
 }
 
 // --- Timeline ---

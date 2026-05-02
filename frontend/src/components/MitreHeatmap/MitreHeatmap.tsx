@@ -2,9 +2,13 @@ import { useEffect, useState } from "react";
 import {
   getNarrative,
   getClassification,
+  peekCache,
+  cacheKeys,
   MitreTimelineEntry,
   ClassificationStep,
   SigmaRuleMatch,
+  NarrativeResponse,
+  MitreClassificationOutput,
 } from "../../api/client";
 
 // All 14 ATT&CK tactics in order, keyed with kebab-case to match API data
@@ -77,11 +81,53 @@ interface Props {
   incidentId: string;
 }
 
+function buildEntries(
+  narrative: NarrativeResponse,
+  classification: MitreClassificationOutput
+): HeatmapEntry[] {
+  const stepByTechnique = new Map<string, ClassificationStep>();
+  for (const step of classification.steps) {
+    stepByTechnique.set(step.technique_id, step);
+  }
+  const sigmaByTechnique = new Map<string, SigmaRuleMatch[]>();
+  for (const rule of (classification.sigma_rule_matches ?? [])) {
+    for (const [techId, step] of stepByTechnique.entries()) {
+      if (rule.matched_event_ids.some((id) => step.evidence_event_ids?.includes(id))) {
+        if (!sigmaByTechnique.has(techId)) sigmaByTechnique.set(techId, []);
+        sigmaByTechnique.get(techId)!.push(rule);
+      }
+    }
+  }
+  return narrative.mitre_timeline.map((n: MitreTimelineEntry) => {
+    const step = stepByTechnique.get(n.technique_id);
+    const tactic = n.tactic.toLowerCase().replace(/[\s_]+/g, "-");
+    return {
+      technique_id: n.technique_id,
+      technique_name: n.technique_name,
+      tactic,
+      confidence: n.confidence,
+      description: n.description,
+      timestamp: n.timestamp,
+      rationale: step?.rationale,
+      missing_evidence: step?.missing_evidence,
+      sigma_matches: sigmaByTechnique.get(n.technique_id),
+    };
+  });
+}
+
 export default function MitreHeatmap({ incidentId }: Props) {
-  const [entries, setEntries] = useState<HeatmapEntry[]>([]);
+  // Hydrate from cache so tab navigation back here is instant.
+  const cachedNarrative = peekCache<NarrativeResponse>(cacheKeys.narrative(incidentId));
+  const cachedClassification = peekCache<MitreClassificationOutput>(cacheKeys.classify(incidentId));
+  const hasCache = cachedNarrative !== undefined && cachedClassification !== undefined;
+  const [entries, setEntries] = useState<HeatmapEntry[]>(
+    hasCache ? buildEntries(cachedNarrative!, cachedClassification!) : []
+  );
   const [selected, setSelected] = useState<HeatmapEntry | null>(null);
-  const [overallConfidence, setOverallConfidence] = useState<number | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [overallConfidence, setOverallConfidence] = useState<number | null>(
+    hasCache ? cachedClassification!.overall_confidence : null
+  );
+  const [loading, setLoading] = useState(!hasCache);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -91,46 +137,8 @@ export default function MitreHeatmap({ incidentId }: Props) {
           getNarrative(incidentId),
           getClassification(incidentId),
         ]);
-
         setOverallConfidence(classification.overall_confidence);
-
-        // Index classification steps by technique_id for O(1) lookup
-        const stepByTechnique = new Map<string, ClassificationStep>();
-        for (const step of classification.steps) {
-          stepByTechnique.set(step.technique_id, step);
-        }
-
-        // Associate sigma rules with techniques via evidence_event_id overlap
-        const sigmaByTechnique = new Map<string, SigmaRuleMatch[]>();
-        for (const rule of (classification.sigma_rule_matches ?? [])) {
-          for (const [techId, step] of stepByTechnique.entries()) {
-            if (rule.matched_event_ids.some((id) => step.evidence_event_ids?.includes(id))) {
-              if (!sigmaByTechnique.has(techId)) sigmaByTechnique.set(techId, []);
-              sigmaByTechnique.get(techId)!.push(rule);
-            }
-          }
-        }
-
-        const merged: HeatmapEntry[] = narrative.mitre_timeline.map(
-          (n: MitreTimelineEntry) => {
-            const step = stepByTechnique.get(n.technique_id);
-            // Normalize tactic to kebab-case ("Initial Access" → "initial-access")
-            const tactic = n.tactic.toLowerCase().replace(/\s+/g, "-");
-            return {
-              technique_id: n.technique_id,
-              technique_name: n.technique_name,
-              tactic,
-              confidence: n.confidence,
-              description: n.description,
-              timestamp: n.timestamp,
-              rationale: step?.rationale,
-              missing_evidence: step?.missing_evidence,
-              sigma_matches: sigmaByTechnique.get(n.technique_id),
-            };
-          }
-        );
-
-        setEntries(merged);
+        setEntries(buildEntries(narrative, classification));
       } catch {
         setError("Failed to load MITRE heatmap data.");
       } finally {

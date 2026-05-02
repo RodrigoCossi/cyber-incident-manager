@@ -26,6 +26,7 @@ ENV/
 
 # ── Azure Functions ───────────────────────────────────────────────────────────
 local.settings.json
+kudu-state.json
 .python_packages/
 bin/
 obj/
