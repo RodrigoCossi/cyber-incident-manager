@@ -53,7 +53,10 @@ function ConfidenceBar({ value }: { value: number }) {
 }
 
 function EventDetail({ evt }: { evt: TimelineEvent }) {
-  const tactic = evt.mitre_tactic?.toLowerCase().replace(/[\s_]+/g, "-");
+  const tactic = evt.mitre_tactic
+    ?.replace(/([a-z])([A-Z])/g, "$1-$2") // split PascalCase
+    .toLowerCase()
+    .replace(/[\s_]+/g, "-");
   const meta = tactic ? (TACTIC_META[tactic] ?? DEFAULT_META) : DEFAULT_META;
 
   return (
@@ -314,7 +317,10 @@ export default function Timeline({ incidentId, pipelineRunning = false }: Props)
 
           <div className="space-y-1">
             {filtered.map((evt, idx) => {
-              const tactic = evt.mitre_tactic?.toLowerCase().replace(/[\s_]+/g, "-");
+              const tactic = evt.mitre_tactic
+                ?.replace(/([a-z])([A-Z])/g, "$1-$2") // split PascalCase
+                .toLowerCase()
+                .replace(/[\s_]+/g, "-");
               const meta = tactic ? (TACTIC_META[tactic] ?? DEFAULT_META) : DEFAULT_META;
               const isSelected = selected === evt.event_id;
               const { date, time } = formatTimestamp(evt.timestamp);
