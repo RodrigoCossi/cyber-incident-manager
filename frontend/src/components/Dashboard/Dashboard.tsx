@@ -181,14 +181,14 @@ export default function Dashboard({
       {/* Scenario selector */}
       <section className="border border-htb-border rounded p-4 space-y-4">
         <h2 className="font-semibold text-gray-100">Or load a pre-built scenario</h2>
-        <div className="flex flex-col sm:flex-row gap-4">
+        <div className="flex flex-col gap-4">
 
           {/* RDP scenario */}
           <div className="flex-1 space-y-2">
             <button
               onClick={handleLoadRdpDemo}
               disabled={inProgress}
-              className="w-full htb-btn-primary disabled:opacity-40 focus:outline-none focus:ring-2 focus:ring-htb-green focus:ring-offset-1 focus:ring-offset-htb-bg"
+              className="htb-btn-primary disabled:opacity-40 focus:outline-none focus:ring-2 focus:ring-htb-green focus:ring-offset-1 focus:ring-offset-htb-bg"
             >
               {submittingSource === "rdp" ? (
                 <>
@@ -204,13 +204,13 @@ export default function Dashboard({
               credential dump → lateral movement to database server → data exfiltration.
             </p>
           </div>
-
+          <div className="h-2" />
           {/* Phishing scenario */}
           <div className="flex-1 space-y-2">
             <button
               onClick={handleLoadPhishingDemo}
               disabled={inProgress}
-              className="w-full htb-btn-primary disabled:opacity-40 focus:outline-none focus:ring-2 focus:ring-htb-green focus:ring-offset-1 focus:ring-offset-htb-bg"
+              className="htb-btn-primary disabled:opacity-40 focus:outline-none focus:ring-2 focus:ring-htb-green focus:ring-offset-1 focus:ring-offset-htb-bg"
             >
               {submittingSource === "phishing" ? (
                 <>
