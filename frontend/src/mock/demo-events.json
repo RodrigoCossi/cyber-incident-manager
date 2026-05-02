@@ -5,8 +5,19 @@
     "source_system": "EntraID",
     "event_type": "authentication",
     "severity": "high",
-    "entities": { "user": "svc-backup@acme.local", "ip_source": "185.220.101.45", "host": "WS-042" },
-    "raw_data": { "eventId": 4624, "logonType": 10, "authPackage": "NTLM" }
+    "entities": { "user": "svc-backup@acme.local", "ip_source": "185.220.101.45" },
+    "raw_data": {
+      "userPrincipalName": "svc-backup@acme.local",
+      "appDisplayName": "Microsoft Azure",
+      "resourceDisplayName": "Azure Active Directory",
+      "ipAddress": "185.220.101.45",
+      "clientAppUsed": "Browser",
+      "status": { "errorCode": 0, "failureReason": null },
+      "conditionalAccessStatus": "success",
+      "riskLevel": "high",
+      "riskEventTypes": ["anonymizedIPAddress"],
+      "location": { "countryOrRegion": "RU" }
+    }
   },
   {
     "event_id": "evt-002",

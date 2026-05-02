@@ -6,7 +6,7 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
-from shared.uem import make_event
+from shared.uem import make_event, parse_timestamp
 
 # Defender alertSeverity → UEM severity
 _SEVERITY_MAP: dict[str, str] = {
@@ -69,6 +69,10 @@ def parse(raw: dict[str, Any]) -> dict[str, Any]:
                 entities[uem_field] = str(val)
                 break
 
+    timestamp = parse_timestamp(
+        raw_data.get("firstEventTime") or raw_data.get("alertCreationTime") or raw.get("timestamp")
+    )
+
     return make_event(
         source_system="DefenderForEndpoint",
         event_type=event_type,
@@ -78,4 +82,5 @@ def parse(raw: dict[str, Any]) -> dict[str, Any]:
         tags=raw.get("tags", []),
         relationships=raw.get("relationships", []),
         event_id=raw.get("event_id") or str(uuid.uuid4()),
+        timestamp=timestamp,
     )

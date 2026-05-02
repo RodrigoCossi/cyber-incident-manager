@@ -17,9 +17,7 @@ import logging
 
 import azure.functions as func
 
-from shared.graph_client import GraphClient
 from shared.blob_client import upload_report
-from report.pdf_builder import build_pdf
 
 bp = func.Blueprint()
 logger = logging.getLogger(__name__)
@@ -29,13 +27,14 @@ logger = logging.getLogger(__name__)
 @bp.route(route="incidents/{id}/report", methods=["GET"])
 def report(req: func.HttpRequest) -> func.HttpResponse:
     """GET /incidents/{id}/report — Download the PDF IR report for an incident."""
+    from shared.validation import validate_incident_id
+    err = validate_incident_id(req.route_params.get("id"))
+    if err:
+        return err
     incident_id = req.route_params.get("id")
-    if not incident_id:
-        return func.HttpResponse(
-            json.dumps({"error": "Missing incident_id in route"}),
-            status_code=400,
-            mimetype="application/json",
-        )
+
+    from shared.graph_client import GraphClient  # lazy — avoids SDK at load time
+    from report.pdf_builder import build_pdf  # lazy — avoids reportlab at load time
 
     graph = None
     try:

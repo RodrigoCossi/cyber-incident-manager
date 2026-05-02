@@ -90,7 +90,7 @@ def _run_timeline(
 
     mitre_lookup = _build_mitre_lookup(classification)
     timeline = [_to_timeline_event(e, mitre_lookup) for e in events]
-    timeline.sort(key=lambda e: e.get("timestamp", ""))
+    timeline.sort(key=lambda e: e.get("timestamp") or "")
 
     logger.info(
         "Timeline for %s: %d events, %d with MITRE overlay",
@@ -105,7 +105,11 @@ def _run_timeline(
 @bp.route(route="incidents/{id}/timeline", methods=["GET"])
 def get_timeline(req: func.HttpRequest) -> func.HttpResponse:
     """GET /incidents/{id}/timeline — Return classified event timeline for an incident."""
-    incident_id = req.route_params.get("id", "")
+    from shared.validation import validate_incident_id
+    err = validate_incident_id(req.route_params.get("id"))
+    if err:
+        return err
+    incident_id = req.route_params.get("id")
 
     from shared.graph_client import GraphClient
     from shared.blob_client import read_batch

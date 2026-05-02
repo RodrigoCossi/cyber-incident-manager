@@ -49,8 +49,9 @@ def write_batch(events: list[dict[str, Any]], correlation_id: str) -> str | None
 def read_batch(correlation_id: str) -> list[dict[str, Any]]:
     """Download and return the UEM event batch for a given correlation_id.
 
-    Searches raw-logs/ for a blob named {correlation_id}.json regardless
-    of the date prefix written by write_batch.
+    Uses direct date-prefixed lookup first (O(1)), then falls back to a 7-day
+    scan window. Previously iterated ALL blobs via list_blobs() which timed
+    out with >5,000 blobs.
     Returns [] if Blob Storage is unconfigured or the blob is not found.
     """
     if not settings.blob_connection_string:
@@ -63,24 +64,27 @@ def read_batch(correlation_id: str) -> list[dict[str, Any]]:
         client = BlobServiceClient.from_connection_string(settings.blob_connection_string)
         container = client.get_container_client(settings.blob_container_raw_logs)
 
-        target_suffix = f"/{correlation_id}.json"
-        blob_item = next(
-            (b for b in container.list_blobs()
-             if b.name.endswith(target_suffix)),
-            None,
-        )
+        # Try the last 7 days of date-prefixed paths (O(7) requests, not O(N) blobs).
+        now = datetime.now(timezone.utc)
+        for days_ago in range(7):
+            from datetime import timedelta
+            candidate_date = now - timedelta(days=days_ago)
+            blob_name = (
+                f"{candidate_date.year}/{candidate_date.month:02d}/"
+                f"{candidate_date.day:02d}/{correlation_id}.json"
+            )
+            blob_client = container.get_blob_client(blob_name)
+            if blob_client.exists():
+                data = blob_client.download_blob().readall()
+                events = json.loads(data)
+                logger.info(
+                    "Blob: read %d events for correlation_id=%s from %s",
+                    len(events), correlation_id, blob_name,
+                )
+                return events
 
-        if not blob_item:
-            logger.warning("No blob found for correlation_id=%s", correlation_id)
-            return []
-
-        data = container.get_blob_client(blob_item.name).download_blob().readall()
-        events = json.loads(data)
-        logger.info(
-            "Blob: read %d events for correlation_id=%s from %s",
-            len(events), correlation_id, blob_item.name,
-        )
-        return events
+        logger.warning("No blob found for correlation_id=%s (checked last 7 days)", correlation_id)
+        return []
 
     except Exception as exc:
         logger.warning("Blob read failed (non-fatal): %s", exc)

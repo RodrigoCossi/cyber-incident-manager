@@ -281,6 +281,7 @@ def _make_get_request(incident_id=None):
     """Build a mock HttpRequest for the GET handler."""
     req = MagicMock()
     req.route_params = {"id": incident_id} if incident_id else {}
+    req.headers.get.return_value = None
     return req
 
 
@@ -288,6 +289,7 @@ def _make_patch_request(incident_id=None, body=None):
     """Build a mock HttpRequest for the PATCH handler."""
     req = MagicMock()
     req.route_params = {"id": incident_id} if incident_id else {}
+    req.headers.get.return_value = None
     if body is None:
         req.get_json.return_value = {}
     elif isinstance(body, Exception):
@@ -303,11 +305,11 @@ class TestContainmentGetHandler:
         req = _make_get_request(incident_id=None)
         resp = containment_get(req)
         assert resp.status_code == 400
-        assert "incident id is required" in json.loads(resp.get_body())["error"]
+        assert "incident_id" in json.loads(resp.get_body())["error"]
 
     def test_get_returns_cached_plan(self):
         from backend.containment.handler import containment_get
-        req = _make_get_request("INC-TEST01")
+        req = _make_get_request("INC-A1B2C3D4")
         mock_graph = MagicMock()
         mock_graph.get_containment.return_value = _VALID_PLAN
 
@@ -317,12 +319,12 @@ class TestContainmentGetHandler:
 
         assert resp.status_code == 200
         body = json.loads(resp.get_body())
-        assert body["incident_id"] == "INC-TEST01"
+        assert body["incident_id"] == "INC-A1B2C3D4"
         mock_oai.assert_not_called()
 
     def test_get_returns_422_when_no_classification(self):
         from backend.containment.handler import containment_get
-        req = _make_get_request("INC-001")
+        req = _make_get_request("INC-A1B2C3D4")
         mock_graph = MagicMock()
         mock_graph.get_containment.return_value = None
         mock_graph.get_classification.return_value = None
@@ -335,7 +337,7 @@ class TestContainmentGetHandler:
 
     def test_get_generates_new_plan(self):
         from backend.containment.handler import containment_get
-        req = _make_get_request("INC-001")
+        req = _make_get_request("INC-A1B2C3D4")
         mock_graph = MagicMock()
         mock_graph.get_containment.return_value = None
         mock_graph.get_classification.return_value = _CLASSIFICATION
@@ -350,12 +352,12 @@ class TestContainmentGetHandler:
         assert resp.status_code == 200
         body = json.loads(resp.get_body())
         assert "actions" in body
-        assert body["incident_id"] == "INC-001"
+        assert body["incident_id"] == "INC-A1B2C3D4"
         mock_graph.store_containment.assert_called_once()
 
     def test_get_returns_500_on_invalid_llm_output(self):
         from backend.containment.handler import containment_get
-        req = _make_get_request("INC-001")
+        req = _make_get_request("INC-A1B2C3D4")
         mock_graph = MagicMock()
         mock_graph.get_containment.return_value = None
         mock_graph.get_classification.return_value = _CLASSIFICATION
@@ -381,30 +383,30 @@ class TestContainmentPatchHandler:
         req = _make_patch_request(incident_id=None, body={"action_id": "act-001", "decision": "approved"})
         resp = containment_patch(req)
         assert resp.status_code == 400
-        assert "incident id is required" in json.loads(resp.get_body())["error"]
+        assert "incident_id" in json.loads(resp.get_body())["error"]
 
     def test_patch_invalid_json_body(self):
         from backend.containment.handler import containment_patch
-        req = _make_patch_request("INC-001", body=ValueError("bad json"))
+        req = _make_patch_request("INC-A1B2C3D4", body=ValueError("bad json"))
         resp = containment_patch(req)
         assert resp.status_code == 400
         assert "JSON" in json.loads(resp.get_body())["error"]
 
     def test_patch_invalid_decision(self):
         from backend.containment.handler import containment_patch
-        req = _make_patch_request("INC-001", body={"action_id": "act-001", "decision": "maybe"})
+        req = _make_patch_request("INC-A1B2C3D4", body={"action_id": "act-001", "decision": "maybe"})
         resp = containment_patch(req)
         assert resp.status_code == 400
 
     def test_patch_missing_action_id(self):
         from backend.containment.handler import containment_patch
-        req = _make_patch_request("INC-001", body={"decision": "approved"})
+        req = _make_patch_request("INC-A1B2C3D4", body={"decision": "approved"})
         resp = containment_patch(req)
         assert resp.status_code == 400
 
     def test_patch_approved_by_too_long(self):
         from backend.containment.handler import containment_patch
-        req = _make_patch_request("INC-001", body={
+        req = _make_patch_request("INC-A1B2C3D4", body={
             "action_id": "act-001",
             "decision": "approved",
             "approved_by": "x" * 257,
@@ -415,7 +417,7 @@ class TestContainmentPatchHandler:
 
     def test_patch_plan_not_found(self):
         from backend.containment.handler import containment_patch
-        req = _make_patch_request("INC-001", body={"action_id": "act-001", "decision": "approved"})
+        req = _make_patch_request("INC-A1B2C3D4", body={"action_id": "act-001", "decision": "approved"})
         mock_graph = MagicMock()
         mock_graph.get_containment.return_value = None
 
@@ -427,7 +429,7 @@ class TestContainmentPatchHandler:
 
     def test_patch_action_not_found(self):
         from backend.containment.handler import containment_patch
-        req = _make_patch_request("INC-001", body={"action_id": "act-999", "decision": "approved"})
+        req = _make_patch_request("INC-A1B2C3D4", body={"action_id": "act-999", "decision": "approved"})
         mock_graph = MagicMock()
         mock_graph.update_containment_action.return_value = None
 
@@ -439,7 +441,7 @@ class TestContainmentPatchHandler:
 
     def test_patch_approves_action(self):
         from backend.containment.handler import containment_patch
-        req = _make_patch_request("INC-001", body={
+        req = _make_patch_request("INC-A1B2C3D4", body={
             "action_id": "act-001",
             "decision": "approved",
             "approved_by": "analyst",

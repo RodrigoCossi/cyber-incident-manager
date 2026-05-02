@@ -15,8 +15,11 @@ Normalisation rules
 from __future__ import annotations
 
 import hashlib
+import logging
 import uuid
 from typing import Any
+
+logger = logging.getLogger(__name__)
 
 # Type alias: maps vertex_id → property dict
 EntityMap = dict[str, dict[str, Any]]
@@ -46,7 +49,7 @@ def _norm_username(raw: str) -> str:
 
 
 def _norm_ip(raw: str) -> str:
-    return raw.strip()
+    return (raw or "").strip()
 
 
 def _is_private_ip(ip: str) -> bool:
@@ -78,7 +81,12 @@ def _vertex_id(entity_type: str, canonical_key: str) -> str:
 def _extract_users(events: list[dict]) -> EntityMap:
     users: EntityMap = {}
     for evt in events:
-        raw_user = (evt.get("entities") or {}).get("user")
+        entities = evt.get("entities")
+        if not isinstance(entities, dict):
+            if entities is not None:
+                logger.warning("Skipping event %s: 'entities' is not a dict (%s)", evt.get("event_id"), type(entities).__name__)
+            continue
+        raw_user = entities.get("user")
         if not raw_user:
             continue
         norm = _norm_username(raw_user)
@@ -91,7 +99,9 @@ def _extract_users(events: list[dict]) -> EntityMap:
 def _extract_hosts(events: list[dict]) -> EntityMap:
     hosts: EntityMap = {}
     for evt in events:
-        ents = evt.get("entities") or {}
+        ents = evt.get("entities")
+        if not isinstance(ents, dict):
+            continue
         raw_host = ents.get("host")
         if not raw_host:
             continue

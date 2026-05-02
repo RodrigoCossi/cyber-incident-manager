@@ -262,15 +262,16 @@ az bicep install  # only needed for infra changes
 
 ### Windows quick start
 
-Six `.bat` scripts at the repo root cover every common workflow. Double-click or run from any terminal — each script explains what it does before doing anything.
+Seven `.bat` scripts at the repo root cover every common workflow. Double-click or run from any terminal — each script explains what it does before doing anything.
 
 | Script | When to run |
 |--------|-------------|
 | `First-Time-Setup.bat` | **Once** after cloning. Also re-run when a new team member joins, or when secrets/Azure login expire. Handles venv, npm install, `az login`, `generate-local-settings.ps1`. |
 | `Deploy-Knowledge-Base.bat` | **Once** after first-time setup, then again only if MITRE upstream data changes or Sigma rules in `knowledge-base/sigma/rules/` are edited. Downloads STIX → extracts techniques → converts Sigma → uploads to Azure AI Search. |
+| `Deploy-Clould.bat` | When **deploying code** to the shared Azure environment. Publishes backend to `cyber-incident-func-dev` and builds + deploys frontend to `cyber-incident-swa-dev`. Requires the SWA CLI. |
 | `Start-Local.bat` | Anytime you want to run **UI-only with no Azure** (demos, offline, no Key Vault access). Sets `VITE_USE_MOCK=true` automatically. |
 | `Start-Hybrid.bat` | **Daily dev workflow.** Starts `func start` (backend) and `npm run dev` (frontend) in two separate windows. Requires `local.settings.json`. |
-| `Start-Cloud.bat` | When **deploying a release** to the shared Azure environment. Publishes backend to `cyber-incident-func-dev` and builds + deploys frontend to `cyber-incident-swa-dev`. Requires the SWA CLI. |
+| `Start-Cloud.bat` | For **cloud runtime monitoring**. Opens the deployed frontend in your browser and streams backend logs in the same terminal using Application Insights polling (auto-discovering the linked App Insights component). Does not deploy. |
 | `Run-All-Tests.bat` | Before committing, before PRs, or on-demand. Runs unit tests (no Azure needed), integration tests, and MITRE accuracy eval. Skips Azure-dependent suites if `local.settings.json` is missing. |
 
 **Typical first-day flow:**
