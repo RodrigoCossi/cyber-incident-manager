@@ -1,0 +1,123 @@
+[
+  {
+    "event_id": "phish-001",
+    "timestamp": "2025-04-22T13:04:17Z",
+    "source_system": "DefenderForEndpoint",
+    "event_type": "alert",
+    "severity": "high",
+    "entities": {
+      "user": "john.smith@acme.local",
+      "host": "WS-117",
+      "file": "Q2-Budget-Review.docm",
+      "domain": "spearphish-eu.com"
+    },
+    "tags": ["T1566.001", "initial-access"],
+    "mitre_tactic": "initial-access",
+    "mitre_technique": "T1566.001",
+    "confidence": 0.93,
+    "description": "Defender alert da-5501: john.smith opened spearphishing attachment Q2-Budget-Review.docm from domain spearphish-eu.com on WS-117"
+  },
+  {
+    "event_id": "phish-002",
+    "timestamp": "2025-04-22T13:06:02Z",
+    "source_system": "Sysmon",
+    "event_type": "process_creation",
+    "severity": "critical",
+    "entities": {
+      "user": "john.smith@acme.local",
+      "host": "WS-117",
+      "process": "cmd.exe",
+      "domain": "acme.local"
+    },
+    "tags": ["T1204.002", "execution"],
+    "mitre_tactic": "execution",
+    "mitre_technique": "T1204.002",
+    "confidence": 0.96,
+    "description": "WINWORD.EXE spawned cmd.exe then PowerShell, downloading stage2 stager via IEX cradle from 185.243.96.12 on WS-117"
+  },
+  {
+    "event_id": "phish-003",
+    "timestamp": "2025-04-22T13:07:45Z",
+    "source_system": "WindowsSecurity",
+    "event_type": "process_creation",
+    "severity": "high",
+    "entities": {
+      "user": "john.smith@acme.local",
+      "host": "WS-117",
+      "process": "schtasks.exe"
+    },
+    "tags": ["T1053.005", "persistence"],
+    "mitre_tactic": "persistence",
+    "mitre_technique": "T1053.005",
+    "confidence": 0.88,
+    "description": "Scheduled task 'WindowsUpdate' created via schtasks, running C:\\Users\\Public\\updater.exe at ONLOGON — persistence mechanism on WS-117"
+  },
+  {
+    "event_id": "phish-004",
+    "timestamp": "2025-04-22T13:11:30Z",
+    "source_system": "WindowsSecurity",
+    "event_type": "file_operation",
+    "severity": "high",
+    "entities": {
+      "user": "john.smith@acme.local",
+      "host": "WS-117",
+      "ip_destination": "10.0.2.15"
+    },
+    "tags": ["T1083", "discovery"],
+    "mitre_tactic": "discovery",
+    "mitre_technique": "T1083",
+    "confidence": 0.79,
+    "description": "Windows Security 5145: john.smith accessed Finance share on SRV-FILES-01 from WS-117 — file enumeration consistent with pre-exfiltration discovery"
+  },
+  {
+    "event_id": "phish-005",
+    "timestamp": "2025-04-22T13:16:08Z",
+    "source_system": "Firewall",
+    "event_type": "network_connection",
+    "severity": "critical",
+    "entities": {
+      "host": "WS-117",
+      "ip_source": "10.0.2.17",
+      "ip_destination": "91.195.240.117",
+      "domain": "sharepoint-acme-files.onedrive-storage.net"
+    },
+    "tags": ["T1567.002", "exfiltration"],
+    "mitre_tactic": "exfiltration",
+    "mitre_technique": "T1567.002",
+    "confidence": 0.82,
+    "description": "127 MB HTTPS upload from WS-117 to sharepoint-acme-files.onedrive-storage.net (91.195.240.117) — typosquatted OneDrive domain used as exfil destination"
+  },
+  {
+    "event_id": "phish-006",
+    "timestamp": "2025-04-22T13:00:05Z",
+    "source_system": "WindowsSecurity",
+    "event_type": "authentication",
+    "severity": "low",
+    "entities": { "user": "bob.jones@acme.local", "host": "WS-055" },
+    "tags": [],
+    "confidence": 0.04,
+    "description": "Normal interactive logon by bob.jones@acme.local on WS-055 — benign noise"
+  },
+  {
+    "event_id": "phish-007",
+    "timestamp": "2025-04-22T13:02:30Z",
+    "source_system": "Sysmon",
+    "event_type": "process_creation",
+    "severity": "low",
+    "entities": { "host": "WS-055", "process": "OneDrive.exe" },
+    "tags": [],
+    "confidence": 0.02,
+    "description": "OneDrive.exe sync process started on WS-055 via services.exe — benign noise"
+  },
+  {
+    "event_id": "phish-008",
+    "timestamp": "2025-04-22T13:08:00Z",
+    "source_system": "Firewall",
+    "event_type": "network_connection",
+    "severity": "low",
+    "entities": { "host": "WS-099", "ip_destination": "13.107.4.52", "domain": "windowsupdate.microsoft.com" },
+    "tags": [],
+    "confidence": 0.01,
+    "description": "Windows Update traffic from WS-099 to Microsoft CDN — benign noise"
+  }
+]

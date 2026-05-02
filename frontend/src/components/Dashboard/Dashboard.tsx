@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { NavLink } from "react-router-dom";
-import { ingestLogs, orchestrate } from "../../api/client";
+import { ingestLogs, orchestrate, setMockScenario } from "../../api/client";
 import { INITIAL_STATUS, PipelineStatusMap } from "../../hooks/usePipelineStatus";
 import demoEvents from "../../mock/demo-events.json";
+import phishingDemoEvents from "../../mock/phishing-demo-events.json";
 
 const STAGES = ["ingest", "correlate", "classify", "narrate"] as const;
 
@@ -44,14 +45,14 @@ export default function Dashboard({
 }: DashboardProps) {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [submittingSource, setSubmittingSource] = useState<"file" | "demo" | null>(null);
+  const [submittingSource, setSubmittingSource] = useState<"file" | "rdp" | "phishing" | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   // Idempotency guard: prevents StrictMode double-mount from firing the pipeline twice.
   const submittedRef = useRef(false);
   // Lets us abort the in-flight POST /orchestrate request when the user cancels.
   const orchestrateAbortRef = useRef<AbortController | null>(null);
 
-  async function submitEvents(events: unknown[], sourceSystem: string, source: "file" | "demo") {
+  async function submitEvents(events: unknown[], sourceSystem: string, source: "file" | "rdp" | "phishing") {
     if (submittedRef.current) return;
     submittedRef.current = true;
     setError(null);
@@ -95,8 +96,14 @@ export default function Dashboard({
     }
   }
 
-  async function handleLoadDemo() {
-    await submitEvents(demoEvents, "WindowsSecurity", "demo");
+  async function handleLoadRdpDemo() {
+    setMockScenario("rdp");
+    await submitEvents(demoEvents, "WindowsSecurity", "rdp");
+  }
+
+  async function handleLoadPhishingDemo() {
+    setMockScenario("phishing");
+    await submitEvents(phishingDemoEvents, "WindowsSecurity", "phishing");
   }
 
   function handleReset() {
@@ -172,40 +179,68 @@ export default function Dashboard({
       </section>
 
       {/* Scenario selector */}
-      <section className="border border-htb-border rounded p-4 space-y-3">
+      <section className="border border-htb-border rounded p-4 space-y-4">
         <h2 className="font-semibold text-gray-100">Or load a pre-built scenario</h2>
-        <div className="flex gap-3 items-center flex-wrap">
-          <button
-            onClick={handleLoadDemo}
-            disabled={inProgress}
-            className="htb-btn-primary disabled:opacity-40 focus:outline-none focus:ring-2 focus:ring-htb-green focus:ring-offset-1 focus:ring-offset-htb-bg"
-          >
-            {submittingSource === "demo" ? (
-              <>
-                <span className="animate-spin inline-block w-3 h-3 border border-htb-bg border-t-transparent rounded-full" />
-                Running…
-              </>
-            ) : (
-              <>▶ RDP Lateral Movement (demo)</>
-            )}
-          </button>
-          {(inProgress || (correlationId && !isIdle)) && (
+        <div className="flex flex-col gap-4">
+
+          {/* RDP scenario */}
+          <div className="flex-1 space-y-2">
             <button
-              onClick={handleReset}
-              className={
-                inProgress
-                  ? "px-3 py-1.5 rounded text-xs font-semibold uppercase tracking-wider bg-red-900/40 text-red-300 border border-red-700 hover:bg-red-900/70 hover:text-red-100 transition-colors focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-1 focus:ring-offset-htb-bg"
-                  : "htb-btn-ghost focus:outline-none focus:ring-2 focus:ring-htb-green focus:ring-offset-1 focus:ring-offset-htb-bg"
-              }
+              onClick={handleLoadRdpDemo}
+              disabled={inProgress}
+              className="htb-btn-primary disabled:opacity-40 focus:outline-none focus:ring-2 focus:ring-htb-green focus:ring-offset-1 focus:ring-offset-htb-bg"
             >
-              {inProgress ? "Cancel" : "Reset"}
+              {submittingSource === "rdp" ? (
+                <>
+                  <span className="animate-spin inline-block w-3 h-3 border border-htb-bg border-t-transparent rounded-full" />
+                  Running…
+                </>
+              ) : (
+                <>▶ RDP Lateral Movement (demo)</>
+              )}
             </button>
-          )}
+            <p className="text-xs text-gray-100">
+              5-stage RDP intrusion: valid-account access → PowerShell execution → LSASS
+              credential dump → lateral movement to database server → data exfiltration.
+            </p>
+          </div>
+          <div className="h-2" />
+          {/* Phishing scenario */}
+          <div className="flex-1 space-y-2">
+            <button
+              onClick={handleLoadPhishingDemo}
+              disabled={inProgress}
+              className="htb-btn-primary disabled:opacity-40 focus:outline-none focus:ring-2 focus:ring-htb-green focus:ring-offset-1 focus:ring-offset-htb-bg"
+            >
+              {submittingSource === "phishing" ? (
+                <>
+                  <span className="animate-spin inline-block w-3 h-3 border border-htb-bg border-t-transparent rounded-full" />
+                  Running…
+                </>
+              ) : (
+                <>▶ Phishing + Macro Execution (demo)</>
+              )}
+            </button>
+            <p className="text-xs text-gray-100">
+              5-stage phishing chain: spearphishing attachment → macro stager download →
+              scheduled task persistence → Finance share discovery → cloud exfiltration.
+            </p>
+          </div>
+
         </div>
-        <p className="text-xs text-gray-100">
-          Loads the RDP lateral movement attack scenario: initial access → execution → credential
-          dump → lateral movement → exfiltration.
-        </p>
+
+        {(inProgress || (correlationId && !isIdle)) && (
+          <button
+            onClick={handleReset}
+            className={
+              inProgress
+                ? "px-3 py-1.5 rounded text-xs font-semibold uppercase tracking-wider bg-red-900/40 text-red-300 border border-red-700 hover:bg-red-900/70 hover:text-red-100 transition-colors focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-1 focus:ring-offset-htb-bg"
+                : "htb-btn-ghost focus:outline-none focus:ring-2 focus:ring-htb-green focus:ring-offset-1 focus:ring-offset-htb-bg"
+            }
+          >
+            {inProgress ? "Cancel" : "Reset"}
+          </button>
+        )}
       </section>
 
       {/* Pipeline status */}
