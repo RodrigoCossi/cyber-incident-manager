@@ -431,7 +431,7 @@ export async function downloadReportBlob(incidentId: string): Promise<Blob> {
 
 export interface TimelineEvent {
   event_id: string;
-  timestamp: string;
+  timestamp: string | null;
   source_system: string;
   event_type: string;
   severity: "low" | "medium" | "high" | "critical";

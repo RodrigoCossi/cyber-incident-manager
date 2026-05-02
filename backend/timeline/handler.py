@@ -90,7 +90,7 @@ def _run_timeline(
 
     mitre_lookup = _build_mitre_lookup(classification)
     timeline = [_to_timeline_event(e, mitre_lookup) for e in events]
-    timeline.sort(key=lambda e: e.get("timestamp", ""))
+    timeline.sort(key=lambda e: e.get("timestamp") or "")
 
     logger.info(
         "Timeline for %s: %d events, %d with MITRE overlay",

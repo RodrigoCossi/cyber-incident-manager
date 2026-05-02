@@ -11,9 +11,9 @@
       "description": "Globally unique identifier for this event (UUID v4)"
     },
     "timestamp": {
-      "type": "string",
+      "type": ["string", "null"],
       "format": "date-time",
-      "description": "ISO 8601 UTC timestamp of the event"
+      "description": "ISO 8601 UTC timestamp of the event. null when the source log does not include a timestamp."
     },
     "source_system": {
       "type": "string",

@@ -1,5 +1,6 @@
 [
   {
+    "TimeCreated": "2026-04-19T08:20:05Z",
     "EventID": 4625,
     "LogonType": 10,
     "SubjectUserName": "svc_backup",
@@ -11,6 +12,7 @@
     "SubjectDomainName": "ACME"
   },
   {
+    "TimeCreated": "2026-04-19T08:20:18Z",
     "EventID": 4625,
     "LogonType": 10,
     "SubjectUserName": "svc_backup",
@@ -22,6 +24,7 @@
     "SubjectDomainName": "ACME"
   },
   {
+    "TimeCreated": "2026-04-19T08:20:31Z",
     "EventID": 4624,
     "LogonType": 10,
     "SubjectUserName": "svc_backup",
@@ -33,6 +36,7 @@
     "SubjectDomainName": "ACME"
   },
   {
+    "TimeCreated": "2026-04-19T08:24:55Z",
     "EventID": 4688,
     "SubjectUserName": "svc_backup",
     "NewProcessName": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
@@ -43,6 +47,7 @@
     "SubjectDomainName": "ACME"
   },
   {
+    "TimeCreated": "2026-04-19T08:25:08Z",
     "EventID": 4688,
     "SubjectUserName": "svc_backup",
     "NewProcessName": "C:\\Windows\\System32\\cmd.exe",
@@ -53,6 +58,7 @@
     "SubjectDomainName": "ACME"
   },
   {
+    "TimeCreated": "2026-04-19T08:27:38Z",
     "EventID": 4688,
     "SubjectUserName": "svc_backup",
     "NewProcessName": "C:\\Windows\\Temp\\procdump64.exe",
@@ -63,6 +69,7 @@
     "SubjectDomainName": "ACME"
   },
   {
+    "TimeCreated": "2026-04-19T08:28:56Z",
     "EventID": 4688,
     "SubjectUserName": "svc_backup",
     "NewProcessName": "C:\\Windows\\System32\\certutil.exe",
@@ -73,6 +80,7 @@
     "SubjectDomainName": "ACME"
   },
   {
+    "TimeCreated": "2026-04-19T08:30:45Z",
     "EventID": 4688,
     "SubjectUserName": "svc_backup",
     "NewProcessName": "C:\\Windows\\System32\\bitsadmin.exe",
@@ -83,6 +91,7 @@
     "SubjectDomainName": "ACME"
   },
   {
+    "TimeCreated": "2026-04-19T08:31:20Z",
     "EventID": 4624,
     "LogonType": 10,
     "SubjectUserName": "svc_backup",
@@ -90,10 +99,11 @@
     "IpAddress": "10.0.1.42",
     "LogonProcessName": "NtLmSsp",
     "AuthenticationPackageName": "NTLM",
-    "Note": "IpAddress 10.0.1.42 is WS-042 internal IP \u00e2\u20ac\u201d pivot from compromised workstation",
+    "Note": "IpAddress 10.0.1.42 is WS-042 internal IP — pivot from compromised workstation",
     "SubjectDomainName": "ACME"
   },
   {
+    "TimeCreated": "2026-04-19T08:32:15Z",
     "EventID": 4688,
     "SubjectUserName": "svc_backup",
     "NewProcessName": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
@@ -104,6 +114,7 @@
     "SubjectDomainName": "ACME"
   },
   {
+    "TimeCreated": "2026-04-19T08:33:10Z",
     "EventID": 4688,
     "SubjectUserName": "svc_backup",
     "NewProcessName": "C:\\Windows\\System32\\xcopy.exe",
@@ -114,6 +125,7 @@
     "SubjectDomainName": "ACME"
   },
   {
+    "TimeCreated": "2026-04-19T08:44:28Z",
     "EventID": 4634,
     "SubjectUserName": "svc_backup",
     "LogonType": 10,
@@ -121,6 +133,7 @@
     "SubjectDomainName": "ACME"
   },
   {
+    "TimeCreated": "2026-04-19T08:49:50Z",
     "EventID": 4634,
     "SubjectUserName": "svc_backup",
     "LogonType": 10,
@@ -128,6 +141,7 @@
     "SubjectDomainName": "ACME"
   },
   {
+    "TimeCreated": "2026-04-19T08:55:12Z",
     "EventID": 4624,
     "LogonType": 2,
     "SubjectUserName": "john.doe",
@@ -138,6 +152,7 @@
     "SubjectDomainName": "ACME"
   },
   {
+    "TimeCreated": "2026-04-19T09:00:05Z",
     "EventID": 4624,
     "LogonType": 5,
     "SubjectUserName": "svc_sql",
