@@ -33,9 +33,24 @@ _REQUIRED_FIELDS = ("executive_summary", "mitre_timeline", "storyline", "recomme
 
 # ── Pure helpers (importable by tests without Azure) ──────────────────────────
 
-def _build_user_message(incident_id: str, classification: dict[str, Any]) -> str:
-    """Serialize the MITRE classification as the user turn for the narrative prompt."""
-    return json.dumps({"incident_id": incident_id, "classification": classification})
+def _build_user_message(
+    incident_id: str,
+    classification: dict[str, Any],
+    event_timestamps: dict[str, str] | None = None,
+) -> str:
+    """Serialize the MITRE classification as the user turn for the narrative prompt.
+
+    If event_timestamps is provided (event_id → ISO8601 timestamp), the earliest
+    timestamp is passed as incident_date and all per-event timestamps are included
+    so GPT-4o can use real event times instead of today's date.
+    """
+    payload: dict[str, Any] = {"incident_id": incident_id, "classification": classification}
+    if event_timestamps:
+        sorted_timestamps = sorted(event_timestamps.values())
+        if sorted_timestamps:
+            payload["incident_date"] = sorted_timestamps[0]
+        payload["event_timestamps"] = event_timestamps
+    return json.dumps(payload)
 
 
 def _validate_narrative(result: dict[str, Any]) -> None:
@@ -70,17 +85,19 @@ def generate_narrative(
     incident_id: str,
     classification: dict[str, Any],
     _oai: Any = None,
+    event_timestamps: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """Generate an incident narrative from a MITRE classification. Returns validated dict.
 
     Raises ValueError on validation failure, RuntimeError on LLM/JSON errors.
     Pass _oai to inject a mock OpenAIClient in tests instead of live Azure calls.
+    Pass event_timestamps (event_id → ISO8601) to anchor dates to real event times.
     """
     if _oai is None:
         from shared.openai_client import OpenAIClient
         _oai = OpenAIClient()
     oai = _oai
-    user_message = _build_user_message(incident_id, classification)
+    user_message = _build_user_message(incident_id, classification, event_timestamps)
 
     raw = oai.chat(
         system_prompt=_SYSTEM_PROMPT,
@@ -104,6 +121,43 @@ def generate_narrative(
         len(result.get("storyline", "")),
     )
     return result
+
+
+def _load_event_timestamps(incident_id: str) -> dict[str, str]:
+    """Return event_id → ISO8601 timestamp for all events in the incident's blob batch.
+
+    Returns {} when the graph is unconfigured, the incident is not found, or Blob
+    Storage is unavailable — non-fatal, narrative generation continues without timestamps.
+    """
+    try:
+        from shared.graph_client import GraphClient
+        from shared.blob_client import read_batch
+
+        graph = GraphClient()
+        try:
+            vertices = graph.get_incident_chain(incident_id)
+        finally:
+            graph.close()
+
+        correlation_id: str | None = None
+        for v in (vertices or []):
+            cid = v.get("correlation_id")
+            if cid:
+                correlation_id = str(cid)
+                break
+
+        if not correlation_id:
+            return {}
+
+        events = read_batch(correlation_id)
+        return {
+            e["event_id"]: e["timestamp"]
+            for e in events
+            if "event_id" in e and "timestamp" in e
+        }
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("_load_event_timestamps: non-fatal error for %s: %s", incident_id, exc)
+        return {}
 
 
 # ── HTTP handler ───────────────────────────────────────────────────────────────
@@ -149,9 +203,12 @@ def narrative(req: func.HttpRequest) -> func.HttpResponse:
             mimetype="application/json",
         )
 
-    # 3. Generate narrative via GPT-4o
+    # 3. Load event timestamps to anchor dates (non-fatal if unavailable)
+    event_timestamps = _load_event_timestamps(incident_id)
+
+    # 4. Generate narrative via GPT-4o
     try:
-        result = generate_narrative(incident_id, classification)
+        result = generate_narrative(incident_id, classification, event_timestamps=event_timestamps)
     except ValueError as exc:
         logger.error("Narrative validation failed for %s: %s", incident_id, exc)
         return func.HttpResponse(

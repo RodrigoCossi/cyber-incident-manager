@@ -31,3 +31,5 @@ Rules you MUST follow:
 - Recommendations must be prioritised: CRITICAL items first, then HIGH, MEDIUM, LOW.
 - The mitre_timeline must be sorted chronologically by timestamp.
 - Return ONLY valid JSON — no markdown fences, no explanation outside the JSON structure.
+- DATES: If the input contains an "incident_date" field, use that date (not today's date) when referring to when the incident occurred in the executive_summary.
+- TIMESTAMPS: If the input contains an "event_timestamps" map (event_id → ISO8601), use the timestamp of the first evidence_event_id from each classification step as the timestamp for that mitre_timeline entry. Never use today's date for mitre_timeline timestamps.
