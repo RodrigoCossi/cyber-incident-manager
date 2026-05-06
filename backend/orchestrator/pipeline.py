@@ -245,6 +245,7 @@ def run_classify(
 def run_narrate(
     incident_id: str,
     classification: dict[str, Any],
+    event_timestamps: dict[str, str] | None = None,
     *,
     _narrate_fn: Callable | None = None,
     _graph: Any = None,
@@ -257,7 +258,7 @@ def run_narrate(
     if _narrate_fn is None:
         from narrative.handler import generate_narrative as _narrate_fn  # type: ignore[assignment]
 
-    result = _narrate_fn(incident_id, classification)
+    result = _narrate_fn(incident_id, classification, event_timestamps=event_timestamps)
 
     # Cache in graph (non-fatal)
     try:
@@ -364,12 +365,18 @@ def run_full_pipeline(
         raise RuntimeError(f"Classify step failed: {exc}") from exc
 
     # --- Step 4: Narrate (with retry) ---
+    # Build event_id → timestamp map from in-memory events so GPT-4o gets real dates.
+    event_timestamps = {
+        e["event_id"]: e["timestamp"]
+        for e in events
+        if e.get("event_id") and e.get("timestamp")
+    }
     pipeline_status["narrate"] = "running"
     _persist_status(correlation_id, pipeline_status)
     t0 = time.monotonic()
     try:
         _with_retry(
-            lambda: run_narrate(incident_id, classification),
+            lambda: run_narrate(incident_id, classification, event_timestamps),
             step_name="narrate",
         )
         timing_ms["narrate"] = int((time.monotonic() - t0) * 1000)
