@@ -5,9 +5,22 @@
 **Microsoft Agentic Industry Hackathon 2026**
 
 
-An agentic, AI-driven system that automates cybersecurity incident investigation. It ingests logs from SIEM, EDR, identity, cloud, and firewall sources; correlates events into a Unified Incident Graph; maps behaviors to MITRE ATT&CK; and generates human-readable threat narratives with an interactive "Ask the Incident" Q&A capability.
+Cyber Incident Manager is an agentic, AI-driven system that automates cybersecurity incident investigation. It ingests logs from SIEM, EDR, identity, cloud, and firewall sources; correlates events into a Unified Incident Graph; maps behaviors to MITRE ATT&CK; and generates human-readable threat narratives with an interactive "Ask the Incident" Q&A capability.
 
 The MVP is scoped to two curated scenarios: an RDP lateral movement case (initial access → PowerShell execution → LSASS credential dump → RDP pivot → HTTPS exfiltration) and a phishing plus macro execution case, while remaining architected for production extensibility.
+
+---
+
+## How It Works
+
+The system uses a small set of specialized agents to turn raw security logs into an incident story that analysts can review quickly.
+
+1. Ingest normalizes logs from sources like SIEM, EDR, identity, cloud, and firewall systems into a unified event model.
+2. Correlate links related events into attack chains, resolving entities and grouping behavior into meaningful incident sequences.
+3. Classify maps the chain to MITRE ATT&CK techniques with AI Search and Azure OpenAI support.
+4. Narrate and respond generate the executive summary, timeline, containment plan, and IR Assistant answers from the enriched incident graph.
+
+This keeps the workflow explainable: raw logs come in, agents enrich them step by step, and the UI surfaces the results in a human-readable form.
 
 ---
 
