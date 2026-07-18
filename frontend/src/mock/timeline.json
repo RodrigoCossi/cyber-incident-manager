@@ -13,6 +13,19 @@
     "description": "Remote interactive logon to WS-042 using svc-backup from external Tor-exit IP 185.220.101.45 via NTLM"
   },
   {
+    "event_id": "evt-009",
+    "timestamp": "2025-04-18T08:02:55Z",
+    "source_system": "EntraID",
+    "event_type": "authentication_failure",
+    "severity": "medium",
+    "entities": { "user": "svc-backup@acme.local", "ip_source": "185.220.101.45", "host": "WS-042", "domain": "acme.local" },
+    "tags": ["T1078.004", "initial-access"],
+    "mitre_tactic": "initial-access",
+    "mitre_technique": "T1078.004",
+    "confidence": 0.88,
+    "description": "Entra ID conditional access policy blocked cloud login attempt by svc-backup from external IP 185.220.101.45 — MFA device not registered, access denied"
+  },
+  {
     "event_id": "evt-002",
     "timestamp": "2025-04-18T08:03:44Z",
     "source_system": "Sysmon",

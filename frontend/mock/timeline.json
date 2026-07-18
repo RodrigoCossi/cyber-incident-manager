@@ -13,6 +13,19 @@
     "tags": ["T1078.004"]
   },
   {
+    "event_id": "550e8400-e29b-41d4-a716-446655440009",
+    "timestamp": "2026-04-14T08:13:15Z",
+    "source_system": "EntraID",
+    "event_type": "authentication_failure",
+    "severity": "medium",
+    "description": "Entra ID conditional access blocked cloud login by svc-backup from Tor exit node 185.220.101.47 — no registered MFA device, access denied",
+    "mitre_tactic": "Initial Access",
+    "mitre_technique": "T1078.004",
+    "confidence": 0.88,
+    "entities": { "user": "svc-backup", "host": "WS-042", "ip_source": "185.220.101.47", "domain": "acme.onmicrosoft.com" },
+    "tags": ["T1078.004"]
+  },
+  {
     "event_id": "550e8400-e29b-41d4-a716-446655440002",
     "timestamp": "2026-04-14T08:14:10Z",
     "source_system": "Sysmon",
@@ -63,6 +76,32 @@
     "confidence": 0.82,
     "entities": { "host": "SRV-DB-01", "ip_destination": "185.220.101.89", "domain": "cdn-delivery-fast.net" },
     "tags": ["T1041"]
+  },
+  {
+    "event_id": "550e8400-e29b-41d4-a716-446655440012",
+    "timestamp": "2026-04-14T08:05:22Z",
+    "source_system": "Firewall",
+    "event_type": "network_connection",
+    "severity": "low",
+    "description": "[NOISE] Windows Update traffic from WS-101 to Microsoft CDN — routine patch download",
+    "mitre_tactic": null,
+    "mitre_technique": null,
+    "confidence": 0.01,
+    "entities": { "host": "WS-101", "ip_destination": "13.107.4.52", "domain": "windowsupdate.microsoft.com" },
+    "tags": []
+  },
+  {
+    "event_id": "550e8400-e29b-41d4-a716-446655440011",
+    "timestamp": "2026-04-14T08:10:05Z",
+    "source_system": "Sysmon",
+    "event_type": "process_creation",
+    "severity": "low",
+    "description": "[NOISE] Microsoft Edge update process launched by scheduled task on WS-099",
+    "mitre_tactic": null,
+    "mitre_technique": null,
+    "confidence": 0.02,
+    "entities": { "host": "WS-099", "process": "MicrosoftEdgeUpdate.exe" },
+    "tags": []
   },
   {
     "event_id": "550e8400-e29b-41d4-a716-446655440010",

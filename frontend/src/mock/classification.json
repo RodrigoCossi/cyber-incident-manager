@@ -17,6 +17,18 @@
     },
     {
       "step_id": 2,
+      "tactic": "initial-access",
+      "technique_id": "T1078.004",
+      "technique_name": "Valid Accounts: Cloud Accounts",
+      "confidence": 0.88,
+      "evidence_event_ids": ["evt-009"],
+      "missing_evidence": [
+        "No Entra ID sign-in log export captured — event reconstructed from firewall and endpoint telemetry"
+      ],
+      "rationale": "Entra ID conditional access denied cloud login for svc-backup from the same Tor exit node (185.220.101.45) used for the RDP foothold, 44 s after initial access. No compliant MFA device was registered for this service account. Attack pivoted locally after cloud path was blocked."
+    },
+    {
+      "step_id": 3,
       "tactic": "execution",
       "technique_id": "T1059.001",
       "technique_name": "PowerShell",
@@ -28,7 +40,7 @@
       "rationale": "powershell.exe spawned by explorer.exe with -EncodedCommand flag within 93 s of initial login. Parent-child relationship and encoded argument are strong indicators of T1059.001. Sigma rule PROC-ENCODED-PS matched."
     },
     {
-      "step_id": 3,
+      "step_id": 4,
       "tactic": "credential-access",
       "technique_id": "T1003.001",
       "technique_name": "LSASS Memory",
@@ -38,7 +50,7 @@
       "rationale": "Defender for Endpoint alert da-3921 explicitly identifies procdump.exe accessing lsass.exe memory and writing lsass.dmp. This is textbook T1003.001 — highest confidence classification in this chain. Sigma rule LSASS-PROCDUMP matched."
     },
     {
-      "step_id": 4,
+      "step_id": 5,
       "tactic": "lateral-movement",
       "technique_id": "T1021.001",
       "technique_name": "Remote Desktop Protocol",
@@ -50,7 +62,7 @@
       "rationale": "Windows Security event 4624 (logon type 10) from WS-042 to SRV-DB-01 using svc-backup, 4 minutes after LSASS dump. Timing and credential reuse strongly imply use of harvested credential for RDP lateral movement (T1021.001). Sigma rule RDP-LATERAL-MOVEMENT matched."
     },
     {
-      "step_id": 5,
+      "step_id": 6,
       "tactic": "exfiltration",
       "technique_id": "T1041",
       "technique_name": "Exfiltration Over C2 Channel",
@@ -68,6 +80,11 @@
       "rule_id": "WIN-T1078-EXTERNAL-RDP",
       "title": "External RDP Login with Service Account",
       "matched_event_ids": ["evt-001"]
+    },
+    {
+      "rule_id": "ENTRA-CA-BLOCK-EXTERNAL",
+      "title": "Entra ID Conditional Access Block from External IP",
+      "matched_event_ids": ["evt-009"]
     },
     {
       "rule_id": "PROC-ENCODED-PS",

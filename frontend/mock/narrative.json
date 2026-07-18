@@ -1,7 +1,7 @@
 {
   "incident_id": "INC-DEMO-001",
   "generated_at": "2026-04-14T09:05:00Z",
-  "executive_summary": "On April 14, 2026 between 08:12 and 08:35 UTC, an attacker gained initial access to workstation WS-042 using a compromised service account (svc-backup) via an RDP session originating from a known Tor exit node. The attacker executed encoded PowerShell commands, dumped LSASS credentials using procdump.exe, pivoted laterally to the database server SRV-DB-01, and exfiltrated approximately 847 MB of data over HTTPS to an external domain. The attack closely follows the MITRE ATT&CK kill chain: Initial Access → Execution → Credential Access → Lateral Movement → Exfiltration. Overall confidence: 91%.",
+  "executive_summary": "On April 14, 2026 between 08:12 and 08:35 UTC, an attacker gained initial access to workstation WS-042 using a compromised service account (svc-backup) via an RDP session originating from a known Tor exit node. Within minutes, the attacker attempted to pivot to cloud resources via Entra ID — a move blocked by conditional access due to the absence of a registered MFA device. Denied cloud access, the attacker redirected locally: executing encoded PowerShell commands, dumping LSASS credentials via procdump.exe, and pivoting laterally to the database server SRV-DB-01. The incident culminated in the exfiltration of approximately 847 MB of data over HTTPS to an external domain. The Entra ID block was the only control that fired — it did not stop the intrusion, only redirected it. Overall confidence: 91%.",
   "mitre_timeline": [
     {
       "timestamp": "2026-04-14T08:12:33Z",
@@ -10,6 +10,14 @@
       "technique_id": "T1078.004",
       "technique_name": "Valid Accounts: Cloud Accounts",
       "confidence": 0.91
+    },
+    {
+      "timestamp": "2026-04-14T08:13:15Z",
+      "description": "Entra ID conditional access blocked cloud login — attacker had no registered MFA device, pivoted locally",
+      "tactic": "initial-access",
+      "technique_id": "T1078.004",
+      "technique_name": "Valid Accounts: Cloud Accounts",
+      "confidence": 0.88
     },
     {
       "timestamp": "2026-04-14T08:14:10Z",
@@ -44,7 +52,7 @@
       "confidence": 0.82
     }
   ],
-  "storyline": "The attacker began at 08:12 UTC by authenticating to WS-042 via RDP using the svc-backup service account from IP 185.220.101.47 — a known Tor exit node listed in threat intelligence feeds (event 550e8400-…-0001). Two minutes later, a PowerShell process was spawned directly from explorer.exe with a Base64-encoded command argument, indicating a staged payload delivery mechanism (event …-0002).\n\nAt 08:17, procdump.exe accessed the LSASS process memory on WS-042. Microsoft Defender for Endpoint fired an alert with high confidence, and the output file lsass.dmp was observed on disk (event …-0003). This gave the attacker plaintext or NTLM credentials for domain accounts.\n\nUsing those credentials, the attacker opened an RDP session from WS-042 to SRV-DB-01 at 08:22, authenticating as DOMAIN\\Administrator (event …-0004). The lateral movement was detected via Windows Security Event ID 4624 with logon type 10 (RemoteInteractive).\n\nFinally, at 08:35, the firewall recorded a 847 MB HTTPS transfer from SRV-DB-01 to the external IP 185.220.101.89, resolving to the domain cdn-delivery-fast.net (event …-0005). The volume and destination are consistent with data exfiltration. DNS and content inspection logs are not available, leaving some uncertainty (confidence 0.82).",
+  "storyline": "The attacker began at 08:12 UTC by authenticating to WS-042 via RDP using the svc-backup service account from IP 185.220.101.47 — a known Tor exit node. At 08:13, the attacker attempted to access ACME cloud resources using the same credentials. Entra ID conditional access denied the request: the account had no registered MFA device and the source IP matched a known Tor node. This was the only defensive control that fired during the incident. Critically, this block was not surfaced as a real-time SOC alert — it only appeared in post-incident Entra ID log review. The attacker immediately pivoted to a local execution path.\n\nThe attacker began at 08:12 UTC by authenticating to WS-042 via RDP using the svc-backup service account from IP 185.220.101.47 — a known Tor exit node listed in threat intelligence feeds (event 550e8400-…-0001). Two minutes later, a PowerShell process was spawned directly from explorer.exe with a Base64-encoded command argument, indicating a staged payload delivery mechanism (event …-0002).\n\nAt 08:17, procdump.exe accessed the LSASS process memory on WS-042. Microsoft Defender for Endpoint fired an alert with high confidence, and the output file lsass.dmp was observed on disk (event …-0003). This gave the attacker plaintext or NTLM credentials for domain accounts.\n\nUsing those credentials, the attacker opened an RDP session from WS-042 to SRV-DB-01 at 08:22, authenticating as DOMAIN\\Administrator (event …-0004). The lateral movement was detected via Windows Security Event ID 4624 with logon type 10 (RemoteInteractive).\n\nFinally, at 08:35, the firewall recorded a 847 MB HTTPS transfer from SRV-DB-01 to the external IP 185.220.101.89, resolving to the domain cdn-delivery-fast.net (event …-0005). The volume and destination are consistent with data exfiltration. DNS and content inspection logs are not available, leaving some uncertainty (confidence 0.82).",
   "recommendations": [
     "CRITICAL: Immediately isolate WS-042 and SRV-DB-01 from the network",
     "CRITICAL: Reset svc-backup and DOMAIN\\Administrator credentials; revoke all active sessions",
