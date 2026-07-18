@@ -1,19 +1,28 @@
-# Cyber Incident Manager
+<p align="center">
+    <img src="assets/readme/header.svg" alt="Cyber Incident Manager header" width="100%" />
+</p>
 
-**Team RNB — Microsoft Agentic Industry Hackathon 2026**
+**Microsoft Agentic Industry Hackathon 2026**
+
 
 An agentic, AI-driven system that automates cybersecurity incident investigation. It ingests logs from SIEM, EDR, identity, cloud, and firewall sources; correlates events into a Unified Incident Graph; maps behaviors to MITRE ATT&CK; and generates human-readable threat narratives with an interactive "Ask the Incident" Q&A capability.
 
-The MVP is scoped to a single curated RDP lateral movement scenario (initial access → PowerShell execution → LSASS credential dump → RDP pivot → HTTPS exfiltration) but architected for production extensibility.
+The MVP is scoped to two curated scenarios: an RDP lateral movement case (initial access → PowerShell execution → LSASS credential dump → RDP pivot → HTTPS exfiltration) and a phishing plus macro execution case, while remaining architected for production extensibility.
 
 ---
 
-## Team
+## UI Walkthrough
 
-| Role | Name |
-|------|------|
-| Project Architect & Software Engineer | Rodrigo Cossi |
-| Software Engineer | Bilel Fouadla |
+Fast scan of the analyst flow from ingestion to reporting. Click any preview to open the full image.
+
+| Screen | Why it matters | Preview |
+|---|---|---|
+| Dashboard | Entry point for uploading logs or loading scenarios and watching pipeline state. | <a href="screenshots/fullpage-real-browser/dashboard-fullpage.png"><img src="screenshots/fullpage-real-browser/dashboard-fullpage.png" alt="Dashboard" width="340" /></a> |
+| Timeline (Expanded Event) | Shows event drill-down after selecting a timeline item. | <a href="screenshots/fullpage-real-browser/timeline-clicked-fullpage.png"><img src="screenshots/fullpage-real-browser/timeline-clicked-fullpage.png" alt="Timeline expanded event" width="340" /></a> |
+| MITRE Heatmap (Technique Drill-down) | Evidence panel after selecting a specific MITRE technique. | <a href="screenshots/fullpage-real-browser/mitre-heatmap-clicked-fullpage.png"><img src="screenshots/fullpage-real-browser/mitre-heatmap-clicked-fullpage.png" alt="MITRE technique drill-down" width="340" /></a> |
+| IR Assistant | Natural-language Q&A over correlated incident evidence. | <a href="screenshots/fullpage-real-browser/ir-assistant-fullpage.png"><img src="screenshots/fullpage-real-browser/ir-assistant-fullpage.png" alt="IR Assistant" width="340" /></a> |
+| Containment Plan | Approval/rejection workflow for response recommendations. | <a href="screenshots/fullpage-real-browser/containment-fullpage.png"><img src="screenshots/fullpage-real-browser/containment-fullpage.png" alt="Containment Plan" width="340" /></a> |
+| Incident Report | Executive summary output with timeline and recommendations. | <a href="screenshots/fullpage-real-browser/report-fullpage.png"><img src="screenshots/fullpage-real-browser/report-fullpage.png" alt="Incident Report" width="340" /></a> |
 
 ---
 
@@ -194,39 +203,6 @@ The `frontend/mock/` directory is a permanent fixture, not a temporary crutch. T
 
 ---
 
-## Developer Track Assignments
-
-| Folder | Owner | Sprint Tasks |
-|--------|-------|--------------|
-| `infra/` | Dev A | S1-A1 |
-| `contracts/` | Shared (Dev A owns UEM; Dev C owns OpenAPI) | S1-A2, S1-C4 |
-| `data/` | Dev A | S1-A3 |
-| `backend/ingest/` | Dev A | S1-A4 |
-| `backend/correlate/` | Dev A | S2-A1, S2-A2, S2-A3 |
-| `backend/shared/` | Dev A (primary), shared utility | — |
-| `backend/threat_analysis/` | Dev B | S2-B1 |
-| `backend/narrative/` | Dev B | S2-B2 |
-| `backend/orchestrator/` | Dev B | S2-B3 |
-| `backend/ir_assistant/` | Dev B | S3-B1 |
-| `backend/containment/` | Dev A | S3-A3 |
-| `backend/report/` | Dev B | S3-B3 |
-| `knowledge-base/` | Dev B | S1-B2, S1-B3 |
-| `frontend/` | Dev C | S1-C1 → S3-C4 |
-| `tests/` | All devs | Continuous |
-| `.github/workflows/` | Dev A (infra), Dev C (frontend) | Continuous |
-
----
-
-## Critical Path
-
-As defined in the MVP Execution Plan Section 5.1:
-
-`S1-A1 → S1-A2 → S1-A3 → S1-A4 → S2-A1 → S2-A2 → S2-A3 → S2-B1 → S2-B3 → S3-A1`
-
-Any delay in this chain delays the whole project. Parallel work streams (knowledge base, frontend with mock data, prompt engineering) are structured to proceed independently.
-
----
-
 ## Technology Stack
 
 | Component | Service |
@@ -326,9 +302,3 @@ Frontend: `http://localhost:5173` · Backend: `http://localhost:7071`
 | Static Web App | `cyber-incident-swa-dev` |
 | Key Vault | `cyber-incident-kv-dev` |
 | Storage | `cyberincidentsadev` |
-
----
-
-## License
-
-Internal Capgemini project — Microsoft Agentic Industry Hackathon 2026 submission.
